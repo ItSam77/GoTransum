@@ -147,6 +147,7 @@ export interface RouteOption {
   signature: string;
   profile: string;
   direct_walk_only: boolean;
+  direct_ojol_only?: boolean;
   direct_walk_m?: number;
   direct_walk_min?: number;
   first_mile?: AccessMile | null;

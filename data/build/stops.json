@@ -554,7 +554,7 @@
     "lat": -6.217659,
     "lon": 106.940183,
     "osm_id": "node/4901690569",
-    "parent_id": null,
+    "parent_id": "HUB_KLENDER_BARU",
     "is_interchange": true,
     "source": "osm"
   },
@@ -64046,8 +64046,8 @@
     "lat": -6.215744,
     "lon": 106.86632,
     "osm_id": "node/11576378128",
-    "parent_id": null,
-    "is_interchange": false,
+    "parent_id": "HUB_JATINEGARA",
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -64514,7 +64514,7 @@
     "lat": -6.215139,
     "lon": 106.874152,
     "osm_id": "node/11779876713",
-    "parent_id": null,
+    "parent_id": "HUB_JATINEGARA",
     "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
@@ -66074,7 +66074,7 @@
     "lat": -6.214132,
     "lon": 106.93961,
     "osm_id": "node/11773739147",
-    "parent_id": null,
+    "parent_id": "HUB_KLENDER_BARU",
     "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
@@ -66997,7 +66997,7 @@
     "lat": -6.240213,
     "lon": 106.83102,
     "osm_id": "node/11618413210",
-    "parent_id": null,
+    "parent_id": "HUB_TEGAL_MAMPANG",
     "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
@@ -67010,7 +67010,7 @@
     "lat": -6.238863,
     "lon": 106.83022,
     "osm_id": "node/11622265883",
-    "parent_id": null,
+    "parent_id": "HUB_TEGAL_MAMPANG",
     "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
@@ -67023,7 +67023,7 @@
     "lat": -6.239005,
     "lon": 106.83106,
     "osm_id": "node/11622265884",
-    "parent_id": null,
+    "parent_id": "HUB_TEGAL_MAMPANG",
     "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },

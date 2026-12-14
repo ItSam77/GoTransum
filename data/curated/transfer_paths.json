@@ -128,5 +128,587 @@
       [-6.23841, 106.79862],
       [-6.23818, 106.79862]
     ]
+  },
+  {
+    "label": "JPO Penghubung Senen (Jaga Jakarta - Senen TOYOTA Rangga)",
+    "from": { "mode": "tj", "exact_name": "Jaga Jakarta" },
+    "to": { "mode": "tj", "exact_name": "Senen TOYOTA Rangga" },
+    "coords": [
+      [-6.178287, 106.841970],
+      [-6.178250, 106.842240],
+      [-6.178211, 106.842510]
+    ]
+  },
+  {
+    "label": "Skybridge CSW (Koridor 13 CSW 1 - Koridor 1 ASEAN)",
+    "from": { "mode": "tj", "exact_name": "CSW 1" },
+    "to": { "mode": "tj", "exact_name": "ASEAN" },
+    "coords": [
+      [-6.239940, 106.798430],
+      [-6.239915, 106.798700],
+      [-6.239889, 106.798970]
+    ]
+  },
+  {
+    "label": "Skybridge CSW (CSW 1 - Kejaksaan Agung)",
+    "from": { "mode": "tj", "exact_name": "CSW 1" },
+    "to": { "mode": "tj", "exact_name": "Kejaksaan Agung" },
+    "coords": [
+      [-6.239940, 106.798430],
+      [-6.240500, 106.798440]
+    ]
+  },
+  {
+    "label": "Skybridge CSW (ASEAN - Kejaksaan Agung)",
+    "from": { "mode": "tj", "exact_name": "ASEAN" },
+    "to": { "mode": "tj", "exact_name": "Kejaksaan Agung" },
+    "coords": [
+      [-6.239889, 106.798970],
+      [-6.240195, 106.798705],
+      [-6.240500, 106.798440]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Matraman - Flyover Pramuka",
+    "from": { "mode": "tj", "exact_name": "Matraman" },
+    "to": { "mode": "tj", "exact_name": "Flyover Pramuka" },
+    "coords": [
+      [-6.199980, 106.854430],
+      [-6.199445, 106.854465],
+      [-6.198910, 106.854500]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Pramuka (Simpang Pramuka 2 - Pemuda Pramuka)",
+    "from": { "mode": "tj", "exact_name": "Simpang Pramuka 2" },
+    "to": { "mode": "tj", "exact_name": "Pemuda Pramuka" },
+    "coords": [
+      [-6.192457, 106.874554],
+      [-6.192795, 106.874980]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Pramuka (Simpang Pramuka 1 - Simpang Pramuka 2)",
+    "from": { "mode": "tj", "exact_name": "Simpang Pramuka 1" },
+    "to": { "mode": "tj", "exact_name": "Simpang Pramuka 2" },
+    "coords": [
+      [-6.191823, 106.873279],
+      [-6.192140, 106.873917],
+      [-6.192457, 106.874554]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Pramuka (Simpang Pramuka 1 - Pemuda Pramuka)",
+    "from": { "mode": "tj", "exact_name": "Simpang Pramuka 1" },
+    "to": { "mode": "tj", "exact_name": "Pemuda Pramuka" },
+    "coords": [
+      [-6.191823, 106.873279],
+      [-6.192309, 106.874130],
+      [-6.192795, 106.874980]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Grogol - Grogol Reformasi",
+    "from": { "mode": "tj", "exact_name": "Grogol" },
+    "to": { "mode": "tj", "exact_name": "Grogol Reformasi" },
+    "coords": [
+      [-6.166824, 106.789710],
+      [-6.166997, 106.788945],
+      [-6.167170, 106.788180]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Cempaka Mas - Simpang Cempaka",
+    "from": { "mode": "tj", "exact_name": "Cempaka Mas" },
+    "to": { "mode": "tj", "exact_name": "Simpang Cempaka" },
+    "coords": [
+      [-6.166584, 106.875910],
+      [-6.166236, 106.877555],
+      [-6.165888, 106.879200]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Kuningan (Simpang Kuningan - Underpass Kuningan)",
+    "from": { "mode": "tj", "exact_name": "Simpang Kuningan" },
+    "to": { "mode": "tj", "exact_name": "Underpass Kuningan" },
+    "coords": [
+      [-6.237250, 106.827940],
+      [-6.235990, 106.828480],
+      [-6.234731, 106.829020]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Semanggi - Bendungan Hilir",
+    "from": { "mode": "tj", "exact_name": "Bendungan Hilir" },
+    "to": { "mode": "tj", "exact_name": "Semanggi" },
+    "coords": [
+      [-6.217137, 106.815280],
+      [-6.219124, 106.814410],
+      [-6.221110, 106.813540]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Dukuh Atas - Galunggung",
+    "from": { "mode": "tj", "exact_name": "Dukuh Atas" },
+    "to": { "mode": "tj", "exact_name": "Galunggung" },
+    "coords": [
+      [-6.205702, 106.822230],
+      [-6.205050, 106.822806],
+      [-6.204399, 106.823381]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Cililitan - PGC",
+    "from": { "mode": "tj", "exact_name": "Cililitan" },
+    "to": { "mode": "tj", "exact_name": "PGC" },
+    "coords": [
+      [-6.262494, 106.866350],
+      [-6.261900, 106.865700]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Tegal Parang Arah Timur - Tegal Mampang",
+    "from": { "mode": "tj", "exact_name": "Tegal Parang Arah Timur" },
+    "to": { "mode": "tj", "exact_name": "Tegal Mampang" },
+    "coords": [
+      [-6.239005, 106.831060],
+      [-6.240213, 106.831020]
+    ]
+  },
+  {
+    "label": "JPO Penghubung Tegal Parang Arah Barat - Tegal Mampang",
+    "from": { "mode": "tj", "exact_name": "Tegal Parang Arah Barat" },
+    "to": { "mode": "tj", "exact_name": "Tegal Mampang" },
+    "coords": [
+      [-6.238863, 106.830220],
+      [-6.239538, 106.830620],
+      [-6.240213, 106.831020]
+    ]
+  },
+  {
+    "label": "JPM Dukuh Atas (LRT Dukuh Atas - Halte Galunggung)",
+    "from": { "mode": "lrt_jabodebek", "name_contains": "Dukuh Atas" },
+    "to": { "mode": "tj", "exact_name": "Galunggung" },
+    "coords": [
+      [-6.204828, 106.825530],
+      [-6.204600, 106.825060],
+      [-6.204510, 106.825040],
+      [-6.203860, 106.825190],
+      [-6.204399, 106.823381]
+    ]
+  },
+  {
+    "label": "JPM Dukuh Atas - Halte Dukuh Atas",
+    "from": { "mode": "lrt_jabodebek", "name_contains": "Dukuh Atas" },
+    "to": { "mode": "tj", "exact_name": "Dukuh Atas" },
+    "coords": [
+      [-6.204828, 106.825530],
+      [-6.205265, 106.823880],
+      [-6.205702, 106.822230]
+    ]
+  },
+  {
+    "label": "JPM Dukuh Atas - Terowongan Kendal (LRT Dukuh Atas - MRT Dukuh Atas)",
+    "from": { "mode": "lrt_jabodebek", "name_contains": "Dukuh Atas" },
+    "to": { "mode": "mrt", "name_contains": "Dukuh Atas" },
+    "coords": [
+      [-6.204828, 106.825530],
+      [-6.204600, 106.825060],
+      [-6.203860, 106.825190],
+      [-6.203010, 106.825650],
+      [-6.202600, 106.824900],
+      [-6.202410, 106.823450],
+      [-6.202110, 106.822710],
+      [-6.200796, 106.822788]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Rasuna Said",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Rasuna Said" },
+    "to": { "mode": "tj", "exact_name": "Rasuna Said" },
+    "coords": [
+      [-6.221609, 106.832237],
+      [-6.221618, 106.832245]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Kuningan",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Kuningan" },
+    "to": { "mode": "tj", "exact_name": "Kuningan" },
+    "coords": [
+      [-6.228773, 106.833203],
+      [-6.228794, 106.833205]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Setiabudi",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Setiabudi" },
+    "to": { "mode": "tj", "exact_name": "Setiabudi Integritas" },
+    "coords": [
+      [-6.209322, 106.830234],
+      [-6.209189, 106.830237]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Pancoran - Arah Timur",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Pancoran" },
+    "to": { "mode": "tj", "exact_name": "Pancoran Arah Timur" },
+    "coords": [
+      [-6.242141, 106.838515],
+      [-6.241571, 106.838080]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Pancoran - Arah Barat",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Pancoran" },
+    "to": { "mode": "tj", "exact_name": "Pancoran Arah Barat" },
+    "coords": [
+      [-6.242141, 106.838515],
+      [-6.241672, 106.837200]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Ciliwung - Arah Barat",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Ciliwung" },
+    "to": { "mode": "tj", "exact_name": "Ciliwung Arah Barat" },
+    "coords": [
+      [-6.243446, 106.863970],
+      [-6.243292, 106.863590]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Ciliwung - Arah Timur",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Ciliwung" },
+    "to": { "mode": "tj", "exact_name": "Ciliwung Arah Timur" },
+    "coords": [
+      [-6.243446, 106.863970],
+      [-6.243012, 106.863540]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Cikoko (LRT Cikoko - Halte Cikoko Arah Barat)",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Cikoko" },
+    "to": { "mode": "tj", "exact_name": "Cikoko Arah Barat" },
+    "coords": [
+      [-6.243472, 106.857072],
+      [-6.243359, 106.858150]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Cikoko (LRT Cikoko - Halte Cikoko Arah Timur)",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Cikoko" },
+    "to": { "mode": "tj", "exact_name": "Cikoko Arah Timur" },
+    "coords": [
+      [-6.243472, 106.857072],
+      [-6.243028, 106.858140]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Cikoko (KRL Cawang - Halte Cikoko Arah Timur)",
+    "from": { "mode": "krl", "exact_name": "Cawang" },
+    "to": { "mode": "tj", "exact_name": "Cikoko Arah Timur" },
+    "coords": [
+      [-6.242073, 106.858677],
+      [-6.243028, 106.858140]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Cikoko (KRL Cawang - Halte Cikoko Arah Barat)",
+    "from": { "mode": "krl", "exact_name": "Cawang" },
+    "to": { "mode": "tj", "exact_name": "Cikoko Arah Barat" },
+    "coords": [
+      [-6.242073, 106.858677],
+      [-6.243359, 106.858150]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Stasiun LRT Cawang",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Cawang" },
+    "to": { "mode": "tj", "exact_name": "Cawang" },
+    "coords": [
+      [-6.245907, 106.871230],
+      [-6.245863, 106.871143]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi Terminal Kampung Rambutan",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Kampung Rambutan" },
+    "to": { "mode": "tj", "exact_name": "Kampung Rambutan" },
+    "coords": [
+      [-6.309549, 106.884380],
+      [-6.309885, 106.882160]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun LRT Taman Mini - Halte Makasar",
+    "from": { "mode": "lrt_jabodebek", "exact_name": "Taman Mini" },
+    "to": { "mode": "tj", "exact_name": "Makasar" },
+    "coords": [
+      [-6.292909, 106.880558],
+      [-6.290154, 106.881160]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi LRT Velodrome - Halte Pemuda Rawamangun",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Velodrome" },
+    "to": { "mode": "tj", "exact_name": "Pemuda Rawamangun" },
+    "coords": [
+      [-6.192130, 106.891184],
+      [-6.192809, 106.891417],
+      [-6.193488, 106.891650]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi LRT Pramuka - Halte Pramuka Sari",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Pramuka" },
+    "to": { "mode": "tj", "exact_name": "Pramuka Sari" },
+    "coords": [
+      [-6.192012, 106.870740],
+      [-6.192238, 106.868580]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi LRT Pramuka - Halte Simpang Pramuka 1",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Pramuka" },
+    "to": { "mode": "tj", "exact_name": "Simpang Pramuka 1" },
+    "coords": [
+      [-6.192012, 106.870740],
+      [-6.191823, 106.873279]
+    ]
+  },
+  {
+    "label": "JPO Integrasi LRT Rawamangun - Halte Kayu Jati",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Rawamangun" },
+    "to": { "mode": "tj", "exact_name": "Kayu Jati" },
+    "coords": [
+      [-6.193139, 106.882505],
+      [-6.193267, 106.883670]
+    ]
+  },
+  {
+    "label": "JPO Integrasi LRT Matraman - Halte Pasar Genjing",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Matraman" },
+    "to": { "mode": "tj", "exact_name": "Pasar Genjing" },
+    "coords": [
+      [-6.195077, 106.859983],
+      [-6.194446, 106.860920]
+    ]
+  },
+  {
+    "label": "JPO Integrasi LRT Pulomas - Halte Pulo Mas",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Pulomas" },
+    "to": { "mode": "tj", "exact_name": "Pulo Mas" },
+    "coords": [
+      [-6.177310, 106.893393],
+      [-6.174736, 106.892770]
+    ]
+  },
+  {
+    "label": "Akses Integrasi LRT Manggarai - Halte Manggarai Temporer 1",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Manggarai" },
+    "to": { "mode": "tj", "exact_name": "Halte Manggarai Temporer 1" },
+    "coords": [
+      [-6.208654, 106.845668],
+      [-6.209127, 106.847159]
+    ]
+  },
+  {
+    "label": "Akses Integrasi LRT Manggarai - Halte Manggarai Temporer 2",
+    "from": { "mode": "lrt_jakarta", "exact_name": "Manggarai" },
+    "to": { "mode": "tj", "exact_name": "Halte Manggarai Temporer 2" },
+    "coords": [
+      [-6.208654, 106.845668],
+      [-6.209383, 106.847603]
+    ]
+  },
+  {
+    "label": "Skybridge Integrasi MRT Lebak Bulus - Halte Lebak Bulus",
+    "from": { "mode": "mrt", "name_contains": "Lebak Bulus" },
+    "to": { "mode": "tj", "exact_name": "Lebak Bulus" },
+    "coords": [
+      [-6.289274, 106.774935],
+      [-6.289344, 106.774543],
+      [-6.289413, 106.774150]
+    ]
+  },
+  {
+    "label": "Akses Integrasi MRT Bundaran HI - Halte Bundaran HI Astra",
+    "from": { "mode": "mrt", "name_contains": "Bundaran HI" },
+    "to": { "mode": "tj", "exact_name": "Bundaran HI Astra" },
+    "coords": [
+      [-6.191864, 106.823008],
+      [-6.193021, 106.823000]
+    ]
+  },
+  {
+    "label": "Skybridge CSW - Halte Kejaksaan Agung",
+    "from": { "mode": "mrt", "name_contains": "ASEAN" },
+    "to": { "mode": "tj", "exact_name": "Kejaksaan Agung" },
+    "coords": [
+      [-6.238774, 106.798446],
+      [-6.239637, 106.798443],
+      [-6.240500, 106.798440]
+    ]
+  },
+  {
+    "label": "Akses Integrasi MRT Senayan - Halte Bundaran Senayan",
+    "from": { "mode": "mrt", "name_contains": "Senayan" },
+    "to": { "mode": "tj", "exact_name": "Bundaran Senayan" },
+    "coords": [
+      [-6.226734, 106.802493],
+      [-6.227869, 106.800940]
+    ]
+  },
+  {
+    "label": "Akses Integrasi MRT Istora Mandiri - Halte Polda Metro Jaya",
+    "from": { "mode": "mrt", "name_contains": "Istora" },
+    "to": { "mode": "tj", "exact_name": "Polda Metro Jaya" },
+    "coords": [
+      [-6.222390, 106.808623],
+      [-6.221094, 106.810280]
+    ]
+  },
+  {
+    "label": "Plaza Integrasi MRT Blok M BCA - Halte Blok M",
+    "from": { "mode": "mrt", "name_contains": "Blok M" },
+    "to": { "mode": "tj", "exact_name": "Blok M" },
+    "coords": [
+      [-6.244464, 106.798133],
+      [-6.243888, 106.799942],
+      [-6.243312, 106.801750]
+    ]
+  },
+  {
+    "label": "Terowongan Kendal - JPM Dukuh Atas (MRT Dukuh Atas - Halte Galunggung)",
+    "from": { "mode": "mrt", "name_contains": "Dukuh Atas" },
+    "to": { "mode": "tj", "exact_name": "Galunggung" },
+    "coords": [
+      [-6.200796, 106.822788],
+      [-6.202110, 106.822710],
+      [-6.202410, 106.823450],
+      [-6.203500, 106.825460],
+      [-6.204399, 106.823381]
+    ]
+  },
+  {
+    "label": "Terowongan Kendal (MRT Dukuh Atas - Stasiun BNI City)",
+    "from": { "mode": "mrt", "name_contains": "Dukuh Atas" },
+    "to": { "mode": "krl", "exact_name": "BNI City" },
+    "coords": [
+      [-6.200796, 106.822788],
+      [-6.201195, 106.821253],
+      [-6.201594, 106.819717]
+    ]
+  },
+  {
+    "label": "Terowongan Integrasi Stasiun Jakarta Kota - Halte Kota",
+    "from": { "mode": "krl", "exact_name": "Jakarta Kota" },
+    "to": { "mode": "tj", "exact_name": "Kota" },
+    "coords": [
+      [-6.137583, 106.814620],
+      [-6.137186, 106.814760],
+      [-6.136790, 106.814900]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun Juanda - Halte Juanda",
+    "from": { "mode": "krl", "exact_name": "Juanda" },
+    "to": { "mode": "tj", "exact_name": "Juanda" },
+    "coords": [
+      [-6.166675, 106.830461],
+      [-6.167362, 106.830676],
+      [-6.168048, 106.830890]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun Klender - Halte Stasiun Klender",
+    "from": { "mode": "krl", "exact_name": "Klender" },
+    "to": { "mode": "tj", "exact_name": "Stasiun Klender" },
+    "coords": [
+      [-6.213319, 106.899413],
+      [-6.213532, 106.898660]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun Buaran - Halte Simpang Buaran",
+    "from": { "mode": "krl", "exact_name": "Buaran" },
+    "to": { "mode": "tj", "exact_name": "Simpang Buaran" },
+    "coords": [
+      [-6.215606, 106.923160],
+      [-6.215982, 106.924380]
+    ]
+  },
+  {
+    "label": "Akses Integrasi Stasiun Tanjung Priok - Halte Tanjung Priok",
+    "from": { "mode": "krl", "name_contains": "Tanjung Pri" },
+    "to": { "mode": "tj", "exact_name": "Tanjung Priok" },
+    "coords": [
+      [-6.110691, 106.881498],
+      [-6.109590, 106.882140]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun Matraman - Halte Matraman Baru",
+    "from": { "mode": "krl", "exact_name": "Matraman" },
+    "to": { "mode": "tj", "exact_name": "Matraman Baru" },
+    "coords": [
+      [-6.212567, 106.859753],
+      [-6.212880, 106.861150]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun Jatinegara - Halte Stasiun Jatinegara",
+    "from": { "mode": "krl", "exact_name": "Jatinegara" },
+    "to": { "mode": "tj", "exact_name": "Stasiun Jatinegara" },
+    "coords": [
+      [-6.214925, 106.870339],
+      [-6.215601, 106.868050]
+    ]
+  },
+  {
+    "label": "JPO Integrasi Stasiun Taman Kota - Halte Taman Kota",
+    "from": { "mode": "krl", "exact_name": "Taman Kota" },
+    "to": { "mode": "tj", "exact_name": "Taman Kota" },
+    "coords": [
+      [-6.158627, 106.756573],
+      [-6.157176, 106.757890]
+    ]
+  },
+  {
+    "label": "Akses Integrasi Stasiun Manggarai - Halte Manggarai Temporer 1",
+    "from": { "mode": "krl", "exact_name": "Manggarai" },
+    "to": { "mode": "tj", "exact_name": "Halte Manggarai Temporer 1" },
+    "coords": [
+      [-6.210170, 106.849935],
+      [-6.209127, 106.847159]
+    ]
+  },
+  {
+    "label": "Akses Integrasi Stasiun Manggarai - Halte Manggarai Temporer 2",
+    "from": { "mode": "krl", "exact_name": "Manggarai" },
+    "to": { "mode": "tj", "exact_name": "Halte Manggarai Temporer 2" },
+    "coords": [
+      [-6.210170, 106.849935],
+      [-6.209383, 106.847603]
+    ]
+  },
+  {
+    "label": "Akses Integrasi Stasiun Grogol - Halte Kali Grogol",
+    "from": { "mode": "krl", "exact_name": "Grogol" },
+    "to": { "mode": "tj", "exact_name": "Kali Grogol Arah Utara" },
+    "coords": [
+      [-6.162035, 106.789610],
+      [-6.161060, 106.790684]
+    ]
+  },
+  {
+    "label": "JPO Integrasi KRL Sudirman - Halte Dukuh Atas",
+    "from": { "mode": "krl", "exact_name": "Sudirman" },
+    "to": { "mode": "tj", "exact_name": "Dukuh Atas" },
+    "coords": [
+      [-6.202408, 106.823449],
+      [-6.204055, 106.822840],
+      [-6.205702, 106.822230]
+    ]
   }
 ]

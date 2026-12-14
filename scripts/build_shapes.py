@@ -249,12 +249,16 @@ def _find_matching_stops(
     max_dist_m: float = 650.0,
 ) -> list[dict[str, Any]]:
     mode = str(spec.get("mode") or "").strip().lower()
+    exact_name = str(spec.get("exact_name") or "").strip().lower()
     needle = str(spec.get("name_contains") or "").strip().lower()
     cands: list[tuple[float, dict[str, Any]]] = []
     for s in stops:
         if str(s.get("mode") or "").strip().lower() != mode:
             continue
-        if needle and needle not in str(s.get("name") or "").lower():
+        sname_l = str(s.get("name") or "").strip().lower()
+        if exact_name and sname_l != exact_name:
+            continue
+        if needle and needle not in sname_l:
             continue
         d = haversine_m(float(s["lat"]), float(s["lon"]), anchor[0], anchor[1])
         if d <= max_dist_m:
@@ -262,6 +266,8 @@ def _find_matching_stops(
     cands.sort(key=lambda item: item[0])
     if not cands:
         return []
+    if exact_name:
+        return [cands[0][1]]
     # Utamakan pemberhentian terdekat (dan varian terdekat lainnya dalam radius 150 m dari yang terdekat, mis. non-BRT/arah berlawanan)
     best_d = cands[0][0]
     return [s for d, s in cands if d <= best_d + 150.0]
@@ -329,6 +335,55 @@ def build_transfer_shapes() -> tuple[dict[str, dict[str, Any]], int]:
                 }
                 print(f"  [TRANSFER] {fs['id']} ({fs['name']}) <-> {ts['id']} ({ts['name']}): {dist_m} m ({label})")
 
+    transfers_path = BUILD_DIR / "transfers.json"
+    auto_synthesized = 0
+    if transfers_path.exists():
+        stop_by_id = {s["id"]: s for s in stops}
+        transfers = json.loads(transfers_path.read_text(encoding="utf-8"))
+        for tr in transfers:
+            u = tr["from_stop_id"]
+            v = tr["to_stop_id"]
+            su = stop_by_id.get(u)
+            sv = stop_by_id.get(v)
+            if not su or not sv:
+                continue
+            if su.get("stop_type") not in ("rail", "brt") or sv.get("stop_type") not in ("rail", "brt"):
+                continue
+            fwd_key = f"{u}|{v}"
+            rev_key = f"{v}|{u}"
+            if fwd_key in out:
+                continue
+            d = haversine_m(float(su["lat"]), float(su["lon"]), float(sv["lat"]), float(sv["lon"]))
+            if d > 180.0:
+                continue
+            pts = [
+                [round(float(su["lat"]), 6), round(float(su["lon"]), 6)],
+                [round(float(sv["lat"]), 6), round(float(sv["lon"]), 6)],
+            ]
+            dist_m = max(15, round(d * 1.15))
+            dur_min = max(1, round(dist_m / 65.0))
+            label = (
+                "JPO Penghubung Halte"
+                if su.get("stop_type") == "brt" and sv.get("stop_type") == "brt"
+                else "JPO / Skybridge Integrasi"
+            )
+            out[fwd_key] = {
+                "coords": pts,
+                "distanceM": dist_m,
+                "durationMin": dur_min,
+                "streetNames": [label],
+                "source": "curated_skybridge",
+            }
+            out[rev_key] = {
+                "coords": list(reversed(pts)),
+                "distanceM": dist_m,
+                "durationMin": dur_min,
+                "streetNames": [label],
+                "source": "curated_skybridge",
+            }
+            auto_synthesized += 1
+
+    print(f"  [TRANSFER SUMMARY] {matched_entries} koridor kurasi, {auto_synthesized} pasangan JPO/skybridge langsung (<=180m)")
     return out, matched_entries
 
 

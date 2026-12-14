@@ -804,3 +804,267 @@ fn test_lebak_bulus_no_underpass_boomerang_or_backwards_rail() {
         );
     }
 }
+
+#[tokio::test]
+async fn test_major_skybridge_and_jpo_connectors() {
+    let index = load_index();
+    let find_id = |name: &str, mode: &str| -> String {
+        index
+            .stops
+            .iter()
+            .find(|s| s.mode == mode && s.name.eq_ignore_ascii_case(name))
+            .map(|s| s.id.clone())
+            .unwrap_or_else(|| panic!("Stop {mode}:{name} must exist"))
+    };
+
+    let pairs = vec![
+        (find_id("Jaga Jakarta", "tj"), find_id("Senen TOYOTA Rangga", "tj"), "Senen JPO"),
+        (find_id("Matraman", "tj"), find_id("Flyover Pramuka", "tj"), "Matraman JPO"),
+        (find_id("Bendungan Hilir", "tj"), find_id("Semanggi", "tj"), "Benhil-Semanggi JPO"),
+        (find_id("Grogol", "tj"), find_id("Grogol Reformasi", "tj"), "Grogol JPO"),
+        (find_id("Lebak Bulus Bank Syariah Indonesia", "mrt"), find_id("Lebak Bulus", "tj"), "MRT-TJ Lebak Bulus"),
+        (find_id("Velodrome", "lrt_jakarta"), find_id("Pemuda Rawamangun", "tj"), "LRTJ Velodrome-Pemuda"),
+        (find_id("Cawang", "lrt_jabodebek"), find_id("Cawang", "tj"), "LRTJB-TJ Cawang"),
+        (find_id("Jakarta Kota", "krl"), find_id("Kota", "tj"), "KRL Jakarta Kota-Kota"),
+    ];
+
+    for (u, v, label) in &pairs {
+        let key = format!("{u}|{v}");
+        assert!(
+            index.transfer_shapes.contains_key(&key),
+            "Missing transfer shape for {label} ({key})"
+        );
+    }
+
+    // Check GTFS paid-area JPO walk_min is realistic (< 8.0 min), not old NaN 10.0 bug
+    for (u, v, label) in &pairs[0..4] {
+        let edge = index
+            .adj
+            .get(u)
+            .and_then(|es| es.iter().find(|e| e.kind == "transfer" && &e.v == v))
+            .unwrap_or_else(|| panic!("Missing transfer edge for {label}"));
+        assert!(
+            edge.min <= 8.0,
+            "Transfer edge walk_min for {label} should be <= 8.0m (got {}m)",
+            edge.min
+        );
+    }
+
+    // Resolve all bridges via /api/street/batch and assert curated_skybridge source
+    let jobs: Vec<StreetJobInput> = pairs
+        .iter()
+        .enumerate()
+        .map(|(idx, (u, v, _))| {
+            let su = index.get_stop(u).unwrap();
+            let sv = index.get_stop(v).unwrap();
+            StreetJobInput {
+                slot: format!("transfer-{idx}"),
+                from: LatLon { lat: su.lat, lon: su.lon },
+                to: LatLon { lat: sv.lat, lon: sv.lon },
+                profile: "transfer".into(),
+                transfer_key: Some(format!("{u}|{v}")),
+            }
+        })
+        .collect();
+
+    let state = Arc::new(AppState {
+        index,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+    });
+    let app = build_app(state);
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/street/batch")
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::json!({ "jobs": jobs }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    for (idx, (_, _, label)) in pairs.iter().enumerate() {
+        assert_eq!(
+            val["results"][idx]["source"], "curated_skybridge",
+            "Expected curated_skybridge for {label}"
+        );
+    }
+}
+
+#[test]
+fn test_koridor_12_short_turn_and_rare_full_variant() {
+    let index = load_index();
+    let l12 = index.get_line("TJ_12").expect("TJ_12 must exist");
+    let l12f = index.get_line("TJ_12_FULL").expect("TJ_12_FULL must exist");
+    assert!(
+        l12.name.contains("Sunter Boulevard Barat") && l12.name.contains("Penjaringan"),
+        "TJ_12 name must reflect Sunter Boulevard Barat - Penjaringan, got: {}",
+        l12.name
+    );
+    assert!(
+        l12f.name.contains("Tanjung Priok") && l12f.name.contains("Pluit"),
+        "TJ_12_FULL name must reflect Tanjung Priok - Pluit, got: {}",
+        l12f.name
+    );
+    assert!(
+        l12f.schedule_note
+            .as_deref()
+            .is_some_and(|n| n.contains("60 mnt")),
+        "TJ_12_FULL must have 60 mnt schedule_note"
+    );
+
+    let hw_peak = index
+        .headway_map
+        .get("TJ_12_FULL|peak")
+        .expect("TJ_12_FULL|peak headway");
+    assert_eq!(hw_peak.headway_min_low, 55.0);
+    assert_eq!(hw_peak.headway_min_high, 65.0);
+
+    for k in ["TJ_12|0", "TJ_12|1", "TJ_12_FULL|0", "TJ_12_FULL|1"] {
+        assert!(
+            index.shapes_map.contains_key(k),
+            "Missing shape key {k} in shapes.json"
+        );
+    }
+
+    let sunter_karya = index
+        .stops
+        .iter()
+        .find(|s| s.mode == "tj" && s.name == "Sunter Karya")
+        .map(|s| s.id.clone())
+        .expect("Sunter Karya stop");
+    let kota = index
+        .stops
+        .iter()
+        .find(|s| s.mode == "tj" && s.name == "Kota")
+        .map(|s| s.id.clone())
+        .expect("Kota TJ stop");
+
+    let opts = SearchOptions {
+        transfer_penalty: 5.0,
+        depart_hhmm: Some("10:00"),
+        day_type: "weekday",
+        ..Default::default()
+    };
+    let paths = compute_shortest_paths_from(&index, &kota, "offpeak", &opts);
+    let tr = paths.get(&sunter_karya).expect("Route Kota -> Sunter Karya");
+    let leg12 = tr
+        .legs
+        .iter()
+        .find(|l| l.kind == "ride" && l.line_id.as_deref() == Some("TJ_12"))
+        .expect("Must ride TJ_12 between Kota and Sunter Karya");
+    assert!(leg12.wait_high < 15.0, "TJ_12 wait must stay frequent");
+    assert!(
+        leg12.alt_lines.iter().all(|a| a.line_id != "TJ_12_FULL"),
+        "TJ_12_FULL must not clutter TJ_12 core alt_lines"
+    );
+
+    // Tanjung Priok -> Kota should remain routable cleanly and any TJ_12_FULL leg carries ~30m wait + warning note
+    let priok = index
+        .stops
+        .iter()
+        .find(|s| s.mode == "tj" && s.name == "Tanjung Priok")
+        .unwrap();
+    let kota_s = index.get_stop(&kota).unwrap();
+    let out = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Tanjung Priok".into()),
+            lat: priok.lat,
+            lon: priok.lon,
+            stop_id: Some(priok.id.clone()),
+        },
+        &GeoPointInput {
+            label: Some("Kota".into()),
+            lat: kota_s.lat,
+            lon: kota_s.lon,
+            stop_id: Some(kota.clone()),
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty(), "Tanjung Priok -> Kota must find routes");
+    for r in &out.routes {
+        for leg in &r.transit_route.legs {
+            if leg.line_id.as_deref() == Some("TJ_12_FULL") {
+                assert!(leg.wait_low >= 25.0);
+                assert!(leg.schedule_note.is_some());
+            }
+        }
+    }
+}
+
+#[test]
+fn test_cipedak_to_stasiun_up_no_ui_ojol_detour() {
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Cipedak".into()),
+            lat: -6.3525,
+            lon: 106.8090,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Stasiun Universitas Pancasila".into()),
+            lat: -6.3393,
+            lon: 106.8323,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+
+    assert!(
+        !out.routes.is_empty(),
+        "Cipedak -> Stasiun UP must return route options"
+    );
+
+    for r in &out.routes {
+        if let Some(fm) = &r.first_mile {
+            assert!(
+                !(fm.mode == "ojol" && fm.stop.name.contains("Universitas Indonesia")),
+                "Must not detour via ojol to Stasiun UI: {:?}",
+                r.signature
+            );
+        }
+        assert!(
+            !r.transit_route.lines_used.iter().any(|l| l == "KRL_B"),
+            "Must not suggest KRL_B back-track from UI to UP: {:?}",
+            r.transit_route.lines_used
+        );
+    }
+
+    let has_walkable_transit = out.routes.iter().any(|r| {
+        !r.direct_ojol_only
+            && r.transit_route
+                .lines_used
+                .iter()
+                .any(|l| l == "TJ_JAK.64" || l == "TJ_9H")
+    });
+    assert!(
+        has_walkable_transit,
+        "Expected walkable transit (JAK.64 / 9H) to remain available"
+    );
+
+    assert!(
+        out.routes.iter().any(|r| r.direct_ojol_only && r.tags.iter().any(|t| t == "Ojol Langsung")),
+        "Expected direct_ojol_only option (Ojol Langsung) to be included"
+    );
+}

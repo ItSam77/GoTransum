@@ -55,14 +55,21 @@ impl StreetCacheService {
             let rev_key = tk
                 .split_once('|')
                 .map(|(a, b)| format!("{b}|{a}"));
-            let curated = index
-                .transfer_shapes
-                .get(tk)
-                .or_else(|| rev_key.as_ref().and_then(|rk| index.transfer_shapes.get(rk)));
-            if let Some(ts) = curated {
+            let fwd = index.transfer_shapes.get(tk).map(|ts| (ts, false));
+            let curated = fwd.or_else(|| {
+                rev_key
+                    .as_ref()
+                    .and_then(|rk| index.transfer_shapes.get(rk).map(|ts| (ts, true)))
+            });
+            if let Some((ts, need_rev)) = curated {
+                let coords_ordered: Vec<[f64; 2]> = if need_rev {
+                    ts.coords.iter().copied().rev().collect()
+                } else {
+                    ts.coords.clone()
+                };
                 return Some(StreetSegmentResult {
                     slot: job.slot.clone(),
-                    geometry: to_geojson_coords(&ts.coords),
+                    geometry: to_geojson_coords(&coords_ordered),
                     distance_m: ts.distance_m,
                     duration_min: ts.duration_min,
                     street_names: ts.street_names.clone(),

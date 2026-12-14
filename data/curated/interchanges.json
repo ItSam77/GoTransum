@@ -155,11 +155,11 @@
       "hub_name": "Jatinegara",
       "lat": -6.2152,
       "lon": 106.8703,
-      "radius_m": 350,
+      "radius_m": 480,
       "default_walk_min": 5,
       "members": [
         {"mode": "krl", "name_patterns": ["Jatinegara"]},
-        {"mode": "tj", "name_patterns": ["Stasiun Jatinegara", "Bali Mester"]}
+        {"mode": "tj", "name_patterns": ["Stasiun Jatinegara", "Bali Mester", "Flyover Jatinegara"]}
       ]
     },
     {
@@ -323,7 +323,7 @@
       "hub_name": "Pesing",
       "lat": -6.1612,
       "lon": 106.7712,
-      "radius_m": 350,
+      "radius_m": 480,
       "default_walk_min": 5,
       "members": [
         {"mode": "krl", "name_patterns": ["Pesing"]},
@@ -412,6 +412,29 @@
       "members": [
         {"mode": "mrt", "name_patterns": ["Bendungan Hilir"]},
         {"mode": "tj", "name_patterns": ["Bendungan Hilir", "Karet"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_KLENDER_BARU",
+      "hub_name": "Klender Baru / Penggilingan",
+      "lat": -6.2159,
+      "lon": 106.9399,
+      "radius_m": 450,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Klender Baru"]},
+        {"mode": "tj", "name_patterns": ["Penggilingan"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_TEGAL_MAMPANG",
+      "hub_name": "Tegal Parang / Tegal Mampang",
+      "lat": -6.2395,
+      "lon": 106.8308,
+      "radius_m": 250,
+      "default_walk_min": 3,
+      "members": [
+        {"mode": "tj", "name_patterns": ["Tegal Parang", "Tegal Mampang"]}
       ]
     }
   ]

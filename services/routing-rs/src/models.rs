@@ -343,6 +343,8 @@ pub struct RouteOption {
     pub signature: String,
     pub profile: String,
     pub direct_walk_only: bool,
+    #[serde(default)]
+    pub direct_ojol_only: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direct_walk_m: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]

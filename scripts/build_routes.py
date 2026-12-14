@@ -839,185 +839,211 @@ def build_tj_brt_network(
 
         color = normalize_tj_color(raw_color, service_type)
         text_color = normalize_tj_text_color(raw_text_color, color)
-        line_id = f"TJ_{rid}"
         fare_idr = fare_by_route.get(rid, 0 if service_type == "mikrotrans" else 3500)
 
-        ov = overrides.get(rid, {})
-        first_dep = ov.get("first_dep", base_cfg["first_dep"])
-        last_dep = ov.get("last_dep", base_cfg["last_dep"])
-        is_24h = bool(ov.get("is_24h", base_cfg["is_24h"]))
-
-        line_entry = {
-            "id": line_id,
-            "mode": line_mode,
-            "service_type": service_type,
-            "fare_idr": fare_idr,
-            "name": line_name,
-            "color": color,
-            "text_color": text_color,
-            "first_dep": first_dep,
-            "last_dep": last_dep,
-            "is_24h": is_24h,
-        }
-        for opt_key in ("service_windows", "service_days", "schedule_note"):
-            if opt_key in ov:
-                line_entry[opt_key] = ov[opt_key]
-        lines_out.append(line_entry)
-
-        selected_trips, incomplete_reason = select_canonical_trips_for_route(rid, long_name)
-        if incomplete_reason:
-            incomplete_routes.append(
-                {
-                    "line_id": line_id,
-                    "gtfs_route_id": rid,
-                    "service_type": service_type,
-                    "name": line_name,
-                    "reason": incomplete_reason,
-                    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan",
-                }
-            )
-
-        dir_summary = {}
-        for direction, trip_info in sorted(selected_trips.items()):
-            tid = trip_info["trip_id"]
-            st_rows = (
-                stop_times_tj[stop_times_tj["trip_id"] == tid]
-                .sort_values("seq_num")
-                .to_dict("records")
-            )
-
-            resolved_stops: list[dict[str, Any]] = []
-            for row in st_rows:
-                raw_sid = str(row["stop_id"]).strip()
-                eff_gtfs_sid = parent_map.get(raw_sid, raw_sid)
-                meta = gtfs_stop_meta.get(eff_gtfs_sid)
-                if not meta:
-                    continue
-                if resolved_stops and resolved_stops[-1]["gtfs_stop_id"] == eff_gtfs_sid:
-                    continue
-                arr_sec = parse_gtfs_time_sec(row.get("arrival_time"))
-                dep_sec = parse_gtfs_time_sec(row.get("departure_time"))
-                resolved_stops.append(
-                    {
-                        "gtfs_stop_id": eff_gtfs_sid,
-                        "name": meta["name"],
-                        "lat": meta["lat"],
-                        "lon": meta["lon"],
-                        "arr_sec": arr_sec,
-                        "dep_sec": dep_sec,
-                    }
+        variant_specs: list[tuple[str, str, str, dict[int, dict[str, Any]], str | None]] = []
+        if rid == "12" and desc == "BRT":
+            sub_12 = tj_trips[tj_trips["route_id"] == "12"]
+            by_tid = {str(t["trip_id"]).strip(): t.to_dict() for _, t in sub_12.iterrows()}
+            if {"12-R01", "12-R02", "12-R03", "12-R04"}.issubset(by_tid):
+                variant_specs.append(
+                    (
+                        "TJ_12",
+                        "12",
+                        f"TJ {short_name}: Sunter Boulevard Barat - Penjaringan",
+                        {0: by_tid["12-R02"], 1: by_tid["12-R01"]},
+                        None,
+                    )
                 )
-
-            total_min = 0.0
-            for seq, st_item in enumerate(resolved_stops):
-                gsid = st_item["gtfs_stop_id"]
-                brt_sid = f"tj_brt_{gsid}"
-                non_brt_sid = f"tj_non_brt_{gsid}"
-                if brt_sid in tj_stops_by_id:
-                    our_sid = brt_sid
-                elif service_type == "brt":
-                    our_sid = brt_sid
-                elif non_brt_sid in tj_stops_by_id:
-                    our_sid = non_brt_sid
-                elif service_type != "mikrotrans":
-                    our_sid = non_brt_sid
-                else:
-                    our_sid = f"mikrotrans_{gsid}"
-
-                if our_sid not in tj_stops_by_id:
-                    osm_id = match_osm_id(st_item["name"], st_item["lat"], st_item["lon"])
-                    is_brt_stop = service_type == "brt"
-                    is_mikro_stop = service_type == "mikrotrans"
-                    tj_stops_by_id[our_sid] = {
-                        "id": our_sid,
-                        "name": st_item["name"],
-                        "mode": "tj"
-                        if is_brt_stop
-                        else "mikrotrans"
-                        if is_mikro_stop
-                        else "tj_non_brt",
-                        "stop_type": "brt"
-                        if is_brt_stop
-                        else "mikrotrans"
-                        if is_mikro_stop
-                        else "non_brt",
-                        "direction": None,
-                        "lat": round(st_item["lat"], 6),
-                        "lon": round(st_item["lon"], 6),
-                        "osm_id": osm_id,
-                        "parent_id": None,
-                        "is_interchange": False,
-                        "source": "gtfs_transjakarta+osm"
-                        if osm_id
-                        else "gtfs_transjakarta",
-                    }
-
-                if seq == 0:
-                    ride_min = 0.0
-                else:
-                    prev = resolved_stops[seq - 1]
-                    dt_min = None
-                    if (
-                        st_item["arr_sec"] is not None
-                        and prev["dep_sec"] is not None
-                    ):
-                        diff = (st_item["arr_sec"] - prev["dep_sec"]) / 60.0
-                        if 0.5 <= diff <= 25.0:
-                            dt_min = round(diff, 1)
-                    if dt_min is None:
-                        dist_km = (
-                            haversine_m(
-                                prev["lat"], prev["lon"], st_item["lat"], st_item["lon"]
-                            )
-                            / 1000.0
-                        ) * 1.15
-                        speed_kmph = (
-                            20.0
-                            if service_type == "brt"
-                            else 14.5
-                            if service_type == "mikrotrans"
-                            else 18.0
-                        )
-                        min_seg = (
-                            1.5
-                            if service_type == "brt"
-                            else 0.8
-                            if service_type == "mikrotrans"
-                            else 1.0
-                        )
-                        dt_min = round(max(min_seg, dist_km / speed_kmph * 60.0), 1)
-                    ride_min = dt_min
-                total_min = round(total_min + ride_min, 1)
-
-                line_stops_out.append(
-                    {
-                        "line_id": line_id,
-                        "direction": direction,
-                        "seq": seq,
-                        "stop_id": our_sid,
-                        "ride_min_from_prev": ride_min,
-                        "time_confidence": "estimated",
-                    }
+                variant_specs.append(
+                    (
+                        "TJ_12_FULL",
+                        "12_FULL",
+                        f"TJ {short_name} (Penuh): Tanjung Priok - Pluit",
+                        {0: by_tid["12-R03"], 1: by_tid["12-R04"]},
+                        None,
+                    )
                 )
+        if not variant_specs:
+            sel_default, inc_default = select_canonical_trips_for_route(rid, long_name)
+            variant_specs.append((f"TJ_{rid}", rid, line_name, sel_default, inc_default))
 
-            dir_summary[str(direction)] = {
-                "gtfs_trip_id": tid,
-                "headsign": trip_info.get("trip_headsign"),
-                "stop_count": len(resolved_stops),
-                "first_stop": resolved_stops[0]["name"] if resolved_stops else None,
-                "last_stop": resolved_stops[-1]["name"] if resolved_stops else None,
-                "total_ride_min": total_min,
-            }
+        for line_id, ov_key, v_line_name, selected_trips, incomplete_reason in variant_specs:
+            ov = overrides.get(ov_key, {})
+            first_dep = ov.get("first_dep", base_cfg["first_dep"])
+            last_dep = ov.get("last_dep", base_cfg["last_dep"])
+            is_24h = bool(ov.get("is_24h", base_cfg["is_24h"]))
 
-        line_stats.append(
-            {
-                "line_id": line_id,
+            line_entry = {
+                "id": line_id,
                 "mode": line_mode,
                 "service_type": service_type,
-                "is_main_corridor": rid in main_ids,
-                "directions": dir_summary,
+                "fare_idr": fare_idr,
+                "name": v_line_name,
+                "color": color,
+                "text_color": text_color,
+                "first_dep": first_dep,
+                "last_dep": last_dep,
+                "is_24h": is_24h,
             }
-        )
+            for opt_key in ("service_windows", "service_days", "schedule_note"):
+                if opt_key in ov:
+                    line_entry[opt_key] = ov[opt_key]
+            lines_out.append(line_entry)
+
+            if incomplete_reason:
+                incomplete_routes.append(
+                    {
+                        "line_id": line_id,
+                        "gtfs_route_id": rid,
+                        "service_type": service_type,
+                        "name": v_line_name,
+                        "reason": incomplete_reason,
+                        "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan",
+                    }
+                )
+
+            dir_summary = {}
+            for direction, trip_info in sorted(selected_trips.items()):
+                tid = trip_info["trip_id"]
+                st_rows = (
+                    stop_times_tj[stop_times_tj["trip_id"] == tid]
+                    .sort_values("seq_num")
+                    .to_dict("records")
+                )
+
+                resolved_stops: list[dict[str, Any]] = []
+                for row in st_rows:
+                    raw_sid = str(row["stop_id"]).strip()
+                    eff_gtfs_sid = parent_map.get(raw_sid, raw_sid)
+                    meta = gtfs_stop_meta.get(eff_gtfs_sid)
+                    if not meta:
+                        continue
+                    if resolved_stops and resolved_stops[-1]["gtfs_stop_id"] == eff_gtfs_sid:
+                        continue
+                    arr_sec = parse_gtfs_time_sec(row.get("arrival_time"))
+                    dep_sec = parse_gtfs_time_sec(row.get("departure_time"))
+                    resolved_stops.append(
+                        {
+                            "gtfs_stop_id": eff_gtfs_sid,
+                            "name": meta["name"],
+                            "lat": meta["lat"],
+                            "lon": meta["lon"],
+                            "arr_sec": arr_sec,
+                            "dep_sec": dep_sec,
+                        }
+                    )
+
+                total_min = 0.0
+                for seq, st_item in enumerate(resolved_stops):
+                    gsid = st_item["gtfs_stop_id"]
+                    brt_sid = f"tj_brt_{gsid}"
+                    non_brt_sid = f"tj_non_brt_{gsid}"
+                    if brt_sid in tj_stops_by_id:
+                        our_sid = brt_sid
+                    elif service_type == "brt":
+                        our_sid = brt_sid
+                    elif non_brt_sid in tj_stops_by_id:
+                        our_sid = non_brt_sid
+                    elif service_type != "mikrotrans":
+                        our_sid = non_brt_sid
+                    else:
+                        our_sid = f"mikrotrans_{gsid}"
+
+                    if our_sid not in tj_stops_by_id:
+                        osm_id = match_osm_id(st_item["name"], st_item["lat"], st_item["lon"])
+                        is_brt_stop = service_type == "brt"
+                        is_mikro_stop = service_type == "mikrotrans"
+                        tj_stops_by_id[our_sid] = {
+                            "id": our_sid,
+                            "name": st_item["name"],
+                            "mode": "tj"
+                            if is_brt_stop
+                            else "mikrotrans"
+                            if is_mikro_stop
+                            else "tj_non_brt",
+                            "stop_type": "brt"
+                            if is_brt_stop
+                            else "mikrotrans"
+                            if is_mikro_stop
+                            else "non_brt",
+                            "direction": None,
+                            "lat": round(st_item["lat"], 6),
+                            "lon": round(st_item["lon"], 6),
+                            "osm_id": osm_id,
+                            "parent_id": None,
+                            "is_interchange": False,
+                            "source": "gtfs_transjakarta+osm"
+                            if osm_id
+                            else "gtfs_transjakarta",
+                        }
+
+                    if seq == 0:
+                        ride_min = 0.0
+                    else:
+                        prev = resolved_stops[seq - 1]
+                        dt_min = None
+                        if (
+                            st_item["arr_sec"] is not None
+                            and prev["dep_sec"] is not None
+                        ):
+                            diff = (st_item["arr_sec"] - prev["dep_sec"]) / 60.0
+                            if 0.5 <= diff <= 25.0:
+                                dt_min = round(diff, 1)
+                        if dt_min is None:
+                            dist_km = (
+                                haversine_m(
+                                    prev["lat"], prev["lon"], st_item["lat"], st_item["lon"]
+                                )
+                                / 1000.0
+                            ) * 1.15
+                            speed_kmph = (
+                                20.0
+                                if service_type == "brt"
+                                else 14.5
+                                if service_type == "mikrotrans"
+                                else 18.0
+                            )
+                            min_seg = (
+                                1.5
+                                if service_type == "brt"
+                                else 0.8
+                                if service_type == "mikrotrans"
+                                else 1.0
+                            )
+                            dt_min = round(max(min_seg, dist_km / speed_kmph * 60.0), 1)
+                        ride_min = dt_min
+                    total_min = round(total_min + ride_min, 1)
+
+                    line_stops_out.append(
+                        {
+                            "line_id": line_id,
+                            "direction": direction,
+                            "seq": seq,
+                            "stop_id": our_sid,
+                            "ride_min_from_prev": ride_min,
+                            "time_confidence": "estimated",
+                        }
+                    )
+
+                dir_summary[str(direction)] = {
+                    "gtfs_trip_id": tid,
+                    "headsign": trip_info.get("trip_headsign"),
+                    "stop_count": len(resolved_stops),
+                    "first_stop": resolved_stops[0]["name"] if resolved_stops else None,
+                    "last_stop": resolved_stops[-1]["name"] if resolved_stops else None,
+                    "total_ride_min": total_min,
+                }
+
+            line_stats.append(
+                {
+                    "line_id": line_id,
+                    "mode": line_mode,
+                    "service_type": service_type,
+                    "is_main_corridor": rid in main_ids,
+                    "directions": dir_summary,
+                }
+            )
 
     def resolve_tj_stop_id(raw_id: str) -> str | None:
         eff = parent_map.get(raw_id, raw_id)
@@ -1034,10 +1060,19 @@ def build_tj_brt_network(
         t_eff = resolve_tj_stop_id(str(trow["to_stop_id"]).strip())
         if f_eff and t_eff and f_eff != t_eff:
             mtt = str(trow.get("min_transfer_time") or "").strip()
-            try:
-                walk_min = round(max(2.0, min(10.0, float(mtt) / 60.0)), 1)
-            except ValueError:
-                walk_min = 4.0
+            walk_min: float | None = None
+            if mtt and mtt.lower() != "nan":
+                try:
+                    val = float(mtt)
+                    if math.isfinite(val) and val > 0.0:
+                        walk_min = round(max(2.0, min(10.0, val / 60.0)), 1)
+                except ValueError:
+                    pass
+            if walk_min is None:
+                sf = tj_stops_by_id[f_eff]
+                st = tj_stops_by_id[t_eff]
+                d_m = haversine_m(sf["lat"], sf["lon"], st["lat"], st["lon"])
+                walk_min = round(max(2.0, min(8.0, d_m * 1.2 / 75.0 + 1.0)), 1)
             gtfs_transfers.append(
                 {
                     "from_stop_id": f_eff,
@@ -1213,20 +1248,21 @@ def build_interchanges_and_transfers(
     brt_tree = STRtree([Point(s["lon"], s["lat"]) for s in brt_stops]) if brt_stops else None
     nonbrt_tree = STRtree([Point(s["lon"], s["lat"]) for s in nonbrt_stops]) if nonbrt_stops else None
     mikro_tree = STRtree([Point(s["lon"], s["lat"]) for s in mikro_stops]) if mikro_stops else None
-    deg_380m = 380.0 / 111000.0
+    deg_420m = 420.0 / 111000.0
     deg_250m = 250.0 / 111000.0
+    deg_175m = 175.0 / 111000.0
     deg_150m = 150.0 / 111000.0
     deg_200m = 200.0 / 111000.0
     deg_100m = 100.0 / 111000.0
     deg_80m = 80.0 / 111000.0
 
-    # 3a. Rail <-> BRT (<= 380 m)
+    # 3a. Rail <-> BRT (<= 420 m)
     if brt_tree is not None:
         for rs in rail_stops:
-            for idx in brt_tree.query(Point(rs["lon"], rs["lat"]).buffer(deg_380m)):
+            for idx in brt_tree.query(Point(rs["lon"], rs["lat"]).buffer(deg_420m)):
                 bs = brt_stops[int(idx)]
                 d = haversine_m(rs["lat"], rs["lon"], bs["lat"], bs["lon"])
-                if d <= 380.0 and (rs["id"], bs["id"]) not in transfer_map:
+                if d <= 420.0 and (rs["id"], bs["id"]) not in transfer_map:
                     w = round(max(3.0, d * 1.25 / 70.0 + 1.8), 1)
                     add_pair(rs["id"], bs["id"], w, "auto_proximity")
                     rs["is_interchange"] = True
@@ -1240,14 +1276,14 @@ def build_interchanges_and_transfers(
                         }
                     )
 
-        # 3a-bis. BRT <-> BRT (<= 150 m, termasuk pasangan halte satu arah berseberangan jalan)
+        # 3a-bis. BRT <-> BRT (<= 175 m, termasuk pasangan halte satu arah berseberangan jalan)
         for bs1 in brt_stops:
-            for idx in brt_tree.query(Point(bs1["lon"], bs1["lat"]).buffer(deg_150m)):
+            for idx in brt_tree.query(Point(bs1["lon"], bs1["lat"]).buffer(deg_175m)):
                 bs2 = brt_stops[int(idx)]
                 if bs2["id"] == bs1["id"]:
                     continue
                 d = haversine_m(bs1["lat"], bs1["lon"], bs2["lat"], bs2["lon"])
-                if d <= 150.0 and (bs1["id"], bs2["id"]) not in transfer_map:
+                if d <= 175.0 and (bs1["id"], bs2["id"]) not in transfer_map:
                     w = round(max(2.0, d * 1.25 / 70.0 + 1.0), 1)
                     add_pair(bs1["id"], bs2["id"], w, "auto_proximity_brt")
 

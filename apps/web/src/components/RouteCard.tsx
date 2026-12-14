@@ -37,6 +37,9 @@ function shortLineCode(leg: RouteLeg): string {
   if (mode === "lrt_jabodebek") {
     return leg.line_id === "LRTJB_CB" ? "LRT Cibubur" : "LRT Bekasi";
   }
+  if (leg.line_id === "TJ_12_FULL") {
+    return "TJ 12 Penuh (est.)";
+  }
   const code = String(leg.line_id || "").replace(/^TJ_/, "");
   if (mode === "tj") return `TJ ${code} (est.)`;
   if (mode === "tj_non_brt") {
@@ -56,12 +59,18 @@ export function TransitRibbon({
   lastMile,
   directWalkOnly = false,
   directWalkMin = 0,
+  directOjolOnly = false,
+  directOjolLow = 0,
+  directOjolHigh = 0,
 }: {
   route: TransitRoute;
   firstMile?: AccessMile | null;
   lastMile?: AccessMile | null;
   directWalkOnly?: boolean;
   directWalkMin?: number;
+  directOjolOnly?: boolean;
+  directOjolLow?: number;
+  directOjolHigh?: number;
 }) {
   const nodes: React.ReactNode[] = [];
 
@@ -72,6 +81,22 @@ export function TransitRibbon({
         className="inline-flex items-center px-2 py-0.5 rounded bg-hud-inset border border-hud-border text-xs font-semibold text-hud-ink tabular-nums"
       >
         Jalan {Math.round(directWalkMin)} mnt
+      </span>
+    );
+    return (
+      <div className="flex items-center gap-1 flex-wrap my-2" aria-label="Ringkasan rantai transit">
+        {nodes}
+      </div>
+    );
+  }
+
+  if (directOjolOnly) {
+    nodes.push(
+      <span
+        key="direct-ojol"
+        className="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 border border-dashed border-amber-500 text-xs font-semibold text-amber-950 tabular-nums"
+      >
+        Ojol {formatRange(directOjolLow, directOjolHigh)}
       </span>
     );
     return (
@@ -111,7 +136,7 @@ export function TransitRibbon({
           : [
               {
                 line_id: leg.line_id || "",
-                code: String(leg.line_id || "").replace(/^TJ_/, ""),
+                code: String(leg.line_id || "").replace(/^TJ_/, "").replace(/_FULL$/, " Penuh"),
                 line_name: leg.line_name || "",
                 mode: leg.mode || "tj",
                 service_type: leg.service_type,
@@ -136,8 +161,8 @@ export function TransitRibbon({
           }`}
         >
           {shown.map((alt, ai) => {
-            const isMikroBadge = alt.mode === "mikrotrans";
-            const bg = alt.color || (isMikroBadge ? "#00609C" : "#2F489C");
+            const isWidePill = alt.mode === "mikrotrans" || alt.code.length > 4;
+            const bg = alt.color || (alt.mode === "mikrotrans" ? "#00609C" : "#2F489C");
             const light = isLightHexColor(bg);
             const fg = alt.text_color || (light ? "#000000" : "#FFFFFF");
             return (
@@ -146,7 +171,7 @@ export function TransitRibbon({
                 <span
                   style={{ backgroundColor: bg, color: fg }}
                   className={`inline-flex items-center justify-center h-[22px] text-xs font-extrabold leading-none ${
-                    isMikroBadge ? "px-1.5 rounded" : "min-w-[22px] px-1 rounded-full"
+                    isWidePill ? "px-1.5 rounded" : "min-w-[22px] px-1 rounded-full"
                   } ${light ? "ring-1 ring-slate-900/60" : ""}`}
                 >
                   {alt.code}
@@ -241,6 +266,7 @@ export function RouteCard({
   const fareText = formatRupiahRange(fare.total_low, fare.total_high);
 
   const tagClass = (tag: string) => {
+    if (tag.includes("Ojol")) return "bg-amber-50 text-amber-950 border-dashed border-amber-500";
     if (tag.includes("Tercepat")) return "bg-hud-cyan-tint text-hud-cyan-deep border-sky-300";
     if (tag.includes("Termurah")) return "bg-emerald-50 text-emerald-900 border-emerald-300";
     if (tag.includes("Minim")) return "bg-hud-inset text-hud-ink border-hud-border";
@@ -264,7 +290,9 @@ export function RouteCard({
               Opsi {index + 1}
             </span>
             <span className="text-hud-muted font-sans text-xs font-bold">
-              {option.transit_route.transfers}x pindah
+              {option.direct_ojol_only || option.direct_walk_only
+                ? "Langsung"
+                : `${option.transit_route.transfers}x pindah`}
             </span>
           </h3>
         </div>
@@ -296,6 +324,9 @@ export function RouteCard({
         lastMile={option.last_mile}
         directWalkOnly={option.direct_walk_only}
         directWalkMin={option.direct_walk_min}
+        directOjolOnly={Boolean(option.direct_ojol_only)}
+        directOjolLow={option.total_low}
+        directOjolHigh={option.total_high}
       />
 
       <div className="flex items-center gap-1 flex-wrap mt-1">
@@ -421,6 +452,32 @@ export function RouteCard({
                       Jalan kaki langsung{" "}
                       <strong>{Math.round(option.direct_walk_min ?? 1)} mnt</strong> (
                       {option.direct_walk_m ?? 0} m)
+                    </>
+                  )}
+                </span>
+              </li>
+            ) : option.direct_ojol_only ? (
+              <li className="flex items-start gap-2.5">
+                <span
+                  className="mt-1.5 w-2.5 h-2.5 rounded-sm bg-amber-500 border border-dashed border-amber-700 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  {streetBySlot["direct-ojol"] ? (
+                    <>
+                      Naik ojol langsung ke <strong>{destLabel}</strong>{" "}
+                      <strong>{Math.round(streetBySlot["direct-ojol"]!.duration_min)} mnt</strong> (
+                      {formatDistance(streetBySlot["direct-ojol"]!.distance_m)}
+                      {streetBySlot["direct-ojol"]!.street_names.length > 0
+                        ? ` via ${streetBySlot["direct-ojol"]!.street_names.join(" → ")}`
+                        : ""}
+                      )
+                    </>
+                  ) : (
+                    <>
+                      Naik ojol langsung ke <strong>{destLabel}</strong>{" "}
+                      <strong>{formatRange(option.total_low, option.total_high)}</strong> (
+                      {formatDistance(option.direct_walk_m ?? 0)}, estimasi)
                     </>
                   )}
                 </span>

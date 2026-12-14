@@ -275,6 +275,19 @@
       "service_days": "weekend",
       "schedule_note": "Operasional akhir pekan (Sabtu–Minggu 05:00–22:00)",
       "headway": {"peak": [10, 18], "offpeak": [12, 20], "night": null}
+    },
+    "12": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": true,
+      "headway": {"peak": [6, 12], "offpeak": [10, 18], "night": [20, 35]}
+    },
+    "12_FULL": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": false,
+      "headway": {"peak": [55, 65], "offpeak": [55, 65], "night": null},
+      "schedule_note": "Armada penuh Pluit – Tj. Priok (±60 mnt sekali); mayoritas bus 12 hanya Sunter Boulevard Barat – Penjaringan"
     }
   }
 }

@@ -198,6 +198,13 @@ export function TransitWorkspace() {
           to: { lat: dest.lat, lon: dest.lon },
           profile: "walk",
         });
+      } else if (activeRoute.direct_ojol_only) {
+        jobs.push({
+          slot: "direct-ojol",
+          from: { lat: origin.lat, lon: origin.lon },
+          to: { lat: dest.lat, lon: dest.lon },
+          profile: "ojol",
+        });
       } else {
         if (activeRoute.first_mile && activeRoute.first_mile.mode !== "none") {
           jobs.push({

@@ -639,22 +639,36 @@
   {
     "line_id": "TJ_12",
     "period": "peak",
-    "headway_min_low": 4,
-    "headway_min_high": 8,
+    "headway_min_low": 6,
+    "headway_min_high": 12,
     "confidence": "estimated"
   },
   {
     "line_id": "TJ_12",
     "period": "offpeak",
-    "headway_min_low": 8,
-    "headway_min_high": 15,
+    "headway_min_low": 10,
+    "headway_min_high": 18,
     "confidence": "estimated"
   },
   {
     "line_id": "TJ_12",
     "period": "night",
-    "headway_min_low": 15,
-    "headway_min_high": 30,
+    "headway_min_low": 20,
+    "headway_min_high": 35,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "period": "peak",
+    "headway_min_low": 55,
+    "headway_min_high": 65,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "period": "offpeak",
+    "headway_min_low": 55,
+    "headway_min_high": 65,
     "confidence": "estimated"
   },
   {

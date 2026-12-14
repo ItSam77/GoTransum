@@ -1,8 +1,8 @@
 use crate::fares::{calculate_point_to_point_fare, estimate_ojol_trip};
 use crate::graph::{mode_to_code, TransitIndex};
 use crate::models::{
-    AccessMile, AccessStopSummary, AltLineInfo, GeoPointInput, Line, OjolEstimate,
-    ReturnTransitCheck, RouteLeg, RouteOption, Stop, TransitRoute,
+    AccessMile, AccessStopSummary, AltLineInfo, FareBreakdown, FareItem, GeoPointInput, Line,
+    OjolEstimate, ReturnTransitCheck, RouteLeg, RouteOption, Stop, TransitRoute,
 };
 use crate::shapes::{slice_shape_coords, to_geojson_coords};
 use std::cmp::Ordering;
@@ -139,6 +139,9 @@ pub fn haversine_meters(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
 
 fn short_line_code_for_id(line: &Line) -> String {
     if line.mode == "tj" || line.mode == "tj_non_brt" || line.mode == "mikrotrans" {
+        if line.id == "TJ_12_FULL" {
+            return "12 Penuh".to_string();
+        }
         return line.id.strip_prefix("TJ_").unwrap_or(&line.id).to_string();
     }
     if line.mode == "lrt_jabodebek" {
@@ -285,6 +288,11 @@ fn find_equivalent_lines_for_leg(
             }
             let cand_line_id = ld_key.split('|').next().unwrap_or(ld_key);
             if by_line_id.contains_key(cand_line_id) {
+                continue;
+            }
+            if (leg_line_id == "TJ_12" && cand_line_id == "TJ_12_FULL")
+                || (leg_line_id == "TJ_12_FULL" && cand_line_id == "TJ_12")
+            {
                 continue;
             }
             if !index.headway_map.contains_key(&format!("{cand_line_id}|{period}")) {
@@ -1575,6 +1583,86 @@ pub struct P2PAlternativesOutput {
     pub has_optional_short_walk: bool,
 }
 
+fn build_direct_ojol_option(
+    direct_ojol: &OjolEstimate,
+    direct_street_m: u32,
+    depart_hhmm: &str,
+) -> RouteOption {
+    let empty_tr = TransitRoute {
+        stop_id: String::new(),
+        ride_min: 0.0,
+        wait_low: 0.0,
+        wait_high: 0.0,
+        total_low: 0.0,
+        total_high: 0.0,
+        total_mid: 0.0,
+        transfers: 0,
+        has_estimated: false,
+        lines_used: vec![],
+        legs: vec![],
+    };
+    let low = direct_ojol.time_low as f64;
+    let high = direct_ojol.time_high as f64;
+    let mid = (((low + high) / 2.0) * 10.0).round() / 10.0;
+    let fare = FareBreakdown {
+        transit_total: 0,
+        regular_transit_total: 0,
+        ojol_low: direct_ojol.fare_low,
+        ojol_high: direct_ojol.fare_high,
+        total_low: direct_ojol.fare_low,
+        total_high: direct_ojol.fare_high,
+        regular_total_low: direct_ojol.fare_low,
+        regular_total_high: direct_ojol.fare_high,
+        items: vec![FareItem {
+            mode: "ojol".to_string(),
+            label: format!("Ojol Langsung (~{:.1} km, estimasi)", direct_ojol.dist_km),
+            amount: None,
+            amount_low: Some(direct_ojol.fare_low),
+            amount_high: Some(direct_ojol.fare_high),
+            is_discount: false,
+            is_estimated: true,
+        }],
+        jaklingko_eligible: false,
+        jaklingko_applied: false,
+        jaklingko_expired_180: false,
+        jaklingko_blocked_non_brt_tap_out: false,
+        jaklingko_total: None,
+        jaklingko_part: 0,
+        jaklingko_integrated_part: 0,
+        jaklingko_km: 0.0,
+        jaklingko_savings: 0,
+        jaklingko_modes: vec![],
+        non_integrated_modes: vec![],
+        has_estimated_fare: true,
+    };
+    RouteOption {
+        signature: "direct_ojol".to_string(),
+        profile: "direct_ojol".to_string(),
+        direct_walk_only: false,
+        direct_ojol_only: true,
+        direct_walk_m: Some(direct_street_m),
+        direct_walk_min: Some(mid),
+        first_mile: None,
+        transit_route: empty_tr,
+        last_mile: None,
+        total_low: low,
+        total_high: high,
+        total_mid: mid,
+        has_estimated: true,
+        summary_text: format!(
+            "Naik ojol langsung ke tujuan sekitar {}-{} mnt (~{:.1} km, estimasi).",
+            direct_ojol.time_low, direct_ojol.time_high, direct_ojol.dist_km
+        ),
+        tags: vec!["Ojol Langsung".to_string()],
+        fare,
+        return_check: ReturnTransitCheck {
+            ok: true,
+            return_time_str: depart_hhmm.to_string(),
+            closed_lines: vec![],
+        },
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn compute_point_to_point_alternatives(
     index: &TransitIndex,
@@ -1621,6 +1709,7 @@ pub fn compute_point_to_point_alternatives(
             signature: "direct_walk".to_string(),
             profile: "direct_walk".to_string(),
             direct_walk_only: true,
+            direct_ojol_only: false,
             direct_walk_m: Some(direct_street_m),
             direct_walk_min: Some(direct_walk_min),
             first_mile: None,
@@ -1802,6 +1891,7 @@ pub fn compute_point_to_point_alternatives(
                         signature: sig,
                         profile: prof.name.to_string(),
                         direct_walk_only: false,
+                        direct_ojol_only: false,
                         direct_walk_m: None,
                         direct_walk_min: None,
                         first_mile: Some(res.first_mile),
@@ -1821,10 +1911,33 @@ pub fn compute_point_to_point_alternatives(
         }
     }
 
-    let raw_pool: Vec<RouteOption> = unique_map.into_values().collect();
+    let direct_ojol_mid = (direct_ojol.time_low as f64 + direct_ojol.time_high as f64) / 2.0;
+    let raw_pool: Vec<RouteOption> = unique_map
+        .into_values()
+        .filter(|r| {
+            let ojol_access_m = total_ojol_meters(r.first_mile.as_ref(), r.last_mile.as_ref());
+            if ojol_access_m == 0 {
+                return true;
+            }
+            let excessive_ojol_ratio =
+                direct_street_m > 0 && (ojol_access_m as f64) >= (direct_street_m as f64) * 0.70;
+            let worse_than_direct_ojol = r.fare.total_low >= direct_ojol.fare_low
+                && r.total_mid >= direct_ojol_mid + 5.0;
+            !(excessive_ojol_ratio || worse_than_direct_ojol)
+        })
+        .collect();
     if raw_pool.is_empty() {
+        let fallback_routes = if direct_street_m <= 15_000 {
+            vec![build_direct_ojol_option(
+                &direct_ojol,
+                direct_street_m,
+                depart_hhmm,
+            )]
+        } else {
+            vec![]
+        };
         return P2PAlternativesOutput {
-            routes: vec![],
+            routes: fallback_routes,
             direct_ojol,
             direct_street_m,
             has_optional_short_walk: false,
@@ -1976,6 +2089,21 @@ pub fn compute_point_to_point_alternatives(
         cand.tags = tags;
     }
 
+    let fastest_transit_mid = selected
+        .iter()
+        .map(|r| r.total_mid)
+        .fold(f64::INFINITY, f64::min);
+    if selected.len() < max_routes
+        && direct_street_m <= 6_000
+        && fastest_transit_mid >= (direct_ojol.time_high as f64) * 1.5
+    {
+        selected.push(build_direct_ojol_option(
+            &direct_ojol,
+            direct_street_m,
+            depart_hhmm,
+        ));
+    }
+
     let has_optional_short_walk = has_optional_short_walk_access(&selected);
     if has_optional_short_walk && prefer_ojol_short_walk {
         apply_short_walk_ojol_option(&mut selected, period, use_integration);
@@ -1998,6 +2126,7 @@ fn is_short_walk_mile(mile: Option<&AccessMile>) -> bool {
 pub fn has_optional_short_walk_access(routes: &[RouteOption]) -> bool {
     routes.iter().any(|r| {
         !r.direct_walk_only
+            && !r.direct_ojol_only
             && (is_short_walk_mile(r.first_mile.as_ref()) || is_short_walk_mile(r.last_mile.as_ref()))
     })
 }
@@ -2008,7 +2137,7 @@ pub fn apply_short_walk_ojol_option(
     use_integration: bool,
 ) {
     for r in routes.iter_mut() {
-        if r.direct_walk_only {
+        if r.direct_walk_only || r.direct_ojol_only {
             continue;
         }
         let mut changed = false;

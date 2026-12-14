@@ -216,6 +216,16 @@
   },
   {
     "from_stop_id": "krl_rail_node_4797813240",
+    "to_stop_id": "tj_brt_H00037C",
+    "walk_min": 9.3
+  },
+  {
+    "from_stop_id": "krl_rail_node_4797813240",
+    "to_stop_id": "tj_brt_H00148P",
+    "walk_min": 9.9
+  },
+  {
+    "from_stop_id": "krl_rail_node_4797813240",
     "to_stop_id": "tj_brt_H00225P",
     "walk_min": 6.5
   },
@@ -436,6 +446,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_4899822033",
+    "to_stop_id": "tj_brt_H00142P",
+    "walk_min": 8.6
+  },
+  {
+    "from_stop_id": "krl_rail_node_4899822033",
     "to_stop_id": "tj_non_brt_B01959P",
     "walk_min": 4.3
   },
@@ -481,6 +496,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_4900932061",
+    "to_stop_id": "tj_brt_H00054P",
+    "walk_min": 9.0
+  },
+  {
+    "from_stop_id": "krl_rail_node_4900932061",
     "to_stop_id": "tj_brt_H00226P",
     "walk_min": 3.3
   },
@@ -513,6 +533,11 @@
     "from_stop_id": "krl_rail_node_4901690569",
     "to_stop_id": "mikrotrans_B06946P",
     "walk_min": 3.5
+  },
+  {
+    "from_stop_id": "krl_rail_node_4901690569",
+    "to_stop_id": "tj_brt_H00163P",
+    "walk_min": 8.9
   },
   {
     "from_stop_id": "krl_rail_node_4905517383",
@@ -9241,6 +9266,11 @@
   },
   {
     "from_stop_id": "mrt_rail_node_6196107719",
+    "to_stop_id": "tj_brt_H00207P",
+    "walk_min": 9.2
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107719",
     "to_stop_id": "tj_non_brt_B05892P",
     "walk_min": 4.3
   },
@@ -9298,6 +9328,11 @@
     "from_stop_id": "mrt_rail_node_6196107721",
     "to_stop_id": "tj_brt_H00047P",
     "walk_min": 8.6
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107721",
+    "to_stop_id": "tj_brt_H00099P",
+    "walk_min": 9.3
   },
   {
     "from_stop_id": "mrt_rail_node_6196107721",
@@ -9662,7 +9697,7 @@
   {
     "from_stop_id": "tj_brt_H00010P",
     "to_stop_id": "tj_brt_H00027C",
-    "walk_min": 10.0
+    "walk_min": 8.0
   },
   {
     "from_stop_id": "tj_brt_H00010P",
@@ -9792,7 +9827,7 @@
   {
     "from_stop_id": "tj_brt_H00027C",
     "to_stop_id": "tj_brt_H00010P",
-    "walk_min": 10.0
+    "walk_min": 8.0
   },
   {
     "from_stop_id": "tj_brt_H00027C",
@@ -9837,12 +9872,12 @@
   {
     "from_stop_id": "tj_brt_H00032P",
     "to_stop_id": "tj_brt_H00035P",
-    "walk_min": 10.0
+    "walk_min": 6.9
   },
   {
     "from_stop_id": "tj_brt_H00035P",
     "to_stop_id": "tj_brt_H00032P",
-    "walk_min": 10.0
+    "walk_min": 6.9
   },
   {
     "from_stop_id": "tj_brt_H00036C",
@@ -9878,6 +9913,11 @@
     "from_stop_id": "tj_brt_H00036C",
     "to_stop_id": "tj_non_brt_B07587P",
     "walk_min": 3.1
+  },
+  {
+    "from_stop_id": "tj_brt_H00037C",
+    "to_stop_id": "krl_rail_node_4797813240",
+    "walk_min": 9.3
   },
   {
     "from_stop_id": "tj_brt_H00037C",
@@ -10068,6 +10108,11 @@
     "from_stop_id": "tj_brt_H00051P",
     "to_stop_id": "mikrotrans_B00339P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_brt_H00054P",
+    "to_stop_id": "krl_rail_node_4900932061",
+    "walk_min": 9.0
   },
   {
     "from_stop_id": "tj_brt_H00054P",
@@ -10332,7 +10377,7 @@
   {
     "from_stop_id": "tj_brt_H00070P",
     "to_stop_id": "tj_brt_H00071P",
-    "walk_min": 10.0
+    "walk_min": 3.8
   },
   {
     "from_stop_id": "tj_brt_H00070P",
@@ -10347,7 +10392,7 @@
   {
     "from_stop_id": "tj_brt_H00071P",
     "to_stop_id": "tj_brt_H00070P",
-    "walk_min": 10.0
+    "walk_min": 3.8
   },
   {
     "from_stop_id": "tj_brt_H00072P",
@@ -10556,6 +10601,11 @@
   },
   {
     "from_stop_id": "tj_brt_H00093P",
+    "to_stop_id": "tj_brt_H00132P",
+    "walk_min": 4.1
+  },
+  {
+    "from_stop_id": "tj_brt_H00093P",
     "to_stop_id": "tj_non_brt_B04950P",
     "walk_min": 2.9
   },
@@ -10608,6 +10658,11 @@
     "from_stop_id": "tj_brt_H00096P",
     "to_stop_id": "tj_non_brt_B08518P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_brt_H00099P",
+    "to_stop_id": "mrt_rail_node_6196107721",
+    "walk_min": 9.3
   },
   {
     "from_stop_id": "tj_brt_H00099P",
@@ -10717,7 +10772,7 @@
   {
     "from_stop_id": "tj_brt_H00113P",
     "to_stop_id": "tj_brt_H00115P",
-    "walk_min": 10.0
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "tj_brt_H00113P",
@@ -10727,7 +10782,7 @@
   {
     "from_stop_id": "tj_brt_H00115P",
     "to_stop_id": "tj_brt_H00113P",
-    "walk_min": 10.0
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "tj_brt_H00116P",
@@ -10847,7 +10902,7 @@
   {
     "from_stop_id": "tj_brt_H00128P",
     "to_stop_id": "tj_brt_H00129P",
-    "walk_min": 10.0
+    "walk_min": 2.9
   },
   {
     "from_stop_id": "tj_brt_H00128P",
@@ -10857,7 +10912,7 @@
   {
     "from_stop_id": "tj_brt_H00129P",
     "to_stop_id": "tj_brt_H00128P",
-    "walk_min": 10.0
+    "walk_min": 2.9
   },
   {
     "from_stop_id": "tj_brt_H00129P",
@@ -10903,6 +10958,11 @@
     "from_stop_id": "tj_brt_H00132P",
     "to_stop_id": "mikrotrans_B08331P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_brt_H00132P",
+    "to_stop_id": "tj_brt_H00093P",
+    "walk_min": 4.1
   },
   {
     "from_stop_id": "tj_brt_H00132P",
@@ -11026,6 +11086,11 @@
   },
   {
     "from_stop_id": "tj_brt_H00142P",
+    "to_stop_id": "krl_rail_node_4899822033",
+    "walk_min": 8.6
+  },
+  {
+    "from_stop_id": "tj_brt_H00142P",
     "to_stop_id": "tj_non_brt_B02582P",
     "walk_min": 2.5
   },
@@ -11098,6 +11163,16 @@
     "from_stop_id": "tj_brt_H00147P",
     "to_stop_id": "mikrotrans_B08708P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_brt_H00148P",
+    "to_stop_id": "krl_rail_node_4797813240",
+    "walk_min": 9.9
+  },
+  {
+    "from_stop_id": "tj_brt_H00148P",
+    "to_stop_id": "tj_brt_H00225P",
+    "walk_min": 4.4
   },
   {
     "from_stop_id": "tj_brt_H00149P",
@@ -11243,6 +11318,11 @@
     "from_stop_id": "tj_brt_H00162P",
     "to_stop_id": "tj_non_brt_B02723P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_brt_H00163P",
+    "to_stop_id": "krl_rail_node_4901690569",
+    "walk_min": 8.9
   },
   {
     "from_stop_id": "tj_brt_H00163P",
@@ -11681,6 +11761,11 @@
   },
   {
     "from_stop_id": "tj_brt_H00207P",
+    "to_stop_id": "mrt_rail_node_6196107719",
+    "walk_min": 9.2
+  },
+  {
+    "from_stop_id": "tj_brt_H00207P",
     "to_stop_id": "tj_non_brt_B03313P",
     "walk_min": 2.5
   },
@@ -11965,6 +12050,11 @@
     "walk_min": 2.7
   },
   {
+    "from_stop_id": "tj_brt_H00225P",
+    "to_stop_id": "tj_brt_H00148P",
+    "walk_min": 4.4
+  },
+  {
     "from_stop_id": "tj_brt_H00226P",
     "to_stop_id": "krl_rail_node_4900932061",
     "walk_min": 3.3
@@ -12186,6 +12276,11 @@
   },
   {
     "from_stop_id": "tj_brt_H00244S",
+    "to_stop_id": "tj_brt_H00246P",
+    "walk_min": 4.1
+  },
+  {
+    "from_stop_id": "tj_brt_H00244S",
     "to_stop_id": "tj_non_brt_B05688P",
     "walk_min": 2.5
   },
@@ -12198,6 +12293,11 @@
     "from_stop_id": "tj_brt_H00246P",
     "to_stop_id": "tj_brt_H00243S",
     "walk_min": 3.4
+  },
+  {
+    "from_stop_id": "tj_brt_H00246P",
+    "to_stop_id": "tj_brt_H00244S",
+    "walk_min": 4.1
   },
   {
     "from_stop_id": "tj_brt_H00246P",
@@ -12416,6 +12516,11 @@
   },
   {
     "from_stop_id": "tj_brt_H00267S",
+    "to_stop_id": "tj_brt_H00268S",
+    "walk_min": 3.9
+  },
+  {
+    "from_stop_id": "tj_brt_H00267S",
     "to_stop_id": "tj_non_brt_B00113P",
     "walk_min": 2.5
   },
@@ -12433,6 +12538,11 @@
     "from_stop_id": "tj_brt_H00267S",
     "to_stop_id": "tj_non_brt_B05890P",
     "walk_min": 3.0
+  },
+  {
+    "from_stop_id": "tj_brt_H00268S",
+    "to_stop_id": "tj_brt_H00267S",
+    "walk_min": 3.9
   },
   {
     "from_stop_id": "tj_brt_H00268S",
@@ -24077,7 +24187,7 @@
   {
     "from_stop_id": "tj_non_brt_H00269P",
     "to_stop_id": "tj_non_brt_H00270P",
-    "walk_min": 10.0
+    "walk_min": 3.0
   },
   {
     "from_stop_id": "tj_non_brt_H00270P",
@@ -24092,7 +24202,7 @@
   {
     "from_stop_id": "tj_non_brt_H00270P",
     "to_stop_id": "tj_non_brt_H00269P",
-    "walk_min": 10.0
+    "walk_min": 3.0
   },
   {
     "from_stop_id": "tj_non_brt_H00271P",

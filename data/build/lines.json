@@ -424,12 +424,25 @@
     "mode": "tj",
     "service_type": "brt",
     "fare_idr": 3500,
-    "name": "TJ 12: Tanjung Priok - Pluit",
+    "name": "TJ 12: Sunter Boulevard Barat - Penjaringan",
     "color": "#7ABF7C",
     "text_color": "#000000",
     "first_dep": "05:00",
     "last_dep": "22:00",
     "is_24h": true
+  },
+  {
+    "id": "TJ_12_FULL",
+    "mode": "tj",
+    "service_type": "brt",
+    "fare_idr": 3500,
+    "name": "TJ 12 (Penuh): Tanjung Priok - Pluit",
+    "color": "#7ABF7C",
+    "text_color": "#000000",
+    "first_dep": "05:00",
+    "last_dep": "22:00",
+    "is_24h": false,
+    "schedule_note": "Armada penuh Pluit – Tj. Priok (±60 mnt sekali); mayoritas bus 12 hanya Sunter Boulevard Barat – Penjaringan"
   },
   {
     "id": "TJ_13",

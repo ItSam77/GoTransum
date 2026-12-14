@@ -612,7 +612,7 @@ export default function TransitMap({
     } else if (activeRoute) {
       if (origin) extendCoord([origin.lon, origin.lat]);
       if (dest) extendCoord([dest.lon, dest.lat]);
-      if (!activeRoute.direct_walk_only) {
+      if (!activeRoute.direct_walk_only && !activeRoute.direct_ojol_only) {
         pushTransitLegs(activeRoute.transit_route.legs);
       }
       pushResolvedStreets();
@@ -762,6 +762,10 @@ export default function TransitMap({
           <span className="inline-flex items-center gap-1">
             <i className="w-2.5 h-2.5 rounded-full bg-[#00609C]" />
             JakLingko
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-4 border-t-2 border-dashed border-[#0284c7]" />
+            Skybridge/JPO
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-4 border-t-2 border-dashed border-[#d97706]" />

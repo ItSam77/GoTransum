@@ -9739,7 +9739,7 @@
     "line_id": "TJ_12",
     "direction": 0,
     "seq": 0,
-    "stop_id": "tj_brt_H00240P",
+    "stop_id": "tj_brt_H00231P",
     "ride_min_from_prev": 0.0,
     "time_confidence": "estimated"
   },
@@ -9747,46 +9747,6 @@
     "line_id": "TJ_12",
     "direction": 0,
     "seq": 1,
-    "stop_id": "tj_brt_H00051P",
-    "ride_min_from_prev": 5.4,
-    "time_confidence": "estimated"
-  },
-  {
-    "line_id": "TJ_12",
-    "direction": 0,
-    "seq": 2,
-    "stop_id": "tj_brt_H00165P",
-    "ride_min_from_prev": 2.6,
-    "time_confidence": "estimated"
-  },
-  {
-    "line_id": "TJ_12",
-    "direction": 0,
-    "seq": 3,
-    "stop_id": "tj_brt_H00261S",
-    "ride_min_from_prev": 2.3,
-    "time_confidence": "estimated"
-  },
-  {
-    "line_id": "TJ_12",
-    "direction": 0,
-    "seq": 4,
-    "stop_id": "tj_brt_H00175P",
-    "ride_min_from_prev": 4.9,
-    "time_confidence": "estimated"
-  },
-  {
-    "line_id": "TJ_12",
-    "direction": 0,
-    "seq": 5,
-    "stop_id": "tj_brt_H00231P",
-    "ride_min_from_prev": 12.2,
-    "time_confidence": "estimated"
-  },
-  {
-    "line_id": "TJ_12",
-    "direction": 0,
-    "seq": 6,
     "stop_id": "tj_brt_H00233P",
     "ride_min_from_prev": 3.6,
     "time_confidence": "estimated"
@@ -9794,7 +9754,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 7,
+    "seq": 2,
     "stop_id": "tj_brt_H00232P",
     "ride_min_from_prev": 10.7,
     "time_confidence": "estimated"
@@ -9802,7 +9762,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 8,
+    "seq": 3,
     "stop_id": "tj_brt_H00222P",
     "ride_min_from_prev": 6.0,
     "time_confidence": "estimated"
@@ -9810,7 +9770,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 9,
+    "seq": 4,
     "stop_id": "tj_brt_H00286P",
     "ride_min_from_prev": 1.6,
     "time_confidence": "estimated"
@@ -9818,15 +9778,15 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 10,
+    "seq": 5,
     "stop_id": "tj_brt_H00042P",
-    "ride_min_from_prev": 3.0,
+    "ride_min_from_prev": 2.9,
     "time_confidence": "estimated"
   },
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 11,
+    "seq": 6,
     "stop_id": "tj_brt_H00108P",
     "ride_min_from_prev": 4.1,
     "time_confidence": "estimated"
@@ -9834,7 +9794,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 12,
+    "seq": 7,
     "stop_id": "tj_brt_H00088P",
     "ride_min_from_prev": 23.4,
     "time_confidence": "estimated"
@@ -9842,7 +9802,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 13,
+    "seq": 8,
     "stop_id": "tj_brt_H00072P",
     "ride_min_from_prev": 5.2,
     "time_confidence": "estimated"
@@ -9850,7 +9810,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 14,
+    "seq": 9,
     "stop_id": "tj_brt_H00125P",
     "ride_min_from_prev": 4.0,
     "time_confidence": "estimated"
@@ -9858,7 +9818,7 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 15,
+    "seq": 10,
     "stop_id": "tj_brt_H00140P",
     "ride_min_from_prev": 4.2,
     "time_confidence": "estimated"
@@ -9866,15 +9826,15 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 16,
+    "seq": 11,
     "stop_id": "tj_brt_H00093P",
-    "ride_min_from_prev": 4.8,
+    "ride_min_from_prev": 6.9,
     "time_confidence": "estimated"
   },
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 17,
+    "seq": 12,
     "stop_id": "tj_brt_H00007P",
     "ride_min_from_prev": 4.9,
     "time_confidence": "estimated"
@@ -9882,24 +9842,16 @@
   {
     "line_id": "TJ_12",
     "direction": 0,
-    "seq": 18,
+    "seq": 13,
     "stop_id": "tj_brt_H00164P",
     "ride_min_from_prev": 11.1,
     "time_confidence": "estimated"
   },
   {
     "line_id": "TJ_12",
-    "direction": 0,
-    "seq": 19,
-    "stop_id": "tj_brt_H00174P",
-    "ride_min_from_prev": 12.2,
-    "time_confidence": "estimated"
-  },
-  {
-    "line_id": "TJ_12",
     "direction": 1,
     "seq": 0,
-    "stop_id": "tj_brt_H00174P",
+    "stop_id": "tj_brt_H00164P",
     "ride_min_from_prev": 0.0,
     "time_confidence": "estimated"
   },
@@ -9908,7 +9860,7 @@
     "direction": 1,
     "seq": 1,
     "stop_id": "tj_brt_H00117P",
-    "ride_min_from_prev": 11.4,
+    "ride_min_from_prev": 4.5,
     "time_confidence": "estimated"
   },
   {
@@ -9916,7 +9868,7 @@
     "direction": 1,
     "seq": 2,
     "stop_id": "tj_brt_H00135P",
-    "ride_min_from_prev": 3.7,
+    "ride_min_from_prev": 3.6,
     "time_confidence": "estimated"
   },
   {
@@ -9940,7 +9892,7 @@
     "direction": 1,
     "seq": 5,
     "stop_id": "tj_brt_H00275P",
-    "ride_min_from_prev": 3.4,
+    "ride_min_from_prev": 3.5,
     "time_confidence": "estimated"
   },
   {
@@ -9948,7 +9900,7 @@
     "direction": 1,
     "seq": 6,
     "stop_id": "tj_brt_H00140P",
-    "ride_min_from_prev": 3.3,
+    "ride_min_from_prev": 3.4,
     "time_confidence": "estimated"
   },
   {
@@ -10035,12 +9987,316 @@
     "line_id": "TJ_12",
     "direction": 1,
     "seq": 17,
+    "stop_id": "tj_brt_H00231P",
+    "ride_min_from_prev": 5.9,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 0,
+    "stop_id": "tj_brt_H00240P",
+    "ride_min_from_prev": 0.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 1,
+    "stop_id": "tj_brt_H00051P",
+    "ride_min_from_prev": 5.4,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 2,
+    "stop_id": "tj_brt_H00165P",
+    "ride_min_from_prev": 2.6,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 3,
+    "stop_id": "tj_brt_H00261S",
+    "ride_min_from_prev": 2.3,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 4,
+    "stop_id": "tj_brt_H00175P",
+    "ride_min_from_prev": 4.9,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 5,
+    "stop_id": "tj_brt_H00231P",
+    "ride_min_from_prev": 12.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 6,
+    "stop_id": "tj_brt_H00233P",
+    "ride_min_from_prev": 3.6,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 7,
+    "stop_id": "tj_brt_H00232P",
+    "ride_min_from_prev": 10.7,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 8,
+    "stop_id": "tj_brt_H00222P",
+    "ride_min_from_prev": 6.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 9,
+    "stop_id": "tj_brt_H00286P",
+    "ride_min_from_prev": 1.6,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 10,
+    "stop_id": "tj_brt_H00042P",
+    "ride_min_from_prev": 3.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 11,
+    "stop_id": "tj_brt_H00108P",
+    "ride_min_from_prev": 4.1,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 12,
+    "stop_id": "tj_brt_H00088P",
+    "ride_min_from_prev": 23.4,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 13,
+    "stop_id": "tj_brt_H00072P",
+    "ride_min_from_prev": 5.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 14,
+    "stop_id": "tj_brt_H00125P",
+    "ride_min_from_prev": 4.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 15,
+    "stop_id": "tj_brt_H00140P",
+    "ride_min_from_prev": 4.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 16,
+    "stop_id": "tj_brt_H00093P",
+    "ride_min_from_prev": 4.8,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 17,
+    "stop_id": "tj_brt_H00007P",
+    "ride_min_from_prev": 4.9,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 18,
+    "stop_id": "tj_brt_H00164P",
+    "ride_min_from_prev": 11.1,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 0,
+    "seq": 19,
+    "stop_id": "tj_brt_H00174P",
+    "ride_min_from_prev": 12.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 0,
+    "stop_id": "tj_brt_H00174P",
+    "ride_min_from_prev": 0.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 1,
+    "stop_id": "tj_brt_H00117P",
+    "ride_min_from_prev": 11.4,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 2,
+    "stop_id": "tj_brt_H00135P",
+    "ride_min_from_prev": 3.7,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 3,
+    "stop_id": "tj_brt_H00065P",
+    "ride_min_from_prev": 2.5,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 4,
+    "stop_id": "tj_brt_H00132P",
+    "ride_min_from_prev": 7.5,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 5,
+    "stop_id": "tj_brt_H00275P",
+    "ride_min_from_prev": 3.4,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 6,
+    "stop_id": "tj_brt_H00140P",
+    "ride_min_from_prev": 3.3,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 7,
+    "stop_id": "tj_brt_H00125P",
+    "ride_min_from_prev": 4.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 8,
+    "stop_id": "tj_brt_H00072P",
+    "ride_min_from_prev": 4.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 9,
+    "stop_id": "tj_brt_H00088P",
+    "ride_min_from_prev": 5.2,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 10,
+    "stop_id": "tj_brt_H00108P",
+    "ride_min_from_prev": 16.9,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 11,
+    "stop_id": "tj_brt_H00042P",
+    "ride_min_from_prev": 4.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 12,
+    "stop_id": "tj_brt_H00286P",
+    "ride_min_from_prev": 3.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 13,
+    "stop_id": "tj_brt_H00222P",
+    "ride_min_from_prev": 1.8,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 14,
+    "stop_id": "tj_brt_H00232P",
+    "ride_min_from_prev": 6.0,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 15,
+    "stop_id": "tj_brt_H00231P",
+    "ride_min_from_prev": 15.5,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 16,
+    "stop_id": "tj_brt_H00233P",
+    "ride_min_from_prev": 3.6,
+    "time_confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12_FULL",
+    "direction": 1,
+    "seq": 17,
     "stop_id": "tj_brt_H00175P",
     "ride_min_from_prev": 7.7,
     "time_confidence": "estimated"
   },
   {
-    "line_id": "TJ_12",
+    "line_id": "TJ_12_FULL",
     "direction": 1,
     "seq": 18,
     "stop_id": "tj_brt_H00260S",
@@ -10048,7 +10304,7 @@
     "time_confidence": "estimated"
   },
   {
-    "line_id": "TJ_12",
+    "line_id": "TJ_12_FULL",
     "direction": 1,
     "seq": 19,
     "stop_id": "tj_brt_H00165P",
@@ -10056,7 +10312,7 @@
     "time_confidence": "estimated"
   },
   {
-    "line_id": "TJ_12",
+    "line_id": "TJ_12_FULL",
     "direction": 1,
     "seq": 20,
     "stop_id": "tj_brt_H00051P",
@@ -10064,7 +10320,7 @@
     "time_confidence": "estimated"
   },
   {
-    "line_id": "TJ_12",
+    "line_id": "TJ_12_FULL",
     "direction": 1,
     "seq": 21,
     "stop_id": "tj_brt_H00240P",
