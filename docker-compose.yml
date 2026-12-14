@@ -1,0 +1,34 @@
+services:
+  routing-rs:
+    build:
+      context: .
+      dockerfile: services/routing-rs/Dockerfile
+    environment:
+      - DATA_DIR=/app/data/build
+      - PORT=8080
+      - RUST_LOG=info
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        - ROUTING_API_URL=http://routing-rs:8080
+    environment:
+      - ROUTING_API_URL=http://routing-rs:8080
+      - PORT=3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      routing-rs:
+        condition: service_healthy
+    restart: unless-stopped

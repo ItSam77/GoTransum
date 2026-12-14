@@ -1,0 +1,418 @@
+{
+  "metadata": {
+    "description": "Titik integrasi (interchange hubs) Jabodetabek untuk parent_id, is_interchange, dan edge transfer antar moda manual (3-10 menit)."
+  },
+  "hubs": [
+    {
+      "hub_id": "HUB_DUKUH_ATAS",
+      "hub_name": "Kawasan Integrasi Dukuh Atas / Sudirman",
+      "lat": -6.2016,
+      "lon": 106.8232,
+      "radius_m": 520,
+      "default_walk_min": 6,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Sudirman", "BNI City"]},
+        {"mode": "mrt", "name_patterns": ["Dukuh Atas"]},
+        {"mode": "lrt_jabodebek", "name_patterns": ["Dukuh Atas"]},
+        {"mode": "tj", "name_patterns": ["Dukuh Atas", "Galunggung"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_MANGGARAI",
+      "hub_name": "Stasiun & Halte Integrasi Manggarai",
+      "lat": -6.2094,
+      "lon": 106.8478,
+      "radius_m": 550,
+      "default_walk_min": 7,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Manggarai"]},
+        {"mode": "lrt_jakarta", "name_patterns": ["Manggarai"]},
+        {"mode": "tj", "name_patterns": ["Manggarai"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_CIKOKO_CAWANG",
+      "hub_name": "Simpul Integrasi Cikoko / Stasiun Cawang",
+      "lat": -6.2430,
+      "lon": 106.8586,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Cawang"]},
+        {"mode": "lrt_jabodebek", "name_patterns": ["Cikoko"]},
+        {"mode": "tj", "name_patterns": ["Cikoko"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_CAWANG_SENTRAL",
+      "hub_name": "Simpul Cawang Sentral / Ciliwung",
+      "lat": -6.2454,
+      "lon": 106.8712,
+      "radius_m": 450,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Cawang"]},
+        {"mode": "tj", "name_patterns": ["Cawang Sentral", "Cawang"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_CILIWUNG",
+      "hub_name": "Simpul Ciliwung",
+      "lat": -6.2435,
+      "lon": 106.8645,
+      "radius_m": 300,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Ciliwung"]},
+        {"mode": "tj", "name_patterns": ["Ciliwung"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_ASEAN_CSW",
+      "hub_name": "Simpul Integrasi CSW / ASEAN",
+      "lat": -6.2392,
+      "lon": 106.7985,
+      "radius_m": 350,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["ASEAN"]},
+        {"mode": "tj", "name_patterns": ["CSW", "ASEAN", "Kejaksaan Agung"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_BLOK_M",
+      "hub_name": "Blok M",
+      "lat": -6.2442,
+      "lon": 106.8012,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["Blok M"]},
+        {"mode": "tj", "name_patterns": ["Blok M"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_BUNDARAN_HI",
+      "hub_name": "Bundaran HI",
+      "lat": -6.1918,
+      "lon": 106.8230,
+      "radius_m": 300,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["Bundaran HI"]},
+        {"mode": "tj", "name_patterns": ["Bundaran HI"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_LEBAK_BULUS",
+      "hub_name": "Lebak Bulus",
+      "lat": -6.2893,
+      "lon": 106.7745,
+      "radius_m": 350,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["Lebak Bulus"]},
+        {"mode": "tj", "name_patterns": ["Lebak Bulus"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_JAKARTA_KOTA",
+      "hub_name": "Stasiun & Halte Kota",
+      "lat": -6.1376,
+      "lon": 106.8142,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Jakarta Kota"]},
+        {"mode": "tj", "name_patterns": ["Kota"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_JUANDA",
+      "hub_name": "Juanda",
+      "lat": -6.1669,
+      "lon": 106.8305,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Juanda"]},
+        {"mode": "tj", "name_patterns": ["Juanda"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_TANAH_ABANG",
+      "hub_name": "Tanah Abang",
+      "lat": -6.1858,
+      "lon": 106.8108,
+      "radius_m": 450,
+      "default_walk_min": 6,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Tanah Abang"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_JATINEGARA",
+      "hub_name": "Jatinegara",
+      "lat": -6.2152,
+      "lon": 106.8703,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Jatinegara"]},
+        {"mode": "tj", "name_patterns": ["Stasiun Jatinegara", "Bali Mester"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_MATRAMAN",
+      "hub_name": "Matraman",
+      "lat": -6.2116,
+      "lon": 106.8606,
+      "radius_m": 400,
+      "default_walk_min": 6,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Matraman"]},
+        {"mode": "lrt_jakarta", "name_patterns": ["Matraman"]},
+        {"mode": "tj", "name_patterns": ["Matraman"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_PASAR_SENEN",
+      "hub_name": "Pasar Senen",
+      "lat": -6.1762,
+      "lon": 106.8425,
+      "radius_m": 550,
+      "default_walk_min": 7,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Pasar Senen"]},
+        {"mode": "tj", "name_patterns": ["Senen", "Jaga Jakarta"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_KAMPUNG_BANDAN",
+      "hub_name": "Kampung Bandan",
+      "lat": -6.1324,
+      "lon": 106.8286,
+      "radius_m": 420,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Kampung Bandan"]},
+        {"mode": "tj", "name_patterns": ["Pademangan"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_DURI",
+      "hub_name": "Duri",
+      "lat": -6.1552,
+      "lon": 106.8012,
+      "radius_m": 300,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Duri"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_GROGOL",
+      "hub_name": "Grogol",
+      "lat": -6.1618,
+      "lon": 106.7892,
+      "radius_m": 450,
+      "default_walk_min": 6,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Grogol"]},
+        {"mode": "tj", "name_patterns": ["Grogol"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_TANJUNG_PRIOK",
+      "hub_name": "Tanjung Priok",
+      "lat": -6.1106,
+      "lon": 106.8815,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Tanjung Priok", "Tanjung Priuk"]},
+        {"mode": "tj", "name_patterns": ["Tanjung Priok"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_KAMPUNG_RAMBUTAN",
+      "hub_name": "Kampung Rambutan",
+      "lat": -6.3095,
+      "lon": 106.8825,
+      "radius_m": 400,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Kampung Rambutan"]},
+        {"mode": "tj", "name_patterns": ["Kampung Rambutan"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_VELODROME_PEMUDA",
+      "hub_name": "Velodrome / Pemuda Rawamangun",
+      "lat": -6.1920,
+      "lon": 106.8902,
+      "radius_m": 400,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "lrt_jakarta", "name_patterns": ["Velodrome"]},
+        {"mode": "tj", "name_patterns": ["Pemuda Rawamangun", "Velodrome"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_PANCORAN",
+      "hub_name": "Pancoran",
+      "lat": -6.2418,
+      "lon": 106.8380,
+      "radius_m": 300,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Pancoran"]},
+        {"mode": "tj", "name_patterns": ["Pancoran Arah"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_KUNINGAN",
+      "hub_name": "Kuningan",
+      "lat": -6.2286,
+      "lon": 106.8330,
+      "radius_m": 350,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Kuningan"]},
+        {"mode": "tj", "name_patterns": ["Kuningan", "Underpass Kuningan"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_RASUNA_SAID",
+      "hub_name": "Rasuna Said",
+      "lat": -6.2215,
+      "lon": 106.8322,
+      "radius_m": 350,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Rasuna Said"]},
+        {"mode": "tj", "name_patterns": ["Rasuna Said", "Gor Sumantri"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_SETIABUDI",
+      "hub_name": "Setiabudi (HR Rasuna Said)",
+      "lat": -6.2096,
+      "lon": 106.8303,
+      "radius_m": 350,
+      "default_walk_min": 4,
+      "members": [
+        {"mode": "lrt_jabodebek", "name_patterns": ["Setiabudi"]},
+        {"mode": "tj", "name_patterns": ["Setiabudi"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_KEBAYORAN_VELBAK",
+      "hub_name": "Kebayoran / Velbak",
+      "lat": -6.2383,
+      "lon": 106.7838,
+      "radius_m": 450,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Kebayoran"]},
+        {"mode": "tj", "name_patterns": ["Kebayoran", "Velbak"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_PESING",
+      "hub_name": "Pesing",
+      "lat": -6.1612,
+      "lon": 106.7712,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Pesing"]},
+        {"mode": "tj", "name_patterns": ["Damai", "Pesing"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_TAMAN_KOTA",
+      "hub_name": "Taman Kota",
+      "lat": -6.1583,
+      "lon": 106.7563,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Taman Kota"]},
+        {"mode": "tj", "name_patterns": ["Taman Kota"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_TANJUNG_BARAT",
+      "hub_name": "Tanjung Barat",
+      "lat": -6.3078,
+      "lon": 106.8388,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "krl", "name_patterns": ["Tanjung Barat"]},
+        {"mode": "tj", "name_patterns": ["Tanjung Barat"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_PRAMUKA",
+      "hub_name": "Simpul Pramuka BPKP / Pemuda Pramuka",
+      "lat": -6.1922,
+      "lon": 106.8712,
+      "radius_m": 450,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "lrt_jakarta", "name_patterns": ["Pramuka"]},
+        {"mode": "tj", "name_patterns": ["Pemuda Pramuka", "Pramuka"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_PASAR_PRAMUKA",
+      "hub_name": "Pasar Pramuka / Proklamasi",
+      "lat": -6.1965,
+      "lon": 106.8595,
+      "radius_m": 450,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "lrt_jakarta", "name_patterns": ["Proklamasi", "Pasar Pramuka", "Matraman"]},
+        {"mode": "tj", "name_patterns": ["Pasar Genjing", "Pramuka Sari"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_SENAYAN",
+      "hub_name": "Senayan",
+      "lat": -6.2266,
+      "lon": 106.8025,
+      "radius_m": 350,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["Senayan"]},
+        {"mode": "tj", "name_patterns": ["Bundaran Senayan", "Senayan Bank Jakarta"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_ISTORA",
+      "hub_name": "Istora / Polda Metro Jaya",
+      "lat": -6.2224,
+      "lon": 106.8087,
+      "radius_m": 420,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["Istora"]},
+        {"mode": "tj", "name_patterns": ["Polda Metro Jaya", "Senayan Bank Jakarta"]}
+      ]
+    },
+    {
+      "hub_id": "HUB_BENHIL",
+      "hub_name": "Bendungan Hilir / Semanggi",
+      "lat": -6.2161,
+      "lon": 106.8166,
+      "radius_m": 400,
+      "default_walk_min": 5,
+      "members": [
+        {"mode": "mrt", "name_patterns": ["Bendungan Hilir"]},
+        {"mode": "tj", "name_patterns": ["Bendungan Hilir", "Karet"]}
+      ]
+    }
+  ]
+}

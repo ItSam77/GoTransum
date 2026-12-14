@@ -1,0 +1,270 @@
+export interface GeoPoint {
+  label: string;
+  lat: number;
+  lon: number;
+  stop_id?: string | null;
+}
+
+export interface PlaceSuggestion {
+  label: string;
+  sublabel: string;
+  lat: number;
+  lon: number;
+  source: string;
+  stop_id?: string | null;
+}
+
+export interface GeocodeResponse {
+  results: PlaceSuggestion[];
+  offline_fallback: boolean;
+  latency_ms: number;
+}
+
+export interface AltLineInfo {
+  line_id: string;
+  code: string;
+  line_name: string;
+  mode: string;
+  service_type?: string | null;
+  color: string;
+  text_color: string;
+}
+
+export interface RouteLeg {
+  kind: "ride" | "transfer";
+  line_id?: string;
+  dir?: number | null;
+  line_name?: string;
+  display_line_name?: string;
+  mode?: string;
+  service_type?: string | null;
+  fare_idr?: number | null;
+  color?: string;
+  text_color?: string;
+  conf?: string;
+  schedule_note?: string | null;
+  from_stop_id: string;
+  from_name: string;
+  from_stop_type?: string | null;
+  to_stop_id: string;
+  to_name: string;
+  to_stop_type?: string | null;
+  stops_count: number;
+  ride_min: number;
+  walk_min: number;
+  wait_low: number;
+  wait_high: number;
+  alt_lines: AltLineInfo[];
+  coords: [number, number][];
+  geometry: [number, number][]; // [lon, lat] GeoJSON
+}
+
+export interface TransitRoute {
+  stop_id: string;
+  ride_min: number;
+  wait_low: number;
+  wait_high: number;
+  total_low: number;
+  total_high: number;
+  total_mid: number;
+  transfers: number;
+  has_estimated: boolean;
+  lines_used: string[];
+  legs: RouteLeg[];
+}
+
+export interface AccessStopSummary {
+  id: string;
+  name: string;
+  mode: string;
+  stop_type?: string | null;
+  lat: number;
+  lon: number;
+}
+
+export interface AccessMile {
+  stop: AccessStopSummary;
+  stop_id: string;
+  walk_m: number;
+  walk_min: number;
+  ojol_min: number;
+  access_min: number;
+  tier: number;
+  mode: string;
+  converted_from_walk: boolean;
+}
+
+export interface OjolEstimate {
+  dist_km: number;
+  fare_low: number;
+  fare_high: number;
+  time_low: number;
+  time_high: number;
+  is_estimated: boolean;
+}
+
+export interface FareItem {
+  mode: string;
+  label: string;
+  amount?: number;
+  amount_low?: number;
+  amount_high?: number;
+  is_discount: boolean;
+  is_estimated: boolean;
+}
+
+export interface FareBreakdown {
+  transit_total: number;
+  regular_transit_total: number;
+  ojol_low: number;
+  ojol_high: number;
+  total_low: number;
+  total_high: number;
+  regular_total_low: number;
+  regular_total_high: number;
+  items: FareItem[];
+  jaklingko_eligible: boolean;
+  jaklingko_applied: boolean;
+  jaklingko_expired_180: boolean;
+  jaklingko_blocked_non_brt_tap_out: boolean;
+  jaklingko_total?: number | null;
+  jaklingko_part: number;
+  jaklingko_integrated_part: number;
+  jaklingko_km: number;
+  jaklingko_savings: number;
+  jaklingko_modes: string[];
+  non_integrated_modes: string[];
+  has_estimated_fare: boolean;
+}
+
+export interface ReturnTransitCheck {
+  ok: boolean;
+  return_time_str: string;
+  closed_lines: string[];
+}
+
+export interface RouteOption {
+  signature: string;
+  profile: string;
+  direct_walk_only: boolean;
+  direct_walk_m?: number;
+  direct_walk_min?: number;
+  first_mile?: AccessMile | null;
+  transit_route: TransitRoute;
+  last_mile?: AccessMile | null;
+  total_low: number;
+  total_high: number;
+  total_mid: number;
+  has_estimated: boolean;
+  summary_text: string;
+  tags: string[];
+  fare: FareBreakdown;
+  return_check: ReturnTransitCheck;
+}
+
+export interface RouteResponse {
+  period: string;
+  depart_time: string;
+  day_type: string;
+  has_optional_short_walk: boolean;
+  direct_ojol: OjolEstimate;
+  direct_street_m: number;
+  latency_ms: number;
+  routes: RouteOption[];
+}
+
+export interface StreetJobInput {
+  slot: string;
+  from: { lat: number; lon: number };
+  to: { lat: number; lon: number };
+  profile: "walk" | "ojol" | "transfer";
+  transfer_key?: string | null;
+}
+
+export interface StreetSegmentResult {
+  slot: string;
+  geometry: [number, number][]; // [lon, lat]
+  distance_m: number;
+  duration_min: number;
+  street_names: string[];
+  source: string;
+}
+
+export interface StreetBatchResponse {
+  results: (StreetSegmentResult | null)[];
+  latency_ms: number;
+}
+
+export interface MetaResponse {
+  stops_count: number;
+  lines_count: number;
+  pois_count: number;
+  categories: { id: string; label: string }[];
+}
+
+export interface PoiAccessDto {
+  stop_id: string;
+  stop_name: string;
+  stop_lat: number;
+  stop_lon: number;
+  walk_m: number;
+  walk_min: number;
+  tier: number;
+}
+
+export interface RecommendationItem {
+  poi: {
+    id: string;
+    name: string;
+    category: string;
+    lat: number;
+    lon: number;
+  };
+  tags: {
+    opening_hours?: string | null;
+    website?: string | null;
+    subcategory?: string | null;
+  };
+  category_label: string;
+  access: PoiAccessDto;
+  entry_access: AccessMile;
+  route: TransitRoute;
+  score: number;
+  total_low: number;
+  total_high: number;
+  total_mid: number;
+  last_mile_min: number;
+  open_status: "open" | "closed" | "unknown";
+  arr_hhmm: string;
+  breakdown: {
+    bobot_kategori: number;
+    bobot_akses: number;
+    penalti_waktu: number;
+    penalti_transfer: number;
+    penalti_estimasi: number;
+    bonus_data_lengkap: number;
+  };
+  return_check: ReturnTransitCheck;
+  fare: FareBreakdown;
+  route_text: string;
+}
+
+export interface ItineraryStep {
+  step: number;
+  item: RecommendationItem;
+  leg_route: TransitRoute;
+  leg_access: PoiAccessDto;
+  leg_total_low: number;
+  leg_total_high: number;
+  leg_fare: FareBreakdown;
+  leg_description: string;
+}
+
+export interface RecommendResponse {
+  period: string;
+  total_matched: number;
+  latency_ms: number;
+  recommendations: RecommendationItem[];
+  itinerary: ItineraryStep[];
+}
+

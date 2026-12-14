@@ -1,0 +1,675 @@
+use crate::graph::TransitIndex;
+use crate::models::{LatLon, StreetJobInput, StreetSegmentResult};
+use crate::router::haversine_meters;
+use crate::shapes::to_geojson_coords;
+use moka::future::Cache;
+use serde::Deserialize;
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+#[derive(Clone)]
+pub struct CachedStreetSegment {
+    pub geometry: Vec<[f64; 2]>,
+    pub distance_m: u32,
+    pub duration_min: f64,
+    pub street_names: Vec<String>,
+    pub source: String,
+}
+
+#[derive(Clone)]
+pub struct StreetCacheService {
+    client: reqwest::Client,
+    route_cache: Cache<String, CachedStreetSegment>,
+    table_cache: Cache<String, HashMap<String, u32>>,
+}
+
+impl StreetCacheService {
+    pub fn new() -> Self {
+        let client = reqwest::Client::builder()
+            .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+
+        let route_cache = Cache::builder()
+            .max_capacity(10_000)
+            .time_to_live(Duration::from_secs(12 * 3600))
+            .build();
+        let table_cache = Cache::builder()
+            .max_capacity(5_000)
+            .time_to_live(Duration::from_secs(6 * 3600))
+            .build();
+
+        Self {
+            client,
+            route_cache,
+            table_cache,
+        }
+    }
+
+    pub async fn resolve_job(
+        &self,
+        index: &TransitIndex,
+        job: &StreetJobInput,
+    ) -> Option<StreetSegmentResult> {
+        if let Some(ref tk) = job.transfer_key {
+            let rev_key = tk
+                .split_once('|')
+                .map(|(a, b)| format!("{b}|{a}"));
+            let curated = index
+                .transfer_shapes
+                .get(tk)
+                .or_else(|| rev_key.as_ref().and_then(|rk| index.transfer_shapes.get(rk)));
+            if let Some(ts) = curated {
+                return Some(StreetSegmentResult {
+                    slot: job.slot.clone(),
+                    geometry: to_geojson_coords(&ts.coords),
+                    distance_m: ts.distance_m,
+                    duration_min: ts.duration_min,
+                    street_names: ts.street_names.clone(),
+                    source: if ts.source.is_empty() {
+                        "curated_skybridge".to_string()
+                    } else {
+                        ts.source.clone()
+                    },
+                });
+            }
+        }
+
+        let seg = self
+            .fetch_street_segment(&job.from, &job.to, &job.profile)
+            .await?;
+        Some(StreetSegmentResult {
+            slot: job.slot.clone(),
+            geometry: seg.geometry,
+            distance_m: seg.distance_m,
+            duration_min: seg.duration_min,
+            street_names: seg.street_names,
+            source: seg.source,
+        })
+    }
+
+    pub async fn fetch_street_segment(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        profile: &str,
+    ) -> Option<CachedStreetSegment> {
+        if !from.lat.is_finite()
+            || !from.lon.is_finite()
+            || !to.lat.is_finite()
+            || !to.lon.is_finite()
+        {
+            return None;
+        }
+
+        let straight_m = haversine_meters(from.lat, from.lon, to.lat, to.lon);
+        if straight_m < 25.0 {
+            return Some(CachedStreetSegment {
+                geometry: vec![[from.lon, from.lat], [to.lon, to.lat]],
+                distance_m: straight_m.round() as u32,
+                duration_min: if profile == "ojol" { 2.0 } else { 1.0 },
+                street_names: vec![],
+                source: "direct".to_string(),
+            });
+        }
+
+        let norm_profile = match profile {
+            "ojol" => "ojol",
+            "transfer" => "transfer",
+            _ => "walk",
+        };
+        let cache_key = format!(
+            "{norm_profile}|{:.5},{:.5}|{:.5},{:.5}",
+            from.lat, from.lon, to.lat, to.lon
+        );
+
+        if let Some(hit) = self.route_cache.get(&cache_key).await {
+            return Some(hit);
+        }
+
+        let resolved = match norm_profile {
+            "ojol" => self.resolve_ojol_segment(from, to, straight_m).await,
+            "transfer" => self.resolve_transfer_segment(from, to, straight_m).await,
+            _ => self.resolve_walk_segment(from, to, straight_m).await,
+        };
+
+        if let Some(ref seg) = resolved {
+            self.route_cache.insert(cache_key, seg.clone()).await;
+        }
+        resolved
+    }
+
+    pub async fn fetch_driving_distance_table(
+        &self,
+        anchor: &LatLon,
+        stops: &[(String, f64, f64)],
+        direction: &str,
+    ) -> Option<HashMap<String, u32>> {
+        if !anchor.lat.is_finite() || !anchor.lon.is_finite() || stops.is_empty() {
+            return None;
+        }
+        let valid_stops: Vec<&(String, f64, f64)> = stops
+            .iter()
+            .filter(|(_, lat, lon)| lat.is_finite() && lon.is_finite())
+            .take(12)
+            .collect();
+        if valid_stops.is_empty() {
+            return None;
+        }
+
+        let norm_dir = if direction == "to_anchor" {
+            "to_anchor"
+        } else {
+            "from_anchor"
+        };
+        let mut ids_sorted: Vec<&str> = valid_stops.iter().map(|(id, _, _)| id.as_str()).collect();
+        ids_sorted.sort();
+        let cache_key = format!(
+            "table|{norm_dir}|{:.4},{:.4}|{}",
+            anchor.lat,
+            anchor.lon,
+            ids_sorted.join(",")
+        );
+
+        if let Some(hit) = self.table_cache.get(&cache_key).await {
+            return Some(hit);
+        }
+
+        let mut coords_parts = vec![format!("{},{}", anchor.lon, anchor.lat)];
+        for (_, lat, lon) in &valid_stops {
+            coords_parts.push(format!("{lon},{lat}"));
+        }
+        let coords = coords_parts.join(";");
+        let dir_param = if norm_dir == "to_anchor" {
+            "destinations=0"
+        } else {
+            "sources=0"
+        };
+
+        let providers = [
+            format!(
+                "https://router.project-osrm.org/table/v1/driving/{coords}?{dir_param}&annotations=distance"
+            ),
+            format!(
+                "https://routing.openstreetmap.de/routed-car/table/v1/driving/{coords}?{dir_param}&annotations=distance"
+            ),
+        ];
+
+        for url in providers {
+            if let Ok(resp) = self
+                .client
+                .get(&url)
+                .timeout(Duration::from_millis(3500))
+                .send()
+                .await
+            {
+                if !resp.status().is_success() {
+                    continue;
+                }
+                if let Ok(data) = resp.json::<OsrmTableResp>().await {
+                    let distances = match data.distances {
+                        Some(d) => d,
+                        None => continue,
+                    };
+                    let mut out = HashMap::new();
+                    for (i, (sid, slat, slon)) in valid_stops.iter().enumerate() {
+                        let d_opt = if norm_dir == "to_anchor" {
+                            distances.get(i + 1).and_then(|row| row.first()).copied().flatten()
+                        } else {
+                            distances.first().and_then(|row| row.get(i + 1)).copied().flatten()
+                        };
+                        if let Some(d) = d_opt {
+                            let straight_m =
+                                haversine_meters(anchor.lat, anchor.lon, *slat, *slon);
+                            if d.is_finite()
+                                && d > 0.0
+                                && d <= (straight_m * 6.0).max(3500.0)
+                            {
+                                out.insert(sid.clone(), d.round() as u32);
+                            }
+                        }
+                    }
+                    if !out.is_empty() {
+                        self.table_cache.insert(cache_key, out.clone()).await;
+                        return Some(out);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    async fn resolve_walk_segment(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        straight_m: f64,
+    ) -> Option<CachedStreetSegment> {
+        if let Some(res) = self
+            .query_valhalla_pedestrian(from, to, straight_m, false)
+            .await
+        {
+            return Some(res);
+        }
+        let osrm_url = format!(
+            "https://routing.openstreetmap.de/routed-foot/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
+            from.lon, from.lat, to.lon, to.lat
+        );
+        if let Some(res) = self
+            .query_osrm_route(&osrm_url, "walk", straight_m, "osrm_foot", from, to)
+            .await
+        {
+            return Some(res);
+        }
+        let fb_url = format!(
+            "https://router.project-osrm.org/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
+            from.lon, from.lat, to.lon, to.lat
+        );
+        self.query_osrm_route(&fb_url, "walk", straight_m, "osrm_fallback", from, to)
+            .await
+    }
+
+    async fn resolve_transfer_segment(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        straight_m: f64,
+    ) -> Option<CachedStreetSegment> {
+        let osrm_url = format!(
+            "https://routing.openstreetmap.de/routed-foot/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
+            from.lon, from.lat, to.lon, to.lat
+        );
+        let (val_res, osrm_res) = tokio::join!(
+            self.query_valhalla_pedestrian(from, to, straight_m, true),
+            self.query_osrm_route(&osrm_url, "walk", straight_m, "osrm_foot", from, to)
+        );
+        match (val_res, osrm_res) {
+            (Some(v), Some(o)) => Some(if v.distance_m <= o.distance_m { v } else { o }),
+            (Some(v), None) => Some(v),
+            (None, Some(o)) => Some(o),
+            (None, None) => {
+                let fb_url = format!(
+                    "https://router.project-osrm.org/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
+                    from.lon, from.lat, to.lon, to.lat
+                );
+                self.query_osrm_route(&fb_url, "walk", straight_m, "osrm_fallback", from, to)
+                    .await
+            }
+        }
+    }
+
+    async fn resolve_ojol_segment(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        straight_m: f64,
+    ) -> Option<CachedStreetSegment> {
+        let urls = [
+            format!(
+                "https://routing.openstreetmap.de/routed-car/route/v1/driving/{},{};{},{}?overview=full&geometries=geojson&steps=true",
+                from.lon, from.lat, to.lon, to.lat
+            ),
+            format!(
+                "https://router.project-osrm.org/route/v1/driving/{},{};{},{}?overview=full&geometries=geojson&steps=true",
+                from.lon, from.lat, to.lon, to.lat
+            ),
+        ];
+        for url in urls {
+            if let Some(res) = self
+                .query_osrm_route(&url, "ojol", straight_m, "osrm_car", from, to)
+                .await
+            {
+                return Some(res);
+            }
+        }
+        None
+    }
+
+    async fn query_valhalla_pedestrian(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        straight_m: f64,
+        is_transfer: bool,
+    ) -> Option<CachedStreetSegment> {
+        let payload = if is_transfer {
+            serde_json::json!({
+                "locations": [
+                    { "lat": from.lat, "lon": from.lon },
+                    { "lat": to.lat, "lon": to.lon }
+                ],
+                "costing": "pedestrian",
+                "costing_options": {
+                    "pedestrian": {
+                        "step_penalty": 0,
+                        "walkway_factor": 0.5,
+                        "sidewalk_factor": 0.8,
+                        "shortest": true
+                    }
+                },
+                "directions_options": { "units": "kilometers", "language": "id-ID" }
+            })
+        } else {
+            serde_json::json!({
+                "locations": [
+                    { "lat": from.lat, "lon": from.lon },
+                    { "lat": to.lat, "lon": to.lon }
+                ],
+                "costing": "pedestrian",
+                "costing_options": {
+                    "pedestrian": {
+                        "step_penalty": 0,
+                        "walkway_factor": 0.7
+                    }
+                },
+                "directions_options": { "units": "kilometers", "language": "id-ID" }
+            })
+        };
+
+        let resp = self
+            .client
+            .post("https://valhalla1.openstreetmap.de/route")
+            .json(&payload)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let data: ValhallaResp = resp.json().await.ok()?;
+        let trip = data.trip?;
+        let leg = trip.legs.into_iter().next()?;
+        let raw_lat_lon = decode_polyline6(&leg.shape, 1e6);
+        let distance_m = (trip.summary.length * 1000.0).round() as u32;
+        if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
+            return None;
+        }
+        let snap_limit = if straight_m > 800.0 { 180.0 } else { 120.0 };
+        if has_excessive_snap_jump(&raw_lat_lon, from, to, snap_limit) {
+            return None;
+        }
+        let anchored = anchor_endpoints(raw_lat_lon, from, to);
+
+        let mut flat_names = Vec::new();
+        for m in leg.maneuvers {
+            flat_names.extend(m.street_names);
+        }
+        let street_names = normalize_street_names(flat_names);
+        let duration_min = (((distance_m as f64 / 70.0) * 10.0).round() / 10.0).max(1.0);
+
+        Some(CachedStreetSegment {
+            geometry: to_geojson_coords(&anchored),
+            distance_m,
+            duration_min,
+            street_names,
+            source: "valhalla_pedestrian".to_string(),
+        })
+    }
+
+    async fn query_osrm_route(
+        &self,
+        url: &str,
+        profile: &str,
+        straight_m: f64,
+        source: &str,
+        from: &LatLon,
+        to: &LatLon,
+    ) -> Option<CachedStreetSegment> {
+        let resp = self
+            .client
+            .get(url)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let data: OsrmRouteResp = resp.json().await.ok()?;
+        let route = data.routes.into_iter().next()?;
+        let raw_lat_lon: Vec<[f64; 2]> = route
+            .geometry
+            .coordinates
+            .into_iter()
+            .filter_map(|pt| {
+                if pt.len() >= 2 && pt[0].is_finite() && pt[1].is_finite() {
+                    Some([pt[1], pt[0]])
+                } else {
+                    None
+                }
+            })
+            .collect();
+        let distance_m = route.distance.round().max(0.0) as u32;
+        if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
+            return None;
+        }
+        if profile == "walk" {
+            let snap_limit = if straight_m > 800.0 { 180.0 } else { 90.0 };
+            if has_excessive_snap_jump(&raw_lat_lon, from, to, snap_limit) {
+                return None;
+            }
+        }
+        let anchored = anchor_endpoints(raw_lat_lon, from, to);
+
+        let mut step_names = Vec::new();
+        if let Some(leg0) = route.legs.into_iter().next() {
+            for s in leg0.steps {
+                if let Some(n) = s.name {
+                    step_names.push(n);
+                }
+            }
+        }
+        let street_names = normalize_street_names(step_names);
+        let duration_min = if profile == "walk" {
+            (((distance_m as f64 / 70.0) * 10.0).round() / 10.0).max(1.0)
+        } else if route.duration > 0.0 {
+            ((route.duration / 60.0).round()).max(2.0)
+        } else {
+            (((distance_m as f64 / 1000.0 / 18.0) * 60.0).round()).max(3.0)
+        };
+
+        Some(CachedStreetSegment {
+            geometry: to_geojson_coords(&anchored),
+            distance_m,
+            duration_min,
+            street_names,
+            source: source.to_string(),
+        })
+    }
+}
+
+pub fn decode_polyline6(encoded: &str, precision: f64) -> Vec<[f64; 2]> {
+    if encoded.is_empty() {
+        return vec![];
+    }
+    let bytes = encoded.as_bytes();
+    let mut index = 0usize;
+    let mut lat: i64 = 0;
+    let mut lon: i64 = 0;
+    let mut coords = Vec::new();
+
+    while index < bytes.len() {
+        let mut shift = 0u32;
+        let mut result: i64 = 0;
+        loop {
+            if index >= bytes.len() {
+                break;
+            }
+            let b = (bytes[index] as i64) - 63;
+            index += 1;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+            if b < 0x20 {
+                break;
+            }
+        }
+        let dlat = if (result & 1) != 0 {
+            !(result >> 1)
+        } else {
+            result >> 1
+        };
+        lat += dlat;
+
+        let mut shift = 0u32;
+        let mut result: i64 = 0;
+        loop {
+            if index >= bytes.len() {
+                break;
+            }
+            let b = (bytes[index] as i64) - 63;
+            index += 1;
+            result |= (b & 0x1f) << shift;
+            shift += 5;
+            if b < 0x20 {
+                break;
+            }
+        }
+        let dlon = if (result & 1) != 0 {
+            !(result >> 1)
+        } else {
+            result >> 1
+        };
+        lon += dlon;
+
+        coords.push([lat as f64 / precision, lon as f64 / precision]);
+    }
+    coords
+}
+
+fn normalize_street_names(raw: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for r in raw {
+        let clean = r.trim().to_string();
+        if clean.is_empty() || clean == "-" {
+            continue;
+        }
+        let lower = clean.to_lowercase();
+        if lower.starts_with("unnamed") {
+            continue;
+        }
+        let is_just_num_suffix = {
+            let mut chars = lower.chars();
+            let first = chars.next();
+            let rest: String = chars.collect();
+            first.is_some_and(|c| c.is_ascii_digit())
+                && clean.trim_end_matches(|c: char| c.is_ascii_alphabetic()).chars().all(|c| c.is_ascii_digit())
+                && rest.len() <= 4
+        };
+        if is_just_num_suffix {
+            continue;
+        }
+        if seen.insert(lower) {
+            out.push(clean);
+            if out.len() >= 2 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn has_excessive_snap_jump(raw_coords: &[[f64; 2]], from: &LatLon, to: &LatLon, max_snap_m: f64) -> bool {
+    if raw_coords.len() < 2 {
+        return true;
+    }
+    let snap_start = haversine_meters(from.lat, from.lon, raw_coords[0][0], raw_coords[0][1]);
+    let last = raw_coords[raw_coords.len() - 1];
+    let snap_end = haversine_meters(to.lat, to.lon, last[0], last[1]);
+    snap_start > max_snap_m || snap_end > max_snap_m
+}
+
+fn is_sane_route(coords: &[[f64; 2]], distance_m: u32, straight_m: f64) -> bool {
+    if coords.len() < 2 {
+        return false;
+    }
+    if (distance_m as f64) > straight_m * 10.0 && distance_m > 3500 {
+        return false;
+    }
+    true
+}
+
+fn anchor_endpoints(mut coords: Vec<[f64; 2]>, from: &LatLon, to: &LatLon) -> Vec<[f64; 2]> {
+    if !coords.is_empty()
+        && haversine_meters(coords[0][0], coords[0][1], from.lat, from.lon) > 12.0
+    {
+        coords.insert(0, [from.lat, from.lon]);
+    }
+    if let Some(&last) = coords.last() {
+        if haversine_meters(last[0], last[1], to.lat, to.lon) > 12.0 {
+            coords.push([to.lat, to.lon]);
+        }
+    }
+    coords
+}
+
+#[derive(Deserialize)]
+struct OsrmTableResp {
+    distances: Option<Vec<Vec<Option<f64>>>>,
+}
+
+#[derive(Deserialize)]
+struct OsrmRouteResp {
+    #[serde(default)]
+    routes: Vec<OsrmRoute>,
+}
+
+#[derive(Deserialize)]
+struct OsrmRoute {
+    geometry: OsrmGeometry,
+    #[serde(default)]
+    distance: f64,
+    #[serde(default)]
+    duration: f64,
+    #[serde(default)]
+    legs: Vec<OsrmLeg>,
+}
+
+#[derive(Deserialize)]
+struct OsrmGeometry {
+    coordinates: Vec<Vec<f64>>,
+}
+
+#[derive(Deserialize)]
+struct OsrmLeg {
+    #[serde(default)]
+    steps: Vec<OsrmStep>,
+}
+
+#[derive(Deserialize)]
+struct OsrmStep {
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ValhallaResp {
+    trip: Option<ValhallaTrip>,
+}
+
+#[derive(Deserialize)]
+struct ValhallaTrip {
+    summary: ValhallaSummary,
+    #[serde(default)]
+    legs: Vec<ValhallaLeg>,
+}
+
+#[derive(Deserialize)]
+struct ValhallaSummary {
+    #[serde(default)]
+    length: f64,
+}
+
+#[derive(Deserialize)]
+struct ValhallaLeg {
+    #[serde(default)]
+    shape: String,
+    #[serde(default)]
+    maneuvers: Vec<ValhallaManeuver>,
+}
+
+#[derive(Deserialize)]
+struct ValhallaManeuver {
+    #[serde(default)]
+    street_names: Vec<String>,
+}

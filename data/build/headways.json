@@ -1,0 +1,3264 @@
+[
+  {
+    "line_id": "KRL_B",
+    "period": "peak",
+    "headway_min_low": 5,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_B",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 15,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_B",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_BN",
+    "period": "peak",
+    "headway_min_low": 20,
+    "headway_min_high": 35,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_BN",
+    "period": "offpeak",
+    "headway_min_low": 35,
+    "headway_min_high": 60,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_BN",
+    "period": "night",
+    "headway_min_low": 45,
+    "headway_min_high": 70,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_C",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_C",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_C",
+    "period": "night",
+    "headway_min_low": 20,
+    "headway_min_high": 35,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_R",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_R",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_R",
+    "period": "night",
+    "headway_min_low": 20,
+    "headway_min_high": 35,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_T",
+    "period": "peak",
+    "headway_min_low": 12,
+    "headway_min_high": 20,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_T",
+    "period": "offpeak",
+    "headway_min_low": 20,
+    "headway_min_high": 30,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_T",
+    "period": "night",
+    "headway_min_low": 25,
+    "headway_min_high": 40,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_TP",
+    "period": "peak",
+    "headway_min_low": 20,
+    "headway_min_high": 30,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_TP",
+    "period": "offpeak",
+    "headway_min_low": 25,
+    "headway_min_high": 40,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "KRL_TP",
+    "period": "night",
+    "headway_min_low": 30,
+    "headway_min_high": 45,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "MRT_NS",
+    "period": "peak",
+    "headway_min_low": 5,
+    "headway_min_high": 5,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "MRT_NS",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "MRT_NS",
+    "period": "night",
+    "headway_min_low": 10,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJ_S",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJ_S",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJ_S",
+    "period": "night",
+    "headway_min_low": 10,
+    "headway_min_high": 15,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJB_CB",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJB_CB",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 15,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJB_CB",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 20,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJB_BK",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 10,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJB_BK",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 15,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "LRTJB_BK",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 20,
+    "confidence": "headway"
+  },
+  {
+    "line_id": "TJ_1",
+    "period": "peak",
+    "headway_min_low": 3,
+    "headway_min_high": 6,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1",
+    "period": "offpeak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3F",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3F",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3H",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3H",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4D",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4D",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5C",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5C",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6B",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6B",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6V",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6V",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7F",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7F",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9C",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9C",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9N",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 18,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9N",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9ST",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9ST",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_10",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_10",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_10",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_10H",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_10H",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13B",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13B",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13E",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 18,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_13E",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14",
+    "period": "peak",
+    "headway_min_low": 4,
+    "headway_min_high": 8,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14",
+    "period": "offpeak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_L13E",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_L13E",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B11",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B11",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B21",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B21",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B25",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B25",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B41",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B41",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B51",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_B51",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_D11",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_D11",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_D21",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_D21",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_D41",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_D41",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_P11",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_P11",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S11",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S11",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S21",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S21",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S22",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S22",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S61",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_S61",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_SH1",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_SH1",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_SH2",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_SH2",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_T11",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_T11",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_T12",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_T12",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_T31",
+    "period": "peak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_T31",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1A",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1A",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1C",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1C",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1E",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1E",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1F",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1F",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1H",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1H",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1M",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1M",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1P",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1P",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1Q",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1Q",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1R",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1R",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1W",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_1W",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2P",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2P",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2Q",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_2Q",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3D",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3D",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3E",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_3E",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4C",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4C",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4F",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4F",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4K",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_4K",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5F",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5F",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5M",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5M",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5N",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_5N",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6C",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6C",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6D",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6D",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6H",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6H",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6K",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6K",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6M",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6M",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6N",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6N",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6Q",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6Q",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6T",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6T",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6U",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6U",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6W",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_6W",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7A",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7A",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7C",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7C",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7D",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7D",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7E",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7E",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7P",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7P",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7Q",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7Q",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7R",
+    "period": "peak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7R",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7T",
+    "period": "peak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7T",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7U",
+    "period": "peak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7U",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7V",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7V",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7W",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_7W",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8C",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8C",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8D",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8D",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8E",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8E",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8K",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8K",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8M",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8M",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8N",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_8N",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9D",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9D",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9E",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9E",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9H",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_9H",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11D",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11D",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11Q",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11Q",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11W",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_11W",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12A",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12A",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12P",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_12P",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14A",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14A",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14B",
+    "period": "peak",
+    "headway_min_low": 8,
+    "headway_min_high": 15,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_14B",
+    "period": "offpeak",
+    "headway_min_low": 12,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_51ST",
+    "period": "peak",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_51ST",
+    "period": "offpeak",
+    "headway_min_low": 15,
+    "headway_min_high": 25,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.01",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.01",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.02",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.02",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.03",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.03",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.04",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.04",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.05",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.05",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.06",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.06",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.07",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.07",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.08",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.08",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.09",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.09",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.10",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.10",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.10A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.10A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.10B",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.10B",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.11",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.11",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.12",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.12",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.13",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.13",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.14",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.14",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.15",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.15",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.16",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.16",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.17",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.17",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.18",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.18",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.19",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.19",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.20",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.20",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.21",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.21",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.22",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.22",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.23",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.23",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.24",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.24",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.25",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.25",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.26",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.26",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.27",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.27",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.28",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.28",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.29",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.29",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.30",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.30",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.31",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.31",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.32",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.32",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.33",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.33",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.34",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.34",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.35",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.35",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.36",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.36",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.37",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.37",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.38",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.38",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.39",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.39",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.40",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.40",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.41",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.41",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.42",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.42",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.43B",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.43B",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.43C",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.43C",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.44",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.44",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.45",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.45",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.46",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.46",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.47",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.47",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.48A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.48A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.49",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.49",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.50",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.50",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.51",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.51",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.52",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.52",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.53",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.53",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.54",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.54",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.56",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.56",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.58",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.58",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.59",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.59",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.60",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.60",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.61",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.61",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.64",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.64",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.71",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.71",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.72",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.72",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.73",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.73",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.74",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.74",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.75",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.75",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.76",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.76",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.77",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.77",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.78A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.78A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.78B",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.78B",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.79",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.79",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.80",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.80",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.84",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.84",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.85",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.85",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.86",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.86",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.87",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.87",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.88",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.88",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.89",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.89",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.90",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.90",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.93",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.93",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.95",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.95",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.98",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.98",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.99",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.99",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.100",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.100",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.102",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.102",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.105",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.105",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.106",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.106",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.107",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.107",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.108",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.108",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.110A",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.110A",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.112",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.112",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.113",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.113",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.115",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.115",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.117",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.117",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.118",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.118",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.120",
+    "period": "peak",
+    "headway_min_low": 6,
+    "headway_min_high": 12,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.120",
+    "period": "offpeak",
+    "headway_min_low": 10,
+    "headway_min_high": 20,
+    "confidence": "estimated"
+  }
+]

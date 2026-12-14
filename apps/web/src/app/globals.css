@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-hud-ground: #eef4fa;
+  --color-hud-panel: #ffffff;
+  --color-hud-inset: #edf3f9;
+  --color-hud-navy: #0f172a;
+  --color-hud-navy-soft: #1e293b;
+  --color-hud-cyan: #0284c7;
+  --color-hud-cyan-deep: #0369a1;
+  --color-hud-cyan-bright: #38bdf8;
+  --color-hud-cyan-tint: #e0f2fe;
+  --color-hud-border: #cbd5e1;
+  --color-hud-ink: #0f172a;
+  --color-hud-muted: #475569;
+  --font-sans: var(--font-mplus), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-chakra), var(--font-mplus), system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: #eef4fa;
+    color: #0f172a;
+    font-family: var(--font-sans);
+    caret-color: #0284c7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: #bae6fd;
+    color: #0f172a;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0284c7;
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-surface {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.11);
+}
+
+.hud-chamfer {
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 9px),
+    calc(100% - 9px) 100%,
+    0 100%
+  );
+}
+
+.hud-grid-tint {
+  background-image: radial-gradient(rgba(2, 132, 199, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Slim tactical scrollbar */
+.slim-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.slim-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scroll::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 999px;
+}
+.slim-scroll::-webkit-scrollbar-thumb:hover {
+  background: #0284c7;
+}
+
+/* MapLibre popup matched to Tactical Anime HUD */
+.maplibregl-popup-content {
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.78rem !important;
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.97) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18) !important;
+  border: 1px solid #94a3b8 !important;
+}

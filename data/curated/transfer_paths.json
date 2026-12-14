@@ -1,0 +1,132 @@
+[
+  {
+    "label": "JPM Dukuh Atas (Skybridge Sudirman - LRT Dukuh Atas)",
+    "from": { "mode": "krl", "name_contains": "Sudirman" },
+    "to": { "mode": "lrt_jabodebek", "name_contains": "Dukuh Atas" },
+    "coords": [
+      [-6.20241, 106.82345],
+      [-6.20234, 106.82382],
+      [-6.20254, 106.82467],
+      [-6.2026, 106.8249],
+      [-6.20284, 106.82547],
+      [-6.20288, 106.82568],
+      [-6.20301, 106.82565],
+      [-6.20302, 106.82558],
+      [-6.2035, 106.82546],
+      [-6.20386, 106.82519],
+      [-6.20451, 106.82504],
+      [-6.2046, 106.82506],
+      [-6.20479, 106.82502],
+      [-6.20483, 106.82553]
+    ]
+  },
+  {
+    "label": "Terowongan Kendal (KRL Sudirman - MRT Dukuh Atas)",
+    "from": { "mode": "krl", "name_contains": "Sudirman" },
+    "to": { "mode": "mrt", "name_contains": "Dukuh Atas" },
+    "coords": [
+      [-6.20241, 106.82345],
+      [-6.20228, 106.82358],
+      [-6.20218, 106.82322],
+      [-6.20211, 106.82271],
+      [-6.20145, 106.82275],
+      [-6.2008, 106.82279]
+    ]
+  },
+  {
+    "label": "JPM Dukuh Atas (KRL Sudirman - Halte Galunggung)",
+    "from": { "mode": "krl", "name_contains": "Sudirman" },
+    "to": { "mode": "tj", "name_contains": "Galunggung" },
+    "coords": [
+      [-6.20241, 106.82345],
+      [-6.20234, 106.82382],
+      [-6.20254, 106.82467],
+      [-6.2026, 106.8249],
+      [-6.20284, 106.82547],
+      [-6.20288, 106.82568],
+      [-6.2035, 106.82546],
+      [-6.20386, 106.82519]
+    ]
+  },
+  {
+    "label": "Skybridge Kebayoran - Halte Velbak",
+    "from": { "mode": "krl", "name_contains": "Kebayoran" },
+    "to": { "mode": "tj", "name_contains": "Velbak" },
+    "coords": [
+      [-6.23779, 106.78253],
+      [-6.23847, 106.78232],
+      [-6.23864, 106.78219],
+      [-6.23871, 106.78255],
+      [-6.23881, 106.78308],
+      [-6.23904, 106.78379],
+      [-6.23914, 106.78405],
+      [-6.23922, 106.78457],
+      [-6.23927, 106.78485],
+      [-6.23935, 106.78501],
+      [-6.23945, 106.78511]
+    ]
+  },
+  {
+    "label": "Skybridge Kebayoran",
+    "from": { "mode": "krl", "name_contains": "Kebayoran" },
+    "to": { "mode": "tj", "name_contains": "Kebayoran" },
+    "coords": [
+      [-6.23779, 106.78253],
+      [-6.23847, 106.78232],
+      [-6.23864, 106.78219],
+      [-6.23871, 106.78255],
+      [-6.23881, 106.78308]
+    ]
+  },
+  {
+    "label": "Skybridge Kebayoran (Koridor 8 - Koridor 13 Velbak)",
+    "from": { "mode": "tj", "name_contains": "Kebayoran" },
+    "to": { "mode": "tj", "name_contains": "Velbak" },
+    "coords": [
+      [-6.23881, 106.78308],
+      [-6.23904, 106.78379],
+      [-6.23914, 106.78405],
+      [-6.23922, 106.78457],
+      [-6.23927, 106.78485],
+      [-6.23935, 106.78501],
+      [-6.23945, 106.78511]
+    ]
+  },
+  {
+    "label": "Skybridge Cikoko - Stasiun Cawang",
+    "from": { "mode": "krl", "name_contains": "Cawang" },
+    "to": { "mode": "lrt_jabodebek", "name_contains": "Cikoko" },
+    "coords": [
+      [-6.24275, 106.85855],
+      [-6.24284, 106.85844],
+      [-6.24285, 106.85826],
+      [-6.24301, 106.85826],
+      [-6.24332, 106.85827],
+      [-6.24347, 106.85837],
+      [-6.24347, 106.85857],
+      [-6.24349, 106.8589]
+    ]
+  },
+  {
+    "label": "Skybridge CSW - ASEAN (Koridor 13)",
+    "from": { "mode": "mrt", "name_contains": "ASEAN" },
+    "to": { "mode": "tj", "name_contains": "CSW" },
+    "coords": [
+      [-6.23958, 106.79828],
+      [-6.23841, 106.79828],
+      [-6.23841, 106.79862],
+      [-6.2387, 106.79862]
+    ]
+  },
+  {
+    "label": "Skybridge CSW - ASEAN (Koridor 1)",
+    "from": { "mode": "mrt", "name_contains": "ASEAN" },
+    "to": { "mode": "tj", "name_contains": "ASEAN" },
+    "coords": [
+      [-6.23958, 106.79828],
+      [-6.23841, 106.79828],
+      [-6.23841, 106.79862],
+      [-6.23818, 106.79862]
+    ]
+  }
+]

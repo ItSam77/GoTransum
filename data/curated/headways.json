@@ -1,0 +1,280 @@
+{
+  "metadata": {
+    "description": "Data curated jam operasional dan rentang headway per lini untuk KRL, MRT, LRT Jakarta, LRT Jabodebek, TransJakarta BRT, Non-BRT, Transjabodetabek, dan JakLingko Mikrotrans.",
+    "notes": [
+      "Semua lini TransJakarta (BRT, Non-BRT, Transjabodetabek) dan JakLingko Mikrotrans wajib bertanda confidence='estimated'.",
+      "Lini rel menggunakan confidence='headway' berdasarkan rentang headway operasional resmi."
+    ]
+  },
+  "rail_lines": {
+    "KRL_B": {
+      "mode": "krl",
+      "name": "KRL Lin Bogor",
+      "color": "#D62126",
+      "first_dep": "04:00",
+      "last_dep": "24:00",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [5, 10],
+        "offpeak": [10, 15],
+        "night": [15, 25]
+      }
+    },
+    "KRL_BN": {
+      "mode": "krl",
+      "name": "KRL Lin Bogor (Cabang Nambo)",
+      "color": "#D62126",
+      "first_dep": "04:30",
+      "last_dep": "22:30",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [20, 35],
+        "offpeak": [35, 60],
+        "night": [45, 70]
+      }
+    },
+    "KRL_C": {
+      "mode": "krl",
+      "name": "KRL Lin Lingkar Cikarang",
+      "color": "#0099D8",
+      "first_dep": "04:00",
+      "last_dep": "24:00",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [8, 15],
+        "offpeak": [15, 25],
+        "night": [20, 35]
+      }
+    },
+    "KRL_R": {
+      "mode": "krl",
+      "name": "KRL Lin Rangkasbitung",
+      "color": "#8CC63F",
+      "first_dep": "04:00",
+      "last_dep": "24:00",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [8, 15],
+        "offpeak": [15, 25],
+        "night": [20, 35]
+      }
+    },
+    "KRL_T": {
+      "mode": "krl",
+      "name": "KRL Lin Tangerang",
+      "color": "#8B5A2B",
+      "first_dep": "04:20",
+      "last_dep": "23:30",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [12, 20],
+        "offpeak": [20, 30],
+        "night": [25, 40]
+      }
+    },
+    "KRL_TP": {
+      "mode": "krl",
+      "name": "KRL Lin Tanjung Priok",
+      "color": "#E91E8C",
+      "first_dep": "05:30",
+      "last_dep": "22:30",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [20, 30],
+        "offpeak": [25, 40],
+        "night": [30, 45]
+      }
+    },
+    "MRT_NS": {
+      "mode": "mrt",
+      "name": "MRT Jakarta Lin Utara-Selatan",
+      "color": "#E30613",
+      "first_dep": "05:00",
+      "last_dep": "24:00",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [5, 5],
+        "offpeak": [10, 10],
+        "night": [10, 10]
+      }
+    },
+    "LRTJ_S": {
+      "mode": "lrt_jakarta",
+      "name": "LRT Jakarta Lin Selatan",
+      "color": "#E91E63",
+      "first_dep": "05:30",
+      "last_dep": "23:00",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [10, 10],
+        "offpeak": [10, 10],
+        "night": [10, 15]
+      }
+    },
+    "LRTJB_CB": {
+      "mode": "lrt_jabodebek",
+      "name": "LRT Jabodebek Lin Cibubur",
+      "color": "#0072BC",
+      "first_dep": "05:15",
+      "last_dep": "22:30",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [6, 10],
+        "offpeak": [10, 15],
+        "night": [15, 20]
+      }
+    },
+    "LRTJB_BK": {
+      "mode": "lrt_jabodebek",
+      "name": "LRT Jabodebek Lin Bekasi",
+      "color": "#00A651",
+      "first_dep": "05:15",
+      "last_dep": "22:30",
+      "is_24h": false,
+      "confidence": "headway",
+      "headway": {
+        "peak": [6, 10],
+        "offpeak": [10, 15],
+        "night": [15, 20]
+      }
+    }
+  },
+  "tj_brt_defaults": {
+    "main_corridors": {
+      "corridor_ids": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"],
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": true,
+      "confidence": "estimated",
+      "headway": {
+        "peak": [4, 8],
+        "offpeak": [8, 15],
+        "night": [15, 30]
+      }
+    },
+    "cross_corridors": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": false,
+      "confidence": "estimated",
+      "headway": {
+        "peak": [6, 12],
+        "offpeak": [10, 20],
+        "night": null
+      }
+    }
+  },
+  "tj_non_brt_defaults": {
+    "transjabodetabek": {
+      "first_dep": "05:00",
+      "last_dep": "21:30",
+      "is_24h": false,
+      "confidence": "estimated",
+      "headway": {
+        "peak": [10, 20],
+        "offpeak": [15, 30],
+        "night": null
+      }
+    },
+    "non_brt": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": false,
+      "confidence": "estimated",
+      "headway": {
+        "peak": [8, 15],
+        "offpeak": [12, 25],
+        "night": null
+      }
+    },
+    "mikrotrans": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": false,
+      "confidence": "estimated",
+      "headway": {
+        "peak": [6, 12],
+        "offpeak": [10, 20],
+        "night": null
+      }
+    }
+  },
+  "tj_brt_overrides": {
+    "1": {
+      "headway": {"peak": [3, 6], "offpeak": [6, 12], "night": [15, 25]}
+    },
+    "7R": {
+      "first_dep": "05:00",
+      "last_dep": "06:00",
+      "service_windows": [["05:00", "06:00"]],
+      "service_days": "weekday",
+      "schedule_note": "Khusus pagi hari kerja (05:00–06:00)",
+      "headway": {"peak": [15, 30], "offpeak": [15, 30], "night": null}
+    },
+    "7T": {
+      "first_dep": "05:00",
+      "last_dep": "06:15",
+      "service_windows": [["05:00", "06:15"]],
+      "service_days": "weekday",
+      "schedule_note": "Khusus pagi hari kerja (05:00–06:15)",
+      "headway": {"peak": [15, 30], "offpeak": [15, 30], "night": null}
+    },
+    "7U": {
+      "first_dep": "05:00",
+      "last_dep": "06:00",
+      "service_windows": [["05:00", "06:00"]],
+      "service_days": "weekday",
+      "schedule_note": "Khusus pagi hari kerja (05:00–06:00)",
+      "headway": {"peak": [15, 30], "offpeak": [15, 30], "night": null}
+    },
+    "7F": {
+      "first_dep": "05:00",
+      "last_dep": "20:30",
+      "service_windows": [["05:00", "09:30"], ["14:00", "20:30"]],
+      "service_days": "all",
+      "schedule_note": "Operasional jam sibuk (05:00–09:30 & 14:00–20:30)",
+      "headway": {"peak": [10, 20], "offpeak": [15, 25], "night": null}
+    },
+    "51ST": {
+      "first_dep": "06:00",
+      "last_dep": "10:00",
+      "service_windows": [["06:00", "10:00"]],
+      "service_days": "sunday",
+      "schedule_note": "Khusus Minggu HBKB/CFD (06:00–10:00)",
+      "headway": {"peak": [15, 25], "offpeak": [15, 25], "night": null}
+    },
+    "L13E": {
+      "first_dep": "05:00",
+      "last_dep": "21:30",
+      "service_windows": [["05:00", "21:30"]],
+      "service_days": "weekday",
+      "schedule_note": "Ekspres hari kerja (Sen–Jum 05:00–21:30)",
+      "headway": {"peak": [8, 15], "offpeak": [15, 25], "night": null}
+    },
+    "13E": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "service_windows": [["05:00", "22:00"]],
+      "service_days": "weekend",
+      "schedule_note": "Operasional akhir pekan (Sabtu–Minggu 05:00–22:00)",
+      "headway": {"peak": [10, 18], "offpeak": [12, 20], "night": null}
+    },
+    "9N": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "service_windows": [["05:00", "22:00"]],
+      "service_days": "weekend",
+      "schedule_note": "Operasional akhir pekan (Sabtu–Minggu 05:00–22:00)",
+      "headway": {"peak": [10, 18], "offpeak": [12, 20], "night": null}
+    }
+  }
+}

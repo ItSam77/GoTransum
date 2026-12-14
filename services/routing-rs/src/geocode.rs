@@ -1,0 +1,574 @@
+use crate::graph::TransitIndex;
+use crate::models::PlaceSuggestion;
+use crate::router::format_mode_label;
+use moka::future::Cache;
+use regex::Regex;
+use serde::Deserialize;
+use std::sync::LazyLock;
+use std::time::Duration;
+
+const PHOTON_BBOX: &str = "106.15,-6.70,107.25,-6.00";
+const NOMINATIM_VIEWBOX: &str = "106.15,-6.00,107.25,-6.70";
+
+static ABBREV_RULES: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
+    vec![
+        (Regex::new(r"(?i)\buniv\.?\b").unwrap(), "universitas"),
+        (Regex::new(r"(?i)\bjln?\.?\b").unwrap(), "jalan"),
+        (Regex::new(r"(?i)\bst\.?\b").unwrap(), "stasiun"),
+        (Regex::new(r"(?i)\brs\.?\b").unwrap(), "rumah sakit"),
+        (Regex::new(r"(?i)\bgd\.?\b").unwrap(), "gedung"),
+        (Regex::new(r"(?i)\bgg\.?\b").unwrap(), "gang"),
+        (Regex::new(r"(?i)\bkec\.?\b").unwrap(), "kecamatan"),
+        (Regex::new(r"(?i)\bkel\.?\b").unwrap(), "kelurahan"),
+        (Regex::new(r"(?i)\b(?:mcd|mekdi|mcdonalds)\b").unwrap(), "McDonald's"),
+        (Regex::new(r"(?i)\b(?:sbux|starbak)\b").unwrap(), "Starbucks"),
+        (Regex::new(r"(?i)\bbk\b").unwrap(), "Burger King"),
+        (Regex::new(r"(?i)\bhokben\b").unwrap(), "HokBen"),
+        (Regex::new(r"(?i)\bunpam\b").unwrap(), "Universitas Pamulang"),
+        (Regex::new(r"(?i)\bui\b").unwrap(), "Universitas Indonesia"),
+        (Regex::new(r"(?i)\bunj\b").unwrap(), "Universitas Negeri Jakarta"),
+        (Regex::new(r"(?i)\buin\b").unwrap(), "UIN Syarif Hidayatullah"),
+        (Regex::new(r"(?i)\bbinus\b").unwrap(), "Universitas Bina Nusantara"),
+        (Regex::new(r"(?i)\buntar\b").unwrap(), "Universitas Tarumanagara"),
+        (Regex::new(r"(?i)\bgbk\b").unwrap(), "Gelora Bung Karno"),
+        (Regex::new(r"(?i)\btmii\b").unwrap(), "Taman Mini Indonesia Indah"),
+        (Regex::new(r"(?i)\bdufan\b").unwrap(), "Dunia Fantasi"),
+        (Regex::new(r"(?i)\bsoetta\b").unwrap(), "Bandara Soekarno-Hatta"),
+        (Regex::new(r"(?i)\bgi\b").unwrap(), "Grand Indonesia"),
+        (Regex::new(r"(?i)\bpi\b").unwrap(), "Plaza Indonesia"),
+        (Regex::new(r"(?i)\bcp\b").unwrap(), "Central Park"),
+        (Regex::new(r"(?i)\b(?:mta|ta)\b").unwrap(), "Mall Taman Anggrek"),
+        (Regex::new(r"(?i)\bmkg\b").unwrap(), "Mall Kelapa Gading"),
+        (Regex::new(r"(?i)\bbxc\b").unwrap(), "Bintaro Jaya Xchange"),
+        (Regex::new(r"(?i)\bsms\b").unwrap(), "Summarecon Mall Serpong"),
+        (Regex::new(r"(?i)\bsmb\b").unwrap(), "Summarecon Mall Bekasi"),
+        (Regex::new(r"(?i)\bkuncit\b").unwrap(), "Kuningan City"),
+        (Regex::new(r"(?i)\bpim\b").unwrap(), "pondok indah mall"),
+        (Regex::new(r"(?i)\bsency\b").unwrap(), "senayan city"),
+        (Regex::new(r"(?i)\bkokas\b").unwrap(), "kota kasablanka"),
+        (Regex::new(r"(?i)\bgancit\b").unwrap(), "gandaria city"),
+    ]
+});
+
+pub fn expand_indonesian_query(raw: &str) -> String {
+    let mut text = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (pat, rep) in ABBREV_RULES.iter() {
+        text = pat.replace_all(&text, *rep).into_owned();
+    }
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn score_local_name(name_lower: &str, query_variants: &[String]) -> i32 {
+    let mut best = 0;
+    let words: Vec<&str> = name_lower
+        .split(|c: char| c.is_whitespace() || matches!(c, '-' | '/' | ',' | '(' | ')' | '.'))
+        .filter(|w| !w.is_empty())
+        .collect();
+
+    for q in query_variants {
+        if q.is_empty() {
+            continue;
+        }
+        if name_lower.starts_with(q) {
+            best = best.max(100);
+            continue;
+        }
+        if name_lower.contains(q) {
+            best = best.max(80);
+            continue;
+        }
+        let tokens: Vec<&str> = q.split_whitespace().collect();
+        if !tokens.is_empty() {
+            if tokens.iter().all(|tok| words.iter().any(|w| w.starts_with(tok))) {
+                best = best.max(65);
+                continue;
+            }
+            if tokens.iter().all(|tok| name_lower.contains(tok)) {
+                best = best.max(50);
+            }
+        }
+    }
+    best
+}
+
+pub fn search_local_places(
+    query: &str,
+    index: &TransitIndex,
+    limit: usize,
+) -> Vec<PlaceSuggestion> {
+    let raw_lower = query
+        .trim()
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let expanded_lower = expand_indonesian_query(query).to_lowercase();
+    if raw_lower.is_empty() || (raw_lower.len() < 2 && expanded_lower.len() < 2) {
+        return vec![];
+    }
+
+    let variants = if !expanded_lower.is_empty() && expanded_lower != raw_lower {
+        vec![expanded_lower, raw_lower]
+    } else {
+        vec![raw_lower]
+    };
+
+    let mut scored: Vec<(i32, PlaceSuggestion)> = Vec::new();
+    for s in &index.stops {
+        let sc = score_local_name(&s.name.to_lowercase(), &variants);
+        if sc <= 0 {
+            continue;
+        }
+        let st_label = match s.stop_type.as_deref() {
+            Some("rail") => "Stasiun Rel",
+            Some("non_brt") => "Bus Stop Non-BRT",
+            Some("mikrotrans") => "Pemberhentian JakLingko",
+            _ => "Halte BRT",
+        };
+        let boost = if s.stop_type.as_deref() == Some("mikrotrans") {
+            4
+        } else {
+            6
+        };
+        scored.push((
+            sc + boost,
+            PlaceSuggestion {
+                label: s.name.clone(),
+                sublabel: format!("{} · {st_label}", format_mode_label(&s.mode)),
+                lat: s.lat,
+                lon: s.lon,
+                source: "stop".to_string(),
+                stop_id: Some(s.id.clone()),
+            },
+        ));
+    }
+
+    for p in &index.pois {
+        let sc = score_local_name(&p.poi.name.to_lowercase(), &variants);
+        if sc <= 0 {
+            continue;
+        }
+        scored.push((
+            sc,
+            PlaceSuggestion {
+                label: p.poi.name.clone(),
+                sublabel: format!("Tempat DKI ({})", p.poi.category),
+                lat: p.poi.lat,
+                lon: p.poi.lon,
+                source: "poi".to_string(),
+                stop_id: None,
+            },
+        ));
+    }
+
+    scored.sort_by(|a, b| b.0.cmp(&a.0));
+
+    let mut out: Vec<PlaceSuggestion> = Vec::new();
+    for (_, item) in scored {
+        let dup = out.iter().any(|x| {
+            (x.lat - item.lat).abs() < 0.0004 && (x.lon - item.lon).abs() < 0.0004
+        });
+        if !dup {
+            out.push(item);
+            if out.len() >= limit {
+                break;
+            }
+        }
+    }
+    out
+}
+
+pub fn merge_place_results(
+    remote: Vec<PlaceSuggestion>,
+    local: Vec<PlaceSuggestion>,
+    limit: usize,
+) -> Vec<PlaceSuggestion> {
+    let mut combined: Vec<PlaceSuggestion> = Vec::new();
+    let push_unique = |item: PlaceSuggestion, dest: &mut Vec<PlaceSuggestion>| {
+        let dup = dest.iter().any(|x| {
+            (x.lat - item.lat).abs() < 0.0005 && (x.lon - item.lon).abs() < 0.0005
+        });
+        if !dup {
+            dest.push(item);
+        }
+    };
+
+    let split_idx = local.len().min(3);
+    let mut local_iter = local.into_iter();
+    for item in (&mut local_iter).take(split_idx) {
+        push_unique(item, &mut combined);
+    }
+    for item in remote {
+        push_unique(item, &mut combined);
+    }
+    for item in local_iter {
+        push_unique(item, &mut combined);
+    }
+    combined.truncate(limit);
+    combined
+}
+
+#[derive(Clone)]
+pub struct GeocodeService {
+    client: reqwest::Client,
+    remote_cache: Cache<String, Vec<PlaceSuggestion>>,
+    reverse_cache: Cache<String, String>,
+}
+
+impl GeocodeService {
+    pub fn new() -> Self {
+        let client = reqwest::Client::builder()
+            .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+
+        Self {
+            client,
+            remote_cache: Cache::builder()
+                .max_capacity(5_000)
+                .time_to_live(Duration::from_secs(24 * 3600))
+                .build(),
+            reverse_cache: Cache::builder()
+                .max_capacity(5_000)
+                .time_to_live(Duration::from_secs(24 * 3600))
+                .build(),
+        }
+    }
+
+    pub async fn search_places(
+        &self,
+        query: &str,
+        index: &TransitIndex,
+        local_only: bool,
+    ) -> (Vec<PlaceSuggestion>, bool) {
+        let q = query.trim();
+        if q.is_empty() {
+            return (vec![], false);
+        }
+        let local = search_local_places(q, index, 6);
+        if local_only {
+            return (local, false);
+        }
+        let (remote, offline_fallback) = self.search_remote(q).await;
+        (merge_place_results(remote, local, 8), offline_fallback)
+    }
+
+    async fn search_remote(&self, query: &str) -> (Vec<PlaceSuggestion>, bool) {
+        let expanded = expand_indonesian_query(query);
+        if expanded.len() < 2 {
+            return (vec![], false);
+        }
+        let cache_key = expanded.to_lowercase();
+        if let Some(hit) = self.remote_cache.get(&cache_key).await {
+            return (hit, false);
+        }
+
+        let mut results = Vec::new();
+        let mut had_success = false;
+        let mut offline_fallback = false;
+
+        if let Ok(nom) = self.query_nominatim(&expanded).await {
+            results = nom;
+            had_success = true;
+        } else if let Ok(ph) = self.query_photon(&expanded).await {
+            results = ph;
+            had_success = true;
+        } else {
+            offline_fallback = true;
+        }
+
+        if had_success && results.is_empty() {
+            if let Ok(ph) = self.query_photon(&expanded).await {
+                if !ph.is_empty() {
+                    results = ph;
+                }
+            }
+        }
+
+        if had_success && !results.is_empty() {
+            self.remote_cache.insert(cache_key, results.clone()).await;
+        }
+
+        (results, offline_fallback)
+    }
+
+    async fn query_nominatim(&self, q: &str) -> Result<Vec<PlaceSuggestion>, ()> {
+        let resp = self
+            .client
+            .get("https://nominatim.openstreetmap.org/search")
+            .query(&[
+                ("format", "json"),
+                ("limit", "6"),
+                ("countrycodes", "id"),
+                ("viewbox", NOMINATIM_VIEWBOX),
+                ("bounded", "1"),
+                ("accept-language", "id"),
+                ("q", q),
+            ])
+            .timeout(Duration::from_millis(3000))
+            .send()
+            .await
+            .map_err(|_| ())?;
+        if !resp.status().is_success() {
+            return Err(());
+        }
+        let items: Vec<NominatimItem> = resp.json().await.map_err(|_| ())?;
+        Ok(items
+            .into_iter()
+            .filter_map(|it| {
+                let lat: f64 = it.lat.parse().ok()?;
+                let lon: f64 = it.lon.parse().ok()?;
+                let parts: Vec<&str> = it
+                    .display_name
+                    .split(',')
+                    .map(|x| x.trim())
+                    .filter(|x| !x.is_empty())
+                    .collect();
+                let label = if parts.is_empty() {
+                    q.to_string()
+                } else {
+                    parts[..parts.len().min(2)].join(", ")
+                };
+                let sub = if parts.len() > 2 {
+                    parts[2..parts.len().min(5)].join(", ")
+                } else {
+                    "Jabodetabek".to_string()
+                };
+                Some(PlaceSuggestion {
+                    label,
+                    sublabel: format!("{sub} (Alamat OSM)"),
+                    lat,
+                    lon,
+                    source: "osm_address".to_string(),
+                    stop_id: None,
+                })
+            })
+            .collect())
+    }
+
+    async fn query_photon(&self, q: &str) -> Result<Vec<PlaceSuggestion>, ()> {
+        let resp = self
+            .client
+            .get("https://photon.komoot.io/api/")
+            .query(&[
+                ("q", q),
+                ("lat", "-6.2088"),
+                ("lon", "106.8456"),
+                ("limit", "6"),
+                ("bbox", PHOTON_BBOX),
+            ])
+            .timeout(Duration::from_millis(2500))
+            .send()
+            .await
+            .map_err(|_| ())?;
+        if !resp.status().is_success() {
+            return Err(());
+        }
+        let data: PhotonResp = resp.json().await.map_err(|_| ())?;
+        Ok(data
+            .features
+            .into_iter()
+            .filter_map(format_photon_feature)
+            .filter(|it| is_relevant_photon_result(it, q))
+            .collect())
+    }
+
+    pub async fn reverse_geocode(&self, lat: f64, lon: f64) -> String {
+        let cache_key = format!("{:.5},{:.5}", lat, lon);
+        if let Some(hit) = self.reverse_cache.get(&cache_key).await {
+            return hit;
+        }
+        let fallback = format!("Pin ({:.4}, {:.4})", lat, lon);
+
+        if let Ok(resp) = self
+            .client
+            .get("https://nominatim.openstreetmap.org/reverse")
+            .query(&[
+                ("format", "json"),
+                ("lat", &lat.to_string()),
+                ("lon", &lon.to_string()),
+                ("zoom", "17"),
+                ("accept-language", "id"),
+            ])
+            .timeout(Duration::from_millis(3000))
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(data) = resp.json::<NominatimReverse>().await {
+                    let addr = data.address.unwrap_or_default();
+                    let road = addr
+                        .road
+                        .clone()
+                        .or_else(|| addr.pedestrian.clone())
+                        .or_else(|| addr.neighbourhood.clone())
+                        .or_else(|| addr.suburb.clone())
+                        .or_else(|| addr.village.clone());
+                    let area = addr
+                        .suburb
+                        .or(addr.city_district)
+                        .or(addr.city)
+                        .or(addr.county);
+                    let picked = match (road, area) {
+                        (Some(r), Some(a)) if r != a => Some(format!("{r}, {a}")),
+                        (Some(r), _) => Some(r),
+                        _ => data.display_name.map(|dn| {
+                            dn.split(',')
+                                .take(2)
+                                .map(|s| s.trim())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        }),
+                    };
+                    if let Some(res) = picked.filter(|s| !s.is_empty()) {
+                        self.reverse_cache.insert(cache_key, res.clone()).await;
+                        return res;
+                    }
+                }
+            }
+        }
+
+        if let Ok(resp) = self
+            .client
+            .get("https://photon.komoot.io/reverse")
+            .query(&[("lat", &lat.to_string()), ("lon", &lon.to_string())])
+            .timeout(Duration::from_millis(2500))
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(data) = resp.json::<PhotonResp>().await {
+                    if let Some(first) = data.features.into_iter().next() {
+                        if let Some(fmt) = format_photon_feature(first) {
+                            self.reverse_cache.insert(cache_key, fmt.label.clone()).await;
+                            return fmt.label;
+                        }
+                    }
+                }
+            }
+        }
+
+        fallback
+    }
+}
+
+fn format_photon_feature(feat: PhotonFeature) -> Option<PlaceSuggestion> {
+    let coords = feat.geometry?.coordinates;
+    if coords.len() < 2 || !coords[0].is_finite() || !coords[1].is_finite() {
+        return None;
+    }
+    let lon = coords[0];
+    let lat = coords[1];
+    let p = feat.properties.unwrap_or_default();
+    let primary = p
+        .name
+        .or_else(|| p.street.clone())
+        .or_else(|| p.district.clone())
+        .or_else(|| p.locality.clone())
+        .unwrap_or_else(|| "Lokasi".to_string());
+
+    let mut sub_parts = Vec::new();
+    if let Some(st) = p.street {
+        if st != primary {
+            sub_parts.push(st);
+        }
+    }
+    if let Some(d) = p.district.or(p.locality) {
+        sub_parts.push(d);
+    }
+    if let Some(c) = p.city.or(p.county) {
+        sub_parts.push(c);
+    }
+    if let Some(s) = p.state {
+        sub_parts.push(s);
+    }
+    sub_parts.truncate(3);
+    let sublabel = if sub_parts.is_empty() {
+        "Alamat OpenStreetMap".to_string()
+    } else {
+        format!("{} (Alamat OSM)", sub_parts.join(", "))
+    };
+    Some(PlaceSuggestion {
+        label: primary,
+        sublabel,
+        lat,
+        lon,
+        source: "osm_address".to_string(),
+        stop_id: None,
+    })
+}
+
+fn is_relevant_photon_result(item: &PlaceSuggestion, expanded_query: &str) -> bool {
+    let clean = |s: &str| -> String {
+        s.to_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
+            .collect()
+    };
+    let haystack = clean(&format!("{} {}", item.label, item.sublabel));
+    let q_clean = clean(expanded_query);
+    let q_tokens: Vec<&str> = q_clean.split_whitespace().filter(|t| t.len() >= 2).collect();
+    if q_tokens.is_empty() {
+        return true;
+    }
+    let matched_count = q_tokens.iter().filter(|tok| haystack.contains(**tok)).count();
+    let first_matched = haystack.contains(q_tokens[0]);
+    if q_tokens.len() >= 2 && matched_count < 2 && !first_matched {
+        return false;
+    }
+    first_matched || matched_count * 5 >= q_tokens.len() * 3
+}
+
+#[derive(Deserialize)]
+struct NominatimItem {
+    lat: String,
+    lon: String,
+    #[serde(default)]
+    display_name: String,
+}
+
+#[derive(Deserialize)]
+struct NominatimReverse {
+    display_name: Option<String>,
+    address: Option<NominatimAddr>,
+}
+
+#[derive(Default, Deserialize)]
+struct NominatimAddr {
+    road: Option<String>,
+    pedestrian: Option<String>,
+    neighbourhood: Option<String>,
+    suburb: Option<String>,
+    village: Option<String>,
+    city_district: Option<String>,
+    city: Option<String>,
+    county: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PhotonResp {
+    #[serde(default)]
+    features: Vec<PhotonFeature>,
+}
+
+#[derive(Deserialize)]
+struct PhotonFeature {
+    geometry: Option<PhotonGeom>,
+    properties: Option<PhotonProps>,
+}
+
+#[derive(Deserialize)]
+struct PhotonGeom {
+    coordinates: Vec<f64>,
+}
+
+#[derive(Default, Deserialize)]
+struct PhotonProps {
+    name: Option<String>,
+    street: Option<String>,
+    district: Option<String>,
+    locality: Option<String>,
+    city: Option<String>,
+    county: Option<String>,
+    state: Option<String>,
+}

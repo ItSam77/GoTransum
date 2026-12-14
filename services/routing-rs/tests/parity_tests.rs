@@ -1,0 +1,806 @@
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use routing_rs::api::{build_app, AppState};
+use routing_rs::fares::calculate_transit_legs_fare;
+use routing_rs::geocode::{search_local_places, GeocodeService};
+use routing_rs::graph::TransitIndex;
+use routing_rs::models::{
+    GeoPointInput, LatLon, RecommendRequest, RouteLeg, StreetJobInput,
+};
+use routing_rs::recommend::compute_recommendations;
+use routing_rs::router::{
+    apply_short_walk_ojol_option, compute_point_to_point_alternatives,
+    compute_shortest_paths_from, find_nearest_access_stops, has_optional_short_walk_access,
+    is_line_operating_at, SearchOptions,
+};
+use routing_rs::street::StreetCacheService;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tower::ServiceExt;
+
+fn load_index() -> TransitIndex {
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("data")
+        .join("build");
+    TransitIndex::load_from_dir(&data_dir).expect("load data/build")
+}
+
+#[test]
+fn test_kedaung_nearest_ojol_stop_smk_darussalam() {
+    let index = load_index();
+    // Kedaung (-6.3324, 106.7376) -> Monas (-6.1754, 106.8272)
+    let kedaung_lat = -6.3324;
+    let kedaung_lon = 106.7376;
+
+    let mut smk_id = None;
+    let mut baileys_id = None;
+    for s in &index.stops {
+        let nl = s.name.to_lowercase();
+        if nl.contains("darussalam") && smk_id.is_none() {
+            smk_id = Some(s.id.clone());
+        }
+        if nl.contains("baileys") && baileys_id.is_none() {
+            baileys_id = Some(s.id.clone());
+        }
+    }
+    let smk_id = smk_id.expect("SMK Darussalam stop must exist");
+    let baileys_id = baileys_id.expect("Baileys Lagoon City stop must exist");
+
+    // Simulate OSRM driving table where SMK Darussalam is shorter by road (e.g. 2100m vs 3400m)
+    let mut road_dist = HashMap::new();
+    road_dist.insert(smk_id.clone(), 2100u32);
+    road_dist.insert(baileys_id.clone(), 3400u32);
+
+    let out = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Kedaung".into()),
+            lat: kedaung_lat,
+            lon: kedaung_lon,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Monas".into()),
+            lat: -6.1754,
+            lon: 106.8272,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        Some(&road_dist),
+        None,
+        3,
+    );
+
+    assert!(!out.routes.is_empty(), "Kedaung -> Monas must find routes");
+    // On any TransJakarta option (e.g. S21/S22/D21), nearest ojol stop must be SMK Darussalam, never Baileys Lagoon City
+    for r in &out.routes {
+        let first_stop_name = r
+            .first_mile
+            .as_ref()
+            .map(|fm| fm.stop.name.to_lowercase())
+            .unwrap_or_default();
+        assert!(
+            !first_stop_name.contains("baileys"),
+            "Route option must never pick Baileys Lagoon City when SMK Darussalam is closer by road, got: {first_stop_name}"
+        );
+    }
+    let tj_option = out.routes.iter().find(|r| {
+        r.transit_route
+            .legs
+            .iter()
+            .any(|l| l.mode.as_deref() == Some("tj") || l.mode.as_deref() == Some("tj_non_brt"))
+            && r.first_mile.as_ref().is_some_and(|fm| fm.stop.mode != "krl")
+    });
+    if let Some(tj_r) = tj_option {
+        let fm_name = tj_r
+            .first_mile
+            .as_ref()
+            .map(|fm| fm.stop.name.to_lowercase())
+            .unwrap_or_default();
+        assert!(
+            fm_name.contains("darussalam"),
+            "Expected SMK Darussalam for TJ boarding from Kedaung, got: {fm_name}"
+        );
+    }
+}
+
+#[test]
+fn test_sawangan_and_short_walk_toggle() {
+    let index = load_index();
+    let out = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Sawangan".into()),
+            lat: -6.3950,
+            lon: 106.7620,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Monas".into()),
+            lat: -6.1754,
+            lon: 106.8272,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty(), "Sawangan -> Monas should return routes");
+
+    // Blok M -> Monas has short walk legs (300m..1500m) for optional walk-vs-ojol toggle
+    let mut blok_m_out = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Blok M".into()),
+            lat: -6.2442,
+            lon: 106.8012,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Monas".into()),
+            lat: -6.1754,
+            lon: 106.8272,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(
+        has_optional_short_walk_access(&blok_m_out.routes),
+        "Blok M -> Monas should expose optional 300m-1.5km walk vs ojol toggle"
+    );
+    let before_fare = blok_m_out.routes[0].fare.total_low;
+    apply_short_walk_ojol_option(&mut blok_m_out.routes, "offpeak", true);
+    let after_fare = blok_m_out.routes[0].fare.total_low;
+    assert!(
+        after_fare > before_fare,
+        "Switching 300m-1.5km walk to ojol must increase totalLow fare ({before_fare} -> {after_fare})"
+    );
+}
+
+#[test]
+fn test_pamulang_to_univ_pancasila_straight_lebak_bulus() {
+    let index = load_index();
+    let out = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Pamulang".into()),
+            lat: -6.3426,
+            lon: 106.7347,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Universitas Pancasila".into()),
+            lat: -6.3393,
+            lon: 106.8323,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty());
+    let first_leg_line = out.routes[0]
+        .transit_route
+        .legs
+        .iter()
+        .find(|l| l.kind == "ride")
+        .and_then(|l| l.line_id.as_deref())
+        .unwrap_or("");
+    assert!(
+        !first_leg_line.contains("S21") && !first_leg_line.contains("S22"),
+        "Primary Pamulang route should not detour onto S21/S22 to Ciputat, got: {first_leg_line}"
+    );
+}
+
+#[test]
+fn test_schedule_windows_cibubur_and_sunday_51st() {
+    let index = load_index();
+
+    // Direct schedule checks
+    assert!(is_line_operating_at(index.get_line("TJ_7U"), Some(330), "weekday", 0)); // 05:30 weekday
+    assert!(!is_line_operating_at(index.get_line("TJ_7U"), Some(600), "weekday", 0)); // 10:00 weekday
+    assert!(!is_line_operating_at(index.get_line("TJ_7U"), Some(420), "sunday", 0)); // 07:00 sunday
+
+    assert!(is_line_operating_at(index.get_line("TJ_7T"), Some(330), "weekday", 0)); // 05:30 weekday
+    assert!(!is_line_operating_at(index.get_line("TJ_7T"), Some(600), "weekday", 0)); // 10:00 weekday
+
+    assert!(!is_line_operating_at(index.get_line("TJ_51ST"), Some(600), "weekday", 0));
+    assert!(is_line_operating_at(index.get_line("TJ_51ST"), Some(480), "sunday", 0));
+
+    // Cibubur -> Kuningan at 10:00 weekday must never suggest 7U/7T
+    let out_10 = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Cibubur".into()),
+            lat: -6.3728,
+            lon: 106.8935,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Kuningan".into()),
+            lat: -6.2248,
+            lon: 106.8331,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    for r in &out_10.routes {
+        for leg in &r.transit_route.legs {
+            assert_ne!(leg.line_id.as_deref(), Some("TJ_7U"));
+            assert_ne!(leg.line_id.as_deref(), Some("TJ_7T"));
+        }
+    }
+
+    // Weekday TJ 1 alt_lines must NEVER include Sunday-only TJ_51ST
+    let blok_m_brt = index
+        .stops
+        .iter()
+        .find(|s| s.name.eq_ignore_ascii_case("Blok M") && s.mode == "tj")
+        .map(|s| s.id.clone())
+        .expect("Blok M TJ BRT stop");
+    let monas_brt = index
+        .stops
+        .iter()
+        .find(|s| s.name.eq_ignore_ascii_case("Monumen Nasional") && s.mode == "tj")
+        .or_else(|| index.stops.iter().find(|s| s.name.eq_ignore_ascii_case("Monas") && s.mode == "tj"))
+        .map(|s| s.id.clone())
+        .expect("Monas TJ BRT stop");
+    let opts = SearchOptions {
+        transfer_penalty: 5.0,
+        depart_hhmm: Some("10:00"),
+        day_type: "weekday",
+        ..Default::default()
+    };
+    let routes = compute_shortest_paths_from(&index, &blok_m_brt, "offpeak", &opts);
+    if let Some(tr) = routes.get(&monas_brt) {
+        for leg in &tr.legs {
+            assert!(
+                leg.alt_lines.iter().all(|a| a.line_id != "TJ_51ST"),
+                "Sunday-only TJ_51ST leaked into weekday alt_lines!"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_no_same_line_uturn_loops_bekasi_pejuang() {
+    let index = load_index();
+    let out = compute_point_to_point_alternatives(
+        &index,
+        &GeoPointInput {
+            label: Some("Pejuang Bekasi".into()),
+            lat: -6.1975,
+            lon: 106.9735,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Monas".into()),
+            lat: -6.1754,
+            lon: 106.8272,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty());
+    for r in &out.routes {
+        let mut seen = std::collections::HashSet::new();
+        for leg in &r.transit_route.legs {
+            if leg.kind == "ride" {
+                let lid = leg.line_id.as_deref().unwrap_or("");
+                assert!(
+                    seen.insert(lid.to_string()),
+                    "Same line {lid} boarded twice in one route!"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
+    let index = load_index();
+
+    // Test 12P merges consecutive ride edges into 1 leg when riding Sunter -> St. LRT Boulevard Utara
+    let sunter_stop = index
+        .stops
+        .iter()
+        .find(|s| s.name.contains("Danau Sunter Selatan 5"))
+        .map(|s| s.id.clone());
+    let lrt_prok = index
+        .stops
+        .iter()
+        .find(|s| s.name == "Proklamasi" && s.mode == "lrt_jakarta")
+        .map(|s| s.id.clone());
+    if let (Some(u), Some(v)) = (sunter_stop, lrt_prok) {
+        let opts = SearchOptions {
+            transfer_penalty: 5.0,
+            depart_hhmm: Some("10:00"),
+            day_type: "weekday",
+            ..Default::default()
+        };
+        let routes = compute_shortest_paths_from(&index, &u, "offpeak", &opts);
+        if let Some(tr) = routes.get(&v) {
+            let ride_12p_count = tr
+                .legs
+                .iter()
+                .filter(|l| l.kind == "ride" && l.line_id.as_deref() == Some("TJ_12P"))
+                .count();
+            assert!(
+                ride_12p_count <= 1,
+                "12P must be merged into at most 1 ride leg, found {ride_12p_count}"
+            );
+        }
+    }
+
+    // Synthetic Tarif Integrasi Kepgub 733/2022 tests
+    let make_leg = |line_id: &str, mode: &str, from_id: &str, from_name: &str, from_t: &str, to_id: &str, to_name: &str, to_t: &str| RouteLeg {
+        kind: "ride".into(),
+        line_id: Some(line_id.into()),
+        dir: Some(0),
+        line_name: Some(line_id.into()),
+        display_line_name: Some(line_id.into()),
+        mode: Some(mode.into()),
+        service_type: None,
+        fare_idr: Some(3500),
+        color: Some("#000000".into()),
+        text_color: Some("#FFFFFF".into()),
+        conf: Some("headway".into()),
+        schedule_note: None,
+        from_stop_id: from_id.into(),
+        from_name: from_name.into(),
+        from_stop_type: Some(from_t.into()),
+        to_stop_id: to_id.into(),
+        to_name: to_name.into(),
+        to_stop_type: Some(to_t.into()),
+        stops_count: 5,
+        ride_min: 18.0,
+        walk_min: 0.0,
+        wait_low: 2.0,
+        wait_high: 5.0,
+        alt_lines: vec![],
+        coords: vec![[-6.2442, 106.8012], [-6.2000, 106.8230]],
+        geometry: vec![],
+    };
+
+    // Case A: MRT + TJ BRT tap-out -> eligible & <= Rp10.000
+    let legs_mrt_brt = vec![
+        make_leg("MRT_M", "mrt", "mrt_blok_m", "Blok M", "rail", "mrt_dukuh", "Dukuh Atas", "rail"),
+        make_leg("TJ_1", "tj", "tj_brt_da", "Dukuh Atas", "brt", "tj_brt_monas", "Monas", "brt"),
+    ];
+    let fare_ok = calculate_transit_legs_fare(&legs_mrt_brt, "offpeak", true, Some(45.0));
+    assert!(fare_ok.jaklingko_eligible && fare_ok.jaklingko_applied);
+    assert!(fare_ok.transit_total <= 10_000);
+    assert!(fare_ok.jaklingko_savings > 0);
+
+    // Case B: MRT + TJ Non-BRT tap-out -> blocked
+    let legs_mrt_nonbrt = vec![
+        make_leg("MRT_M", "mrt", "mrt_blok_m", "Blok M", "rail", "mrt_dukuh", "Dukuh Atas", "rail"),
+        make_leg("TJ_1N", "tj_non_brt", "tj_non_brt_1", "Stop 1", "non_brt", "tj_non_brt_2", "Stop 2", "non_brt"),
+    ];
+    let fare_blocked = calculate_transit_legs_fare(&legs_mrt_nonbrt, "offpeak", true, Some(45.0));
+    assert!(!fare_blocked.jaklingko_eligible);
+    assert!(fare_blocked.jaklingko_blocked_non_brt_tap_out);
+
+    // Case C: Two consecutive TJ legs transferring via Non-BRT Bus Stop -> 2 x Rp3.500 = Rp7.000
+    let legs_retap = vec![
+        make_leg("TJ_1", "tj", "tj_brt_a", "Halte A", "brt", "tj_non_brt_b", "Bus Stop B", "non_brt"),
+        make_leg("TJ_2", "tj_non_brt", "tj_non_brt_b", "Bus Stop B", "non_brt", "tj_brt_c", "Halte C", "brt"),
+    ];
+    let fare_retap = calculate_transit_legs_fare(&legs_retap, "offpeak", true, Some(40.0));
+    assert_eq!(fare_retap.transit_total, 7000);
+
+    // Case D: KRL + MRT -> not integrated
+    let legs_krl_mrt = vec![
+        make_leg("KRL_B", "krl", "krl_1", "Pasar Minggu", "rail", "krl_2", "Sudirman", "rail"),
+        make_leg("MRT_M", "mrt", "mrt_dukuh", "Dukuh Atas", "rail", "mrt_hi", "Bundaran HI", "rail"),
+    ];
+    let fare_krl = calculate_transit_legs_fare(&legs_krl_mrt, "offpeak", true, Some(50.0));
+    assert!(!fare_krl.jaklingko_eligible);
+
+    // Case E: > 180 min -> expired
+    let fare_exp = calculate_transit_legs_fare(&legs_mrt_brt, "offpeak", true, Some(195.0));
+    assert!(!fare_exp.jaklingko_eligible);
+    assert!(fare_exp.jaklingko_expired_180);
+}
+
+#[tokio::test]
+async fn test_curated_skybridge_and_http_endpoints() {
+    let index = load_index();
+    let sky_key = "krl_rail_node_4925555833|lrt_jabodebek_rail_node_8174072570";
+    assert!(
+        index.transfer_shapes.contains_key(sky_key),
+        "Curated Dukuh Atas skybridge must exist in transfer_shapes.json"
+    );
+
+    // Local geocode + Indonesian abbreviation expansion tests
+    assert_eq!(
+        routing_rs::geocode::expand_indonesian_query("unpam"),
+        "Universitas Pamulang"
+    );
+    let gbk_res = search_local_places("gbk", &index, 6);
+    assert!(
+        !gbk_res.is_empty(),
+        "Abbreviation search 'gbk' must return local POI/stop hits"
+    );
+    let ui_res = search_local_places("ui", &index, 6);
+    assert!(
+        !ui_res.is_empty(),
+        "Abbreviation search 'ui' must return Universitas Indonesia station"
+    );
+
+    // Build real Axum app state and test endpoints via oneshot
+    let state = Arc::new(AppState {
+        index,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+    });
+    let app = build_app(state);
+
+    // 1. /healthz
+    let resp = app
+        .clone()
+        .oneshot(Request::builder().uri("/healthz").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // 2. /api/geocode?q=unpam&mode=local
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/geocode?q=unpam&mode=local")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // 3. /api/street/batch with curated skybridge
+    let batch_body = serde_json::json!({
+        "jobs": [
+            StreetJobInput {
+                slot: "transfer-0".into(),
+                from: LatLon { lat: -6.20241, lon: 106.82345 },
+                to: LatLon { lat: -6.20483, lon: 106.82553 },
+                profile: "transfer".into(),
+                transfer_key: Some(sky_key.into()),
+            }
+        ]
+    });
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/street/batch")
+                .header("content-type", "application/json")
+                .body(Body::from(batch_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(val["results"][0]["source"], "curated_skybridge");
+
+    // 4. /api/route (Blok M -> Monas, skip_remote_table=true for deterministic offline test)
+    let route_body = serde_json::json!({
+        "origin": { "label": "Blok M", "lat": -6.2442, "lon": 106.8012 },
+        "dest": { "label": "Monas", "lat": -6.1754, "lon": 106.8272 },
+        "depart_time": "10:00",
+        "day_type": "weekday",
+        "period": "auto",
+        "use_integration": true,
+        "skip_remote_table": true
+    });
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/route")
+                .header("content-type", "application/json")
+                .body(Body::from(route_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // 5. /api/network?layer=rail
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/network?layer=rail")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // 6. Direct recommendations & itinerary smoke check
+    let idx = load_index();
+    let rec_req = RecommendRequest {
+        origin: GeoPointInput {
+            label: Some("Bundaran HI".into()),
+            lat: -6.1918,
+            lon: 106.8230,
+            stop_id: None,
+        },
+        category: "all".into(),
+        tier: "all".into(),
+        search: String::new(),
+        hide_closed: true,
+        depart_time: "10:00".into(),
+        day_type: "weekday".into(),
+        period: "auto".into(),
+        use_integration: true,
+        include_itinerary: true,
+        itinerary_count: 4,
+        limit: 20,
+    };
+    let recs = compute_recommendations(&idx, &rec_req);
+    assert!(!recs.recommendations.is_empty());
+    assert!(recs.itinerary.len() >= 3);
+    let _ = find_nearest_access_stops;
+}
+
+#[tokio::test]
+async fn test_jaklingko_mikrotrans_routing_and_fares() {
+    let index = load_index();
+    let mikro_lines = index.lines.iter().filter(|l| l.mode == "mikrotrans").count();
+    let mikro_stops = index.stops.iter().filter(|s| s.mode == "mikrotrans").count();
+    assert!(mikro_lines >= 90, "Expected >= 90 mikrotrans lines, got {mikro_lines}");
+    assert!(mikro_stops > 1000, "Expected > 1000 mikrotrans stops, got {mikro_stops}");
+
+    // 1. /api/network?layer=mikrotrans
+    let state = Arc::new(AppState {
+        index,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+    });
+    let app = build_app(state);
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/network?layer=mikrotrans")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 16 * 1024 * 1024).await.unwrap();
+    let fc: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(
+        fc["features"].as_array().is_some_and(|a| !a.is_empty()),
+        "Mikrotrans GeoJSON layer must have features"
+    );
+
+    // 2. Fare rules for Mikrotrans: Rp0, does not trigger non-BRT tap-out block or break Tarif Integrasi
+    let make_leg = |line_id: &str, mode: &str, from_id: &str, from_name: &str, from_t: &str, to_id: &str, to_name: &str, to_t: &str| RouteLeg {
+        kind: "ride".into(),
+        line_id: Some(line_id.into()),
+        dir: Some(0),
+        line_name: Some(line_id.into()),
+        display_line_name: Some(line_id.into()),
+        mode: Some(mode.into()),
+        service_type: if mode == "mikrotrans" { Some("mikrotrans".into()) } else { None },
+        fare_idr: Some(if mode == "mikrotrans" { 0 } else { 3500 }),
+        color: Some("#00609C".into()),
+        text_color: Some("#FFFFFF".into()),
+        conf: Some("estimated".into()),
+        schedule_note: None,
+        from_stop_id: from_id.into(),
+        from_name: from_name.into(),
+        from_stop_type: Some(from_t.into()),
+        to_stop_id: to_id.into(),
+        to_name: to_name.into(),
+        to_stop_type: Some(to_t.into()),
+        stops_count: 6,
+        ride_min: 14.0,
+        walk_min: 0.0,
+        wait_low: 3.0,
+        wait_high: 6.0,
+        alt_lines: vec![],
+        coords: vec![[-6.30, 106.80], [-6.24, 106.80]],
+        geometry: vec![],
+    };
+
+    let pure_mikro = calculate_transit_legs_fare(
+        &[make_leg("TJ_JAK.03", "mikrotrans", "mikrotrans_1", "Andara", "mikrotrans", "tj_brt_lb", "Lebak Bulus", "brt")],
+        "offpeak",
+        true,
+        Some(20.0),
+    );
+    assert_eq!(pure_mikro.transit_total, 0);
+    assert!(!pure_mikro.jaklingko_blocked_non_brt_tap_out);
+
+    let mikro_plus_mrt = calculate_transit_legs_fare(
+        &[
+            make_leg("TJ_JAK.102", "mikrotrans", "mikrotrans_1", "Halte A", "mikrotrans", "mrt_lb", "Lebak Bulus", "rail"),
+            make_leg("MRT_NS", "mrt", "mrt_lb", "Lebak Bulus", "rail", "mrt_bm", "Blok M", "rail"),
+        ],
+        "offpeak",
+        true,
+        Some(35.0),
+    );
+    assert!(!mikro_plus_mrt.jaklingko_blocked_non_brt_tap_out);
+    assert_eq!(mikro_plus_mrt.items[0].amount, Some(0));
+
+    let mikro_mrt_brt = calculate_transit_legs_fare(
+        &[
+            make_leg("TJ_JAK.102", "mikrotrans", "mikrotrans_1", "Halte A", "mikrotrans", "mrt_lb", "Lebak Bulus", "rail"),
+            make_leg("MRT_NS", "mrt", "mrt_lb", "Lebak Bulus", "rail", "mrt_da", "Dukuh Atas", "rail"),
+            make_leg("TJ_1", "tj", "tj_brt_da", "Dukuh Atas", "brt", "tj_brt_monas", "Monas", "brt"),
+        ],
+        "offpeak",
+        true,
+        Some(55.0),
+    );
+    assert!(mikro_mrt_brt.jaklingko_applied);
+    assert!(mikro_mrt_brt.transit_total <= 10_000);
+
+    // 3. Real routing query in JakLingko-served area (Andara -> Blok M)
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Andara".into()),
+            lat: -6.3105,
+            lon: 106.8035,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Blok M".into()),
+            lat: -6.2442,
+            lon: 106.8012,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty(), "Andara -> Blok M must return routes");
+    for r in &out.routes {
+        for leg in &r.transit_route.legs {
+            if leg.kind == "ride" {
+                assert!(leg.geometry.len() >= 2, "Ride leg geometry must not be empty");
+            }
+        }
+    }
+}
+
+#[test]
+fn test_lebak_bulus_no_underpass_boomerang_or_backwards_rail() {
+    let index = load_index();
+    let origin = GeoPointInput {
+        label: Some("Kementerian PU Lebak Bulus".into()),
+        lat: -6.2864,
+        lon: 106.7736,
+        stop_id: None,
+    };
+
+    for (dest_name, dlat, dlon) in [
+        ("Ciputat", -6.3118, 106.7475),
+        ("Pamulang", -6.3426, 106.7347),
+    ] {
+        let out = compute_point_to_point_alternatives(
+            &index,
+            &origin,
+            &GeoPointInput {
+                label: Some(dest_name.into()),
+                lat: dlat,
+                lon: dlon,
+                stop_id: None,
+            },
+            "offpeak",
+            "10:00",
+            "weekday",
+            true,
+            false,
+            None,
+            None,
+            3,
+        );
+        assert!(
+            !out.routes.is_empty(),
+            "Kementerian PU -> {dest_name} must return routes"
+        );
+
+        let mut has_direct_s21_or_s22 = false;
+        for r in &out.routes {
+            for leg in &r.transit_route.legs {
+                assert!(
+                    !leg.from_name.contains("Underpass Lebak Bulus")
+                        && !leg.to_name.contains("Underpass Lebak Bulus"),
+                    "Route to {dest_name} must not boomerang via Underpass Lebak Bulus"
+                );
+                assert_ne!(
+                    leg.line_id.as_deref(),
+                    Some("TJ_8"),
+                    "Route to {dest_name} must not take TJ_8 to Underpass Lebak Bulus"
+                );
+                if leg.line_id.as_deref() == Some("MRT_NS")
+                    && leg.from_name.contains("Fatmawati")
+                    && leg.to_name.contains("Lebak Bulus")
+                {
+                    panic!(
+                        "Route to {dest_name} must not take backwards ojol Fatmawati -> MRT Lebak Bulus"
+                    );
+                }
+            }
+            if r.transit_route.transfers == 0
+                && r.transit_route.legs.iter().any(|l| {
+                    matches!(l.line_id.as_deref(), Some("TJ_S21") | Some("TJ_S22"))
+                })
+            {
+                has_direct_s21_or_s22 = true;
+            }
+            let has_jak102_s22 = r
+                .transit_route
+                .legs
+                .iter()
+                .any(|l| l.line_id.as_deref() == Some("TJ_JAK.102"))
+                && r.transit_route
+                    .legs
+                    .iter()
+                    .any(|l| matches!(l.line_id.as_deref(), Some("TJ_S21") | Some("TJ_S22")));
+            assert!(
+                !has_jak102_s22,
+                "Redundant JAK.102 + S21/S22 detour to {dest_name} should be filtered out"
+            );
+        }
+        assert!(
+            has_direct_s21_or_s22,
+            "Expected direct 0-transfer TJ_S21/TJ_S22 option for Kementerian PU -> {dest_name}"
+        );
+    }
+}

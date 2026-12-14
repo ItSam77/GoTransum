@@ -1,0 +1,27 @@
+# Build & dependencies
+node_modules/
+apps/web/.next/
+apps/web/out/
+services/routing-rs/target/
+*.tsbuildinfo
+
+# Python & local caches
+.venv/
+__pycache__/
+*.py[cod]
+
+# Large raw OSM/GTFS download cache (data/build & data/curated ARE tracked)
+data/raw/
+
+# Local environment & logs
+.env
+.env*.local
+*.log
+
+# Local AI/editor tooling
+.agent/
+.impeccable/
+.vscode/
+.DS_Store
+Thumbs.db
+.agents

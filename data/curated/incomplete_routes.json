@@ -1,0 +1,330 @@
+[
+  {
+    "line_id": "TJ_4D",
+    "gtfs_route_id": "4D",
+    "service_type": "brt",
+    "name": "TJ 4D: Pulo Gadung - Kuningan",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Kuningan dan Pulo Gadung)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_9N",
+    "gtfs_route_id": "9N",
+    "service_type": "brt",
+    "name": "TJ 9N: Pinang Ranti - Simpang Cawang",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Simpang Cawang dan Pinang Ranti)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_9ST",
+    "gtfs_route_id": "9ST",
+    "service_type": "brt",
+    "name": "TJ 9ST: Grogol Reformasi - Roxy",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Roxy dan Grogol Reformasi)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_1B",
+    "gtfs_route_id": "1B",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 1B: Stasiun Palmerah - Transport Hub Dukuh Atas",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Transport Hub Dukuh Atas dan St. Palmerah)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_1F",
+    "gtfs_route_id": "1F",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 1F: Stasiun Palmerah - Bundaran Senayan",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Bundaran Senayan dan Stasiun Palmerah)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_1R",
+    "gtfs_route_id": "1R",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 1R: Senen - Tanah Abang",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Tanah Abang dan Senen via Wahid Hasyim)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_2P",
+    "gtfs_route_id": "2P",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 2P: Stasiun Gondangdia - Pasar Senen",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Stasiun Gondangdia dan Pasar Senen)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_5B",
+    "gtfs_route_id": "5B",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 5B: Stasiun Tebet - Bidara Cina",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Bidara Cina dan Stasiun Tebet)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_5F",
+    "gtfs_route_id": "5F",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 5F: Kampung Melayu - Tanah Abang",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Tanah Abang Blok A dan Kampung Melayu)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_6C",
+    "gtfs_route_id": "6C",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 6C: Stasiun Tebet - Kuningan",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Kuningan dan Stasiun Tebet)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_6K",
+    "gtfs_route_id": "6K",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 6K: Kuningan - Karet",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Kuningan dan Karet)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_6Q",
+    "gtfs_route_id": "6Q",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 6Q: Galunggung - Casablanca via Epicentrum Raya",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Casablanca dan Galunggung via Epicentrum Raya)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_6W",
+    "gtfs_route_id": "6W",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 6W: Duren Tiga - Blok M via Bangka Raya",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Duren Tiga dan Blok M via Bangka Raya)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7C",
+    "gtfs_route_id": "7C",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7C: Cibubur - Cawang Cililitan",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Cawang Cililitan dan Cibubur)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7D",
+    "gtfs_route_id": "7D",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7D: TMII - Pancoran",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Pancoran dan Kampung Rambutan)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7R",
+    "gtfs_route_id": "7R",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7R: Cibubur - Pluit",
+    "reason": "Hanya tersedia 1 arah non-loop di GTFS (headsign: Pluit)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7T",
+    "gtfs_route_id": "7T",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7T: Cibubur - Tanjung Priok",
+    "reason": "Hanya tersedia 1 arah non-loop di GTFS (headsign: Tanjung Priok)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7U",
+    "gtfs_route_id": "7U",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7U: Cibubur - Ancol",
+    "reason": "Hanya tersedia 1 arah non-loop di GTFS (headsign: Ancol)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7V",
+    "gtfs_route_id": "7V",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7V: Cibubur - Kampung Rambutan",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Kampung Rambutan dan Cibubur)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_7W",
+    "gtfs_route_id": "7W",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 7W: Cawang - St. Kereta Cepat Halim",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Cawang dan St. Kereta Cepat Halim)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_8M",
+    "gtfs_route_id": "8M",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 8M: Tanjung Duren - Tanah Abang",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Tanjung Duren dan Tanah Abang)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_11Q",
+    "gtfs_route_id": "11Q",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 11Q: Kampung Melayu - Pulo Gebang via BKT",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Kampung Melayu dan Pulo Gebang)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_11W",
+    "gtfs_route_id": "11W",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 11W: St. Klender - Pulo Gadung via JIEP",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Pulogadung dan JIEP)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_14A",
+    "gtfs_route_id": "14A",
+    "service_type": "non_brt",
+    "name": "TJ Non-BRT 14A: Monumen Nasional - Jakarta International Stadium",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Monumen Nasional dan JIS)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.04",
+    "gtfs_route_id": "JAK.04",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.04: Grogol - Tubagus Angke",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Tubagus Angke dan Grogol)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.08",
+    "gtfs_route_id": "JAK.08",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.08: Tanah Abang - Benhil via Roxy",
+    "reason": "Hanya tersedia 1 arah non-loop di GTFS (headsign: Tanah Abang)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.09",
+    "gtfs_route_id": "JAK.09",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.09: Tanah Abang - Karet via Roxy",
+    "reason": "Hanya tersedia 1 arah non-loop di GTFS (headsign: Karet)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.10B",
+    "gtfs_route_id": "JAK.10B",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.10B: Gondangdia - Cikini via Kramat Raya",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Cikini via Kramat dan Gondangdia)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.18",
+    "gtfs_route_id": "JAK.18",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.18: Kalibata - Kuningan",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Kuningan dan Kalibata)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.39",
+    "gtfs_route_id": "JAK.39",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.39: Kalimalang - Duren Sawit",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Duren Sawit dan Kalimalang)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.43C",
+    "gtfs_route_id": "JAK.43C",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.43C: Sarana Jaya - Tebet Eco Park (TEP) - Stasiun Cawang",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: St. Cawang dan Sarana Jaya via TEP)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.44",
+    "gtfs_route_id": "JAK.44",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.44: Andara - Stasiun Universitas Pancasila",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Stasiun Universitas Pancasila dan Andara)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.51",
+    "gtfs_route_id": "JAK.51",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.51: Taman Kota - Budi Luhur",
+    "reason": "Hanya tersedia 1 arah non-loop di GTFS (headsign: Taman Kota)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.53",
+    "gtfs_route_id": "JAK.53",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.53: Grogol - Pos Pengumben via Slipi",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Pos Pengumben dan Grogol)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.60",
+    "gtfs_route_id": "JAK.60",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.60: Kelapa Gading - Rusun Kemayoran",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Rusun Kemayoran dan Kelapa Gading)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.61",
+    "gtfs_route_id": "JAK.61",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.61: Cempaka Putih - Pulo Gadung via Kelapa Gading",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Cempaka Putih dan Pulo Gadung)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.64",
+    "gtfs_route_id": "JAK.64",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.64: Lenteng Agung - Aseli",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Lenteng Agung dan Aseli)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.78A",
+    "gtfs_route_id": "JAK.78A",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.78A: Benda - Cengkareng Timur",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Cengkareng Timur dan Benda)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.78B",
+    "gtfs_route_id": "JAK.78B",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.78B: Jembatan Tiga - Teluk Gong",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Teluk Gong dan Jembatan Tiga)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.86",
+    "gtfs_route_id": "JAK.86",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.86: Term. Rawamangun - Term. Manggarai",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Term. Manggarai dan Term. Rawamangun)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  },
+  {
+    "line_id": "TJ_JAK.120",
+    "gtfs_route_id": "JAK.120",
+    "service_type": "mikrotrans",
+    "name": "JakLingko JAK.120: JIS - Term. Muara Angke",
+    "reason": "Hanya tersedia trip loop (-L) di GTFS tanpa trip -R per arah (headsign: Term. Muara Angke dan JIS)",
+    "action_needed": "Verifikasi/lengkapi arah balik di data/curated/ jika diperlukan"
+  }
+]
