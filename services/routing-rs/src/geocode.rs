@@ -1,14 +1,14 @@
 use crate::graph::TransitIndex;
 use crate::models::PlaceSuggestion;
-use crate::router::format_mode_label;
+use crate::router::{format_mode_label, is_within_service_coverage};
 use moka::future::Cache;
 use regex::Regex;
 use serde::Deserialize;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-const PHOTON_BBOX: &str = "106.15,-6.70,107.25,-6.00";
-const NOMINATIM_VIEWBOX: &str = "106.15,-6.00,107.25,-6.70";
+const PHOTON_BBOX: &str = "106.18,-6.68,107.24,-5.98";
+const NOMINATIM_VIEWBOX: &str = "106.18,-5.98,107.24,-6.68";
 
 static ABBREV_RULES: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
     vec![
@@ -250,7 +250,11 @@ impl GeocodeService {
             return (local, false);
         }
         let (remote, offline_fallback) = self.search_remote(q).await;
-        (merge_place_results(remote, local, 8), offline_fallback)
+        let scoped_remote: Vec<PlaceSuggestion> = remote
+            .into_iter()
+            .filter(|item| is_within_service_coverage(index, item.lat, item.lon))
+            .collect();
+        (merge_place_results(scoped_remote, local, 8), offline_fallback)
     }
 
     async fn search_remote(&self, query: &str) -> (Vec<PlaceSuggestion>, bool) {

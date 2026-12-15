@@ -1,6 +1,5 @@
-import { TransitWorkspace } from "@/components/TransitWorkspace";
+import { LandingPage } from "@/components/LandingPage";
 
 export default function HomePage() {
-  return <TransitWorkspace />;
+  return <LandingPage />;
 }
-

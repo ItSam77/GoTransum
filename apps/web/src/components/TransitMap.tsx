@@ -9,8 +9,6 @@ import { buildCleanVectorStyle, buildOsmRasterStyle } from "@/lib/map-style";
 import { formatDistance, formatModeLabel, isLightHexColor } from "@/lib/format";
 import type {
   GeoPoint,
-  ItineraryStep,
-  RecommendationItem,
   RouteOption,
   StreetSegmentResult,
 } from "@/lib/types";
@@ -23,14 +21,22 @@ interface TransitMapProps {
   streetSegments: Record<string, StreetSegmentResult | null>;
   streetLoading: boolean;
   streetError: string | null;
-  selectedPoi: RecommendationItem | null;
-  itinerarySteps: ItineraryStep[];
+  boundaryWarning?: string | null;
   mobileActive: boolean;
   hudExpanded: boolean;
+  detailOpen?: boolean;
+  onMapReady?: () => void;
   onMapPick: (mode: "origin" | "dest", lat: number, lon: number) => void;
   onCustomPinMoved: (which: "origin" | "dest", lat: number, lon: number) => void;
   onStopSelectAsPoint: (which: "origin" | "dest", pt: GeoPoint) => void;
 }
+
+const SERVICE_BOUNDS = {
+  minLat: -6.68,
+  maxLat: -5.98,
+  minLon: 106.18,
+  maxLon: 107.24,
+};
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
@@ -45,10 +51,11 @@ export default function TransitMap({
   streetSegments,
   streetLoading,
   streetError,
-  selectedPoi,
-  itinerarySteps,
+  boundaryWarning,
   mobileActive,
   hudExpanded,
+  detailOpen = false,
+  onMapReady,
   onMapPick,
   onCustomPinMoved,
   onStopSelectAsPoint,
@@ -62,6 +69,8 @@ export default function TransitMap({
   pickModeRef.current = pickMode;
   const hudExpandedRef = useRef(hudExpanded);
   hudExpandedRef.current = hudExpanded;
+  const detailOpenRef = useRef(detailOpen);
+  detailOpenRef.current = detailOpen;
 
   const [showLines, setShowLines] = useState(true);
   const [showNonBrt, setShowNonBrt] = useState(false);
@@ -73,8 +82,8 @@ export default function TransitMap({
 
   const layerCacheRef = useRef<Record<string, GeoJSON.FeatureCollection>>({});
   const abMarkersRef = useRef<{ origin?: maplibregl.Marker; dest?: maplibregl.Marker }>({});
-  const poiMarkersRef = useRef<maplibregl.Marker[]>([]);
   const popupRef = useRef<maplibregl.Popup | null>(null);
+  const mapReadySignaledRef = useRef(false);
 
   const onMapPickRef = useRef(onMapPick);
   onMapPickRef.current = onMapPick;
@@ -82,6 +91,8 @@ export default function TransitMap({
   onPinMovedRef.current = onCustomPinMoved;
   const onStopPointRef = useRef(onStopSelectAsPoint);
   onStopPointRef.current = onStopSelectAsPoint;
+  const onMapReadyRef = useRef(onMapReady);
+  onMapReadyRef.current = onMapReady;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -107,6 +118,10 @@ export default function TransitMap({
         if (!cancelled) {
           styleLoadedRef.current = true;
           setStyleReadySeq((n) => n + 1);
+          if (!mapReadySignaledRef.current) {
+            mapReadySignaledRef.current = true;
+            onMapReadyRef.current?.();
+          }
         }
       };
       map.on("load", handleStyleLoad);
@@ -478,6 +493,14 @@ export default function TransitMap({
         .addTo(map);
       marker.on("dragend", () => {
         const ll = marker.getLngLat();
+        if (
+          ll.lat < SERVICE_BOUNDS.minLat ||
+          ll.lat > SERVICE_BOUNDS.maxLat ||
+          ll.lng < SERVICE_BOUNDS.minLon ||
+          ll.lng > SERVICE_BOUNDS.maxLon
+        ) {
+          marker.setLngLat([pt.lon, pt.lat]);
+        }
         onPinMovedRef.current(which, ll.lat, ll.lng);
       });
       abMarkersRef.current[which] = marker;
@@ -486,10 +509,10 @@ export default function TransitMap({
     syncPin("origin", origin);
     syncPin("dest", dest);
 
-    if (origin && !dest && !activeRoute && !selectedPoi && itinerarySteps.length === 0) {
+    if (origin && !dest && !activeRoute) {
       map.flyTo({ center: [origin.lon, origin.lat], zoom: Math.max(map.getZoom(), 14) });
     }
-  }, [origin, dest, activeRoute, selectedPoi, itinerarySteps.length]);
+  }, [origin, dest, activeRoute]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -499,9 +522,6 @@ export default function TransitMap({
     const streetSrc = map.getSource("jtg-route-street") as maplibregl.GeoJSONSource | undefined;
     const nodesSrc = map.getSource("jtg-route-nodes") as maplibregl.GeoJSONSource | undefined;
     if (!transitSrc || !streetSrc || !nodesSrc) return;
-
-    poiMarkersRef.current.forEach((m) => m.remove());
-    poiMarkersRef.current = [];
 
     const transitFeatures: GeoJSON.Feature[] = [];
     const streetFeatures: GeoJSON.Feature[] = [];
@@ -564,7 +584,7 @@ export default function TransitMap({
           type: "Feature",
           properties: {
             slot,
-            color: isOjol ? "#e11d48" : isSkybridge ? "#0284c7" : "#d97706",
+            color: isOjol ? "#16a34a" : isSkybridge ? "#0284c7" : "#d97706",
             desc: `${formatDistance(seg.distance_m)} (${Math.round(seg.duration_min)} mnt)`,
           },
           geometry: { type: "LineString", coordinates: seg.geometry },
@@ -573,43 +593,7 @@ export default function TransitMap({
       });
     };
 
-    if (itinerarySteps.length > 0) {
-      for (const st of itinerarySteps) {
-        pushTransitLegs(st.leg_route.legs);
-        const el = document.createElement("div");
-        el.style.cssText =
-          "background:#0f172a;color:#38bdf8;border:2px solid #fff;border-radius:6px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 2px 8px rgba(15,23,42,.35);";
-        el.textContent = String(st.step);
-        const m = new maplibregl.Marker({ element: el })
-          .setLngLat([st.item.poi.lon, st.item.poi.lat])
-          .setPopup(
-            new maplibregl.Popup({ offset: 12 }).setHTML(
-              `<strong>#${st.step} ${st.item.poi.name}</strong><br>${st.leg_description}`
-            )
-          )
-          .addTo(map);
-        poiMarkersRef.current.push(m);
-        extendCoord([st.item.poi.lon, st.item.poi.lat]);
-      }
-      pushResolvedStreets();
-    } else if (selectedPoi) {
-      pushTransitLegs(selectedPoi.route.legs);
-      pushResolvedStreets();
-      const el = document.createElement("div");
-      el.style.cssText =
-        "background:#38bdf8;color:#0f172a;border:2.5px solid #0f172a;border-radius:6px;width:18px;height:18px;box-shadow:0 2px 8px rgba(15,23,42,.3);";
-      const m = new maplibregl.Marker({ element: el })
-        .setLngLat([selectedPoi.poi.lon, selectedPoi.poi.lat])
-        .setPopup(
-          new maplibregl.Popup({ offset: 12 }).setHTML(
-            `<strong>${selectedPoi.poi.name}</strong><br>${selectedPoi.route_text}`
-          )
-        )
-        .addTo(map);
-      m.togglePopup();
-      poiMarkersRef.current.push(m);
-      extendCoord([selectedPoi.poi.lon, selectedPoi.poi.lat]);
-    } else if (activeRoute) {
+    if (activeRoute) {
       if (origin) extendCoord([origin.lon, origin.lat]);
       if (dest) extendCoord([dest.lon, dest.lat]);
       if (!activeRoute.direct_walk_only && !activeRoute.direct_ojol_only) {
@@ -625,17 +609,31 @@ export default function TransitMap({
     if (hasBounds) {
       const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
       map.fitBounds(bounds, {
-        padding: {
-          top: isDesktop ? 92 : 120,
-          bottom: 72,
-          left: isDesktop && hudExpandedRef.current ? 444 : 48,
-          right: 52,
-        },
+        padding: detailOpenRef.current
+          ? isDesktop
+            ? {
+                top: 56,
+                bottom: 64,
+                left: Math.min(Math.round(window.innerWidth * 0.5), 680) + 28,
+                right: 40,
+              }
+            : {
+                top: 56,
+                bottom: Math.round(window.innerHeight * 0.56) + 24,
+                left: 36,
+                right: 36,
+              }
+          : {
+              top: isDesktop ? 56 : 136,
+              bottom: isDesktop ? 64 : 240,
+              left: isDesktop && hudExpandedRef.current ? 432 : 48,
+              right: 52,
+            },
         maxZoom: activeRoute?.direct_walk_only ? 16 : 15,
         duration: 450,
       });
     }
-  }, [activeRoute, streetSegments, selectedPoi, itinerarySteps, origin, dest, styleReadySeq]);
+  }, [activeRoute, streetSegments, origin, dest, styleReadySeq, detailOpen]);
 
   return (
     <div className="relative w-full h-full bg-hud-ground">
@@ -644,7 +642,7 @@ export default function TransitMap({
       {pickMode && (
         <div
           role="status"
-          className="fixed top-[76px] md:left-[444px] left-3 right-3 md:right-auto z-20 px-3.5 py-2 hud-chamfer bg-hud-navy text-hud-cyan-bright text-xs font-bold shadow-lg"
+          className="fixed top-3 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto z-30 px-4 py-2 rounded-full bg-hud-navy text-hud-cyan-bright text-xs font-bold shadow-lg text-center"
         >
           {pickMode === "origin"
             ? "Mode Pin Asal (A) aktif — klik titik alamat di peta (Esc untuk batal)"
@@ -652,33 +650,48 @@ export default function TransitMap({
         </div>
       )}
 
-      {(streetLoading || streetError) && !pickMode && (
+      {(streetLoading || streetError) && !pickMode && !boundaryWarning && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-[76px] md:left-[444px] left-3 z-20 px-3 py-1.5 rounded-md text-xs font-bold shadow-md border ${
+          className={`fixed top-3 left-3 z-20 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border ${
+            detailOpen
+              ? "md:left-[calc(min(50vw,680px)+12px)]"
+              : hudExpanded
+              ? "md:left-[432px]"
+              : "md:left-48"
+          } ${
             streetError
               ? "bg-rose-50 text-rose-900 border-rose-300"
-              : "hud-surface text-hud-ink"
+              : "maps-surface text-hud-ink"
           }`}
         >
           {streetError || "Memuat jalur jalan di peta..."}
         </div>
       )}
 
-      {/* Tactical Layers Popover */}
-      <div className="fixed top-[76px] right-3 z-20">
+      {boundaryWarning && (
+        <div
+          role="alert"
+          className="fixed bottom-16 md:bottom-4 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:max-w-lg z-30 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-400 text-amber-950 text-xs font-semibold shadow-lg text-center"
+        >
+          {boundaryWarning}
+        </div>
+      )}
+
+      {/* Map Layers Popover */}
+      <div className="fixed top-3 right-3 z-20">
         <button
           type="button"
           onClick={() => setLayersOpen((o) => !o)}
-          className="hud-surface hud-chamfer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-hud-ink hover:border-hud-cyan cursor-pointer"
+          className="maps-surface rounded-xl inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-hud-ink hover:border-hud-cyan cursor-pointer"
         >
           <Layers className="w-3.5 h-3.5 text-hud-cyan" aria-hidden="true" />
           <span>Lapisan</span>
         </button>
 
         {layersOpen && (
-          <div className="mt-1.5 w-52 hud-surface rounded-md p-2.5 space-y-2 text-xs font-medium text-hud-ink">
+          <div className="mt-1.5 w-52 maps-surface rounded-xl p-2.5 space-y-2 text-xs font-medium text-hud-ink">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -769,7 +782,11 @@ export default function TransitMap({
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-4 border-t-2 border-dashed border-[#d97706]" />
-            Jalan/Ojol
+            Jalan
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-4 border-t-2 border-dashed border-[#16a34a]" />
+            Ojol
           </span>
         </div>
 

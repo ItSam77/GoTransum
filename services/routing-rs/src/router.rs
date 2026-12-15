@@ -8,8 +8,9 @@ use crate::shapes::{slice_shape_coords, to_geojson_coords};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 
+pub const MAX_WALK_ACCESS_M: u32 = 750;
 pub const SHORT_OJOL_MIN_M: u32 = 300;
-pub const SHORT_OJOL_MAX_M: u32 = 1500;
+pub const SHORT_OJOL_MAX_M: u32 = MAX_WALK_ACCESS_M;
 
 pub fn time_to_minutes(hhmm: &str) -> i32 {
     let mut parts = hhmm.trim().split(':');
@@ -128,6 +129,12 @@ pub fn format_range(low: f64, high: f64) -> String {
     }
 }
 
+pub const SERVICE_MIN_LAT: f64 = -6.68;
+pub const SERVICE_MAX_LAT: f64 = -5.98;
+pub const SERVICE_MIN_LON: f64 = 106.18;
+pub const SERVICE_MAX_LON: f64 = 107.24;
+pub const SERVICE_MAX_NEAREST_STOP_M: f64 = 10_000.0;
+
 pub fn haversine_meters(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     const R: f64 = 6_371_000.0;
     let d_lat = (lat2 - lat1).to_radians();
@@ -135,6 +142,43 @@ pub fn haversine_meters(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     let a = (d_lat / 2.0).sin().powi(2)
         + lat1.to_radians().cos() * lat2.to_radians().cos() * (d_lon / 2.0).sin().powi(2);
     2.0 * R * a.sqrt().atan2((1.0 - a).sqrt())
+}
+
+pub fn check_service_coverage(index: &TransitIndex, lat: f64, lon: f64) -> Result<(), String> {
+    if !lat.is_finite() || !lon.is_finite() {
+        return Err("Koordinat lokasi tidak valid.".to_string());
+    }
+    let in_bbox = (SERVICE_MIN_LAT..=SERVICE_MAX_LAT).contains(&lat)
+        && (SERVICE_MIN_LON..=SERVICE_MAX_LON).contains(&lon);
+
+    let mut best: Option<(f64, &str)> = None;
+    for s in &index.stops {
+        let d = haversine_meters(lat, lon, s.lat, s.lon);
+        if best.is_none_or(|(bd, _)| d < bd) {
+            best = Some((d, s.name.as_str()));
+        }
+    }
+
+    if let Some((nearest_m, stop_name)) = best {
+        if in_bbox && nearest_m <= SERVICE_MAX_NEAREST_STOP_M {
+            return Ok(());
+        }
+        return Err(format!(
+            "Lokasi di luar jangkauan layanan GoTransit (~{:.1} km dari {}). Batas akses hanya sampai ujung jaringan KRL & Jabodetabek (Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang).",
+            nearest_m / 1000.0,
+            stop_name
+        ));
+    }
+
+    if in_bbox {
+        Ok(())
+    } else {
+        Err("Lokasi di luar batas jangkauan layanan GoTransit (Jabodetabek & ujung KRL: Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang).".to_string())
+    }
+}
+
+pub fn is_within_service_coverage(index: &TransitIndex, lat: f64, lon: f64) -> bool {
+    check_service_coverage(index, lat, lon).is_ok()
 }
 
 fn short_line_code_for_id(line: &Line) -> String {
@@ -493,6 +537,18 @@ pub fn compute_shortest_paths_from_inner(
     raw.into_iter().map(|(k, (_, route))| (k, route)).collect()
 }
 
+fn ojol_extra_penalty(mile: &AccessMile, ojol_pen_val: f64) -> f64 {
+    if mile.tier == 3 {
+        ojol_pen_val + (mile.walk_m as f64 / 1000.0) * 8.0
+    } else {
+        0.0
+    }
+}
+
+fn ojol_access_search_cost(mile: &AccessMile, ojol_pen_val: f64) -> f64 {
+    mile.access_min + ojol_extra_penalty(mile, ojol_pen_val)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn compute_shortest_paths_multi_source(
     index: &TransitIndex,
@@ -506,8 +562,7 @@ fn compute_shortest_paths_multi_source(
     let mut seeds: Vec<(usize, f64, u16)> = Vec::with_capacity(entries.len());
     for (i, entry) in entries.iter().enumerate() {
         if let Some(&stop_idx) = index.stop_by_id.get(&entry.stop_id) {
-            let init_cost =
-                entry.access_min + if entry.tier == 3 { ojol_pen_val } else { 0.0 };
+            let init_cost = ojol_access_search_cost(entry, ojol_pen_val);
             seeds.push((stop_idx, init_cost, i as u16));
         }
     }
@@ -1164,10 +1219,9 @@ pub fn find_nearest_access_stops(
         .map(|s| {
             let d_straight = haversine_meters(lat, lon, s.lat, s.lon);
             let base_walk_m = (d_straight * 1.25).round() as u32;
-            let base_walk_min = (((base_walk_m as f64 / 75.0) * 10.0).round() / 10.0).max(1.0);
-            let base_tier = if base_walk_min <= 10.0 {
+            let base_tier = if base_walk_m <= 500 {
                 1u8
-            } else if base_walk_min <= 20.0 {
+            } else if base_walk_m <= MAX_WALK_ACCESS_M {
                 2u8
             } else {
                 3u8
@@ -1183,14 +1237,12 @@ pub fn find_nearest_access_stops(
             }
 
             let walk_min = (((walk_m as f64 / 75.0) * 10.0).round() / 10.0).max(1.0);
-            let tier = if base_tier == 3 {
+            let tier = if base_tier == 3 || walk_m > MAX_WALK_ACCESS_M {
                 3
-            } else if walk_min <= 10.0 {
+            } else if walk_m <= 500 {
                 1
-            } else if walk_min <= 20.0 {
-                2
             } else {
-                3
+                2
             };
             let ojol_min = ((walk_m as f64 / 300.0).round() as u32).max(5);
             let access_min = if tier == 3 {
@@ -1536,8 +1588,8 @@ fn collect_p2p_candidates(
         let total_high =
             ((entry.access_min + tr.total_high + exit.access_min) * 10.0).round() / 10.0;
         let total_mid = (((total_low + total_high) / 2.0) * 10.0).round() / 10.0;
-        let ojol_pen = (if entry.tier == 3 { ojol_pen_val } else { 0.0 })
-            + (if exit.tier == 3 { ojol_pen_val } else { 0.0 });
+        let ojol_pen =
+            ojol_extra_penalty(entry, ojol_pen_val) + ojol_extra_penalty(exit, ojol_pen_val);
         let score_cost = total_mid + (tr.transfers as f64) * transfer_pen_val + ojol_pen;
 
         let summary_text = build_p2p_summary_text(
@@ -1570,10 +1622,23 @@ fn collect_p2p_candidates(
     results
 }
 
+fn ojol_meters_for_mile(mile: Option<&AccessMile>) -> u32 {
+    mile.filter(|m| m.mode == "ojol").map_or(0, |m| m.walk_m)
+}
+
+fn max_ojol_for_nearest_stop(nearest_stop_m: u32) -> u32 {
+    if nearest_stop_m <= MAX_WALK_ACCESS_M {
+        1_500
+    } else if nearest_stop_m <= 2_500 {
+        nearest_stop_m.saturating_add(1_200)
+    } else {
+        let extra = ((nearest_stop_m as u64 * 40) / 100).clamp(1_200, 2_000) as u32;
+        nearest_stop_m.saturating_add(extra)
+    }
+}
+
 fn total_ojol_meters(first: Option<&AccessMile>, last: Option<&AccessMile>) -> u32 {
-    let f = first.filter(|m| m.mode == "ojol").map_or(0, |m| m.walk_m);
-    let l = last.filter(|m| m.mode == "ojol").map_or(0, |m| m.walk_m);
-    f + l
+    ojol_meters_for_mile(first) + ojol_meters_for_mile(last)
 }
 
 pub struct P2PAlternativesOutput {
@@ -1682,7 +1747,7 @@ pub fn compute_point_to_point_alternatives(
     let direct_walk_min = (((direct_street_m as f64 / 75.0) * 10.0).round() / 10.0).max(1.0);
     let direct_ojol = estimate_ojol_trip(direct_street_m);
 
-    if direct_street_m <= 900 {
+    if direct_street_m <= 600 {
         let empty_tr = TransitRoute {
             stop_id: String::new(),
             ride_min: 0.0,
@@ -1944,11 +2009,92 @@ pub fn compute_point_to_point_alternatives(
         };
     }
 
-    let min_mid = raw_pool
+    let all_stops: Vec<&Stop> = index.stops.iter().collect();
+    let nearest_stop_dist =
+        |pt: &GeoPointInput, road_dist: Option<&HashMap<String, u32>>| -> u32 {
+            if pt.stop_id.as_deref().is_some_and(|s| !s.is_empty()) {
+                return 0;
+            }
+            find_nearest_access_stops(&all_stops, pt.lat, pt.lon, 1, 2_000, road_dist)
+                .first()
+                .map_or(0, |m| m.walk_m)
+        };
+    let nearest_orig_m = nearest_stop_dist(origin, origin_road_dist);
+    let nearest_dest_m = nearest_stop_dist(dest, dest_road_dist);
+    let orig_ojol_cap = max_ojol_for_nearest_stop(nearest_orig_m);
+    let dest_ojol_cap = max_ojol_for_nearest_stop(nearest_dest_m);
+    let total_ojol_slack = if nearest_orig_m > 2_500 || nearest_dest_m > 2_500 {
+        2_000
+    } else {
+        1_500
+    };
+
+    let min_pool_ojol_m = raw_pool
+        .iter()
+        .map(|r| total_ojol_meters(r.first_mile.as_ref(), r.last_mile.as_ref()))
+        .min()
+        .unwrap_or(0);
+    let min_first_ojol_m = raw_pool
+        .iter()
+        .map(|r| ojol_meters_for_mile(r.first_mile.as_ref()))
+        .min()
+        .unwrap_or(0);
+    let min_last_ojol_m = raw_pool
+        .iter()
+        .map(|r| ojol_meters_for_mile(r.last_mile.as_ref()))
+        .min()
+        .unwrap_or(0);
+
+    let tier_a: Vec<RouteOption> = raw_pool
+        .iter()
+        .filter(|r| {
+            let fo = ojol_meters_for_mile(r.first_mile.as_ref());
+            let lo = ojol_meters_for_mile(r.last_mile.as_ref());
+            fo <= orig_ojol_cap
+                && lo <= dest_ojol_cap
+                && (fo + lo) <= min_pool_ojol_m.saturating_add(total_ojol_slack)
+        })
+        .cloned()
+        .collect();
+
+    let ojol_filtered_pool: Vec<RouteOption> = if !tier_a.is_empty() {
+        tier_a
+    } else {
+        let tier_b: Vec<RouteOption> = raw_pool
+            .iter()
+            .filter(|r| {
+                let fo = ojol_meters_for_mile(r.first_mile.as_ref());
+                let lo = ojol_meters_for_mile(r.last_mile.as_ref());
+                fo <= min_first_ojol_m.saturating_add(1_200)
+                    && lo <= min_last_ojol_m.saturating_add(1_200)
+                    && (fo + lo) <= min_pool_ojol_m.saturating_add(total_ojol_slack)
+            })
+            .cloned()
+            .collect();
+        if !tier_b.is_empty() {
+            tier_b
+        } else {
+            let tier_c: Vec<RouteOption> = raw_pool
+                .iter()
+                .filter(|r| {
+                    let total = total_ojol_meters(r.first_mile.as_ref(), r.last_mile.as_ref());
+                    total <= min_pool_ojol_m.saturating_add(total_ojol_slack)
+                })
+                .cloned()
+                .collect();
+            if !tier_c.is_empty() {
+                tier_c
+            } else {
+                raw_pool
+            }
+        }
+    };
+
+    let min_mid = ojol_filtered_pool
         .iter()
         .map(|r| r.total_mid)
         .fold(f64::INFINITY, f64::min);
-    let mut pool: Vec<RouteOption> = raw_pool
+    let mut pool: Vec<RouteOption> = ojol_filtered_pool
         .into_iter()
         .filter(|r| r.total_mid <= min_mid * 1.6 + 25.0)
         .collect();
@@ -2003,6 +2149,7 @@ pub fn compute_point_to_point_alternatives(
                 .fare
                 .total_low
                 .cmp(&pool[b].fare.total_low)
+                .then_with(|| pool[a].fare.total_high.cmp(&pool[b].fare.total_high))
                 .then_with(|| pool[a].total_mid.partial_cmp(&pool[b].total_mid).unwrap_or(Ordering::Equal))
         })
         .unwrap();
@@ -2029,7 +2176,12 @@ pub fn compute_point_to_point_alternatives(
     ordered_indices.sort_by(|&a, &b| {
         let sa = pool[a].total_mid + (pool[a].transit_route.transfers as f64) * 6.0;
         let sb = pool[b].total_mid + (pool[b].transit_route.transfers as f64) * 6.0;
-        sa.partial_cmp(&sb).unwrap_or(Ordering::Equal)
+        pool[a]
+            .fare
+            .total_low
+            .cmp(&pool[b].fare.total_low)
+            .then_with(|| pool[a].fare.total_high.cmp(&pool[b].fare.total_high))
+            .then_with(|| sa.partial_cmp(&sb).unwrap_or(Ordering::Equal))
     });
 
     let mut selected_indices = Vec::new();
@@ -2041,8 +2193,8 @@ pub fn compute_point_to_point_alternatives(
             }
         }
     };
-    try_push(Some(fastest_idx));
     try_push(Some(cheapest_idx));
+    try_push(Some(fastest_idx));
     try_push(Some(simplest_idx));
     try_push(rail_only_idx);
     for i in ordered_indices {
@@ -2062,11 +2214,11 @@ pub fn compute_point_to_point_alternatives(
     for cand in &mut selected {
         attach_route_geometries(&mut cand.transit_route, index);
         let mut tags = Vec::new();
-        if cand.signature == fastest_sig {
-            tags.push("Tercepat".to_string());
-        }
         if cand.signature == cheapest_sig {
             tags.push("Termurah".to_string());
+        }
+        if cand.signature == fastest_sig {
+            tags.push("Tercepat".to_string());
         }
         if cand.signature == simplest_sig && cand.transit_route.transfers <= fastest_transfers {
             tags.push("Minim Pindah".to_string());
@@ -2108,6 +2260,14 @@ pub fn compute_point_to_point_alternatives(
     if has_optional_short_walk && prefer_ojol_short_walk {
         apply_short_walk_ojol_option(&mut selected, period, use_integration);
     }
+
+    selected.sort_by(|a, b| {
+        a.fare
+            .total_low
+            .cmp(&b.fare.total_low)
+            .then_with(|| a.fare.total_high.cmp(&b.fare.total_high))
+            .then_with(|| a.total_mid.partial_cmp(&b.total_mid).unwrap_or(Ordering::Equal))
+    });
 
     P2PAlternativesOutput {
         routes: selected,

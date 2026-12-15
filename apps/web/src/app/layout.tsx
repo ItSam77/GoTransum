@@ -17,9 +17,9 @@ const chakra = Chakra_Petch({
 });
 
 export const metadata: Metadata = {
-  title: "Jakarta Transit Guide — Jabodetabek → DKI",
+  title: "GoTransit — Navigasi Transportasi Umum Jabodetabek",
   description:
-    "Panduan rute transit Jabodetabek (TransJakarta BRT & Non-BRT, KRL, MRT, LRT Jakarta & Jabodebek) dengan Tarif Integrasi JakLingko.",
+    "Panduan rute transportasi umum Jabodetabek (KRL, MRT, LRT, TransJakarta, JakLingko) dengan Tarif Integrasi.",
 };
 
 export const viewport: Viewport = {

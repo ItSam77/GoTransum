@@ -10,6 +10,10 @@ interface LocationInputProps {
   value: GeoPoint | null;
   placeholder: string;
   isPinArmed: boolean;
+  variant?: "compact" | "hero";
+  autoFocus?: boolean;
+  hidePinButton?: boolean;
+  hideGpsButton?: boolean;
   onSelectPoint: (pt: GeoPoint) => void;
   onClear?: () => void;
   onTogglePinMode: () => void;
@@ -20,6 +24,10 @@ export function LocationInput({
   value,
   placeholder,
   isPinArmed,
+  variant = "compact",
+  autoFocus = false,
+  hidePinButton = false,
+  hideGpsButton = false,
   onSelectPoint,
   onClear,
   onTogglePinMode,
@@ -28,6 +36,7 @@ export function LocationInput({
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [loadingRemote, setLoadingRemote] = useState(false);
   const [offlineFallback, setOfflineFallback] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [locatingGps, setLocatingGps] = useState(false);
@@ -35,10 +44,19 @@ export function LocationInput({
   const abortRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) {
+      const id = setTimeout(() => inputRef.current?.focus(), 30);
+      return () => clearTimeout(id);
+    }
+  }, [autoFocus]);
 
   useEffect(() => {
     setText(value?.label ?? "");
     setSuggestions([]);
+    setSearchError(null);
     setOpenDropdown(false);
   }, [value?.label, value?.lat, value?.lon]);
 
@@ -65,6 +83,7 @@ export function LocationInput({
     if (q.length < 2) {
       cancelSearch();
       setSuggestions([]);
+      setSearchError(null);
       setOpenDropdown(false);
       setLoadingRemote(false);
       return;
@@ -75,21 +94,38 @@ export function LocationInput({
     abortRef.current = controller;
     setOpenDropdown(true);
     setActiveIndex(-1);
+    setSearchError(null);
+    setOfflineFallback(false);
 
+    let localHits = 0;
     try {
       const localRes = await fetchGeocode(q, "local", controller.signal);
       if (controller.signal.aborted) return;
-      if (localRes.results.length > 0) {
-        setSuggestions(localRes.results);
-      }
+      localHits = localRes.results.length;
+      setSuggestions(localRes.results);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
+      setSuggestions([]);
+      setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+      setLoadingRemote(false);
+      return;
+    }
 
-      setLoadingRemote(true);
+    setLoadingRemote(true);
+    try {
       const fullRes = await fetchGeocode(q, "full", controller.signal);
       if (controller.signal.aborted) return;
       setSuggestions(fullRes.results);
       setOfflineFallback(fullRes.offline_fallback);
-    } catch {
-      // ignore aborted requests
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      if (localHits > 0) {
+        setOfflineFallback(true);
+      } else {
+        const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
+        setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+      }
     } finally {
       if (!controller.signal.aborted) {
         setLoadingRemote(false);
@@ -103,6 +139,7 @@ export function LocationInput({
     if (val.trim().length < 2) {
       cancelSearch();
       setSuggestions([]);
+      setSearchError(null);
       setOpenDropdown(false);
       return;
     }
@@ -173,11 +210,17 @@ export function LocationInput({
   };
 
   const pinLabel = roleType === "origin" ? "Pin A" : "Pin B";
+  const isHero = variant === "hero";
 
   return (
     <div ref={wrapRef} className="relative">
-      <div className="flex items-center gap-1 rounded-md border border-hud-border bg-white px-2 py-1 focus-within:border-hud-cyan focus-within:ring-2 focus-within:ring-hud-cyan/20 transition-all">
+      <div
+        className={`flex items-center gap-1.5 border border-hud-border bg-white focus-within:border-hud-cyan focus-within:ring-2 focus-within:ring-hud-cyan/20 transition-all ${
+          isHero ? "rounded-xl px-3 py-2.5 shadow-xs" : "rounded-lg px-2.5 py-1.5"
+        }`}
+      >
         <input
+          ref={inputRef}
           type="search"
           value={text}
           onChange={(e) => handleInputChange(e.target.value)}
@@ -188,7 +231,10 @@ export function LocationInput({
           placeholder={placeholder}
           aria-label={roleType === "origin" ? "Titik Asal (A)" : "Titik Tujuan (B)"}
           autoComplete="off"
-          className="w-full min-w-0 bg-transparent text-[0.8125rem] font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none"
+          autoFocus={autoFocus}
+          className={`w-full min-w-0 bg-transparent font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none ${
+            isHero ? "text-sm" : "text-[0.8125rem]"
+          }`}
         />
 
         <button
@@ -196,21 +242,21 @@ export function LocationInput({
           onClick={() => runSearch(text)}
           title={roleType === "origin" ? "Cari alamat asal" : "Cari alamat tujuan"}
           aria-label={roleType === "origin" ? "Cari titik asal" : "Cari titik tujuan"}
-          className="p-1 rounded text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"
+          className="p-1.5 rounded-md text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"
         >
-          <Search className="w-3.5 h-3.5" aria-hidden="true" />
+          <Search className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        {roleType === "origin" && (
+        {roleType === "origin" && !hideGpsButton && (
           <button
             type="button"
             onClick={handleUseGps}
             disabled={locatingGps}
             title="Gunakan lokasi GPS saat ini sebagai Asal (A)"
             aria-label="Gunakan GPS saat ini"
-            className="p-1 rounded text-hud-muted hover:text-hud-cyan hover:bg-hud-cyan-tint disabled:opacity-50 shrink-0 cursor-pointer"
+            className="p-1.5 rounded-md text-hud-muted hover:text-hud-cyan hover:bg-hud-cyan-tint disabled:opacity-50 shrink-0 cursor-pointer"
           >
-            <Crosshair className={`w-3.5 h-3.5 ${locatingGps ? "animate-spin" : ""}`} aria-hidden="true" />
+            <Crosshair className={`w-4 h-4 ${locatingGps ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
         )}
 
@@ -221,30 +267,33 @@ export function LocationInput({
               cancelSearch();
               setText("");
               setSuggestions([]);
+              setSearchError(null);
               setOpenDropdown(false);
               onClear();
             }}
             title="Kosongkan"
             aria-label="Kosongkan"
-            className="p-1 rounded text-hud-muted hover:text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
+            className="p-1.5 rounded-md text-hud-muted hover:text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onTogglePinMode}
-          title={`Klik titik mana saja di peta sebagai ${roleType === "origin" ? "Asal (A)" : "Tujuan (B)"}`}
-          className={`inline-flex items-center gap-1 px-2 py-1 hud-chamfer text-xs font-bold transition-colors shrink-0 cursor-pointer ${
-            isPinArmed
-              ? "bg-hud-cyan text-white"
-              : "bg-hud-navy text-white hover:bg-hud-cyan"
-          }`}
-        >
-          <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>{pinLabel}</span>
-        </button>
+        {!hidePinButton && (
+          <button
+            type="button"
+            onClick={onTogglePinMode}
+            title={`Klik titik mana saja di peta sebagai ${roleType === "origin" ? "Asal (A)" : "Tujuan (B)"}`}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+              isPinArmed
+                ? "bg-hud-cyan text-white"
+                : "bg-hud-inset border border-hud-border text-hud-ink hover:bg-hud-cyan hover:text-white hover:border-hud-cyan"
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{pinLabel}</span>
+          </button>
+        )}
       </div>
 
       {openDropdown && (
@@ -277,7 +326,13 @@ export function LocationInput({
             </div>
           )}
 
-          {!loadingRemote && suggestions.length === 0 && text.trim().length >= 2 && (
+          {!loadingRemote && searchError && suggestions.length === 0 && (
+            <div role="alert" className="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50">
+              {searchError}
+            </div>
+          )}
+
+          {!loadingRemote && !searchError && suggestions.length === 0 && text.trim().length >= 2 && (
             <div className="px-3 py-2 text-xs text-hud-muted">
               Tidak ditemukan alamat untuk &ldquo;{text.trim()}&rdquo;.
               {offlineFallback && " (Pencari alamat sedang offline — gunakan tombol Pin di peta.)"}

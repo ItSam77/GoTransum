@@ -6,7 +6,9 @@ use crate::models::{
 };
 use crate::recommend::compute_recommendations;
 use crate::router::{
-    collect_ojol_table_stops, compute_point_to_point_alternatives, infer_period,
+    check_service_coverage, collect_ojol_table_stops, compute_point_to_point_alternatives,
+    infer_period, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M, SERVICE_MIN_LAT,
+    SERVICE_MIN_LON,
 };
 use crate::street::StreetCacheService;
 use axum::extract::{ConnectInfo, Query, State};
@@ -57,18 +59,13 @@ impl KeyExtractor for SafeIpKeyExtractor {
     }
 }
 
-fn validate_coords(lat: f64, lon: f64) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    if !lat.is_finite()
-        || !lon.is_finite()
-        || !(-7.5..=-5.5).contains(&lat)
-        || !(105.5..=108.0).contains(&lon)
-    {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(json!({
-                "error": "Koordinat di luar jangkauan layanan Jabodetabek (-7.5..-5.5 lat, 105.5..108.0 lon)."
-            })),
-        ));
+fn validate_coords(
+    index: &TransitIndex,
+    lat: f64,
+    lon: f64,
+) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
+    if let Err(msg) = check_service_coverage(index, lat, lon) {
+        return Err((StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))));
     }
     Ok(())
 }
@@ -88,6 +85,14 @@ async fn get_meta(State(state): State<Arc<AppState>>) -> Json<serde_json::Value>
         "stops_count": state.index.stops.len(),
         "lines_count": state.index.lines.len(),
         "pois_count": state.index.pois.len(),
+        "coverage": {
+            "min_lat": SERVICE_MIN_LAT,
+            "max_lat": SERVICE_MAX_LAT,
+            "min_lon": SERVICE_MIN_LON,
+            "max_lon": SERVICE_MAX_LON,
+            "max_stop_distance_m": SERVICE_MAX_NEAREST_STOP_M,
+            "terminals": ["Rangkasbitung", "Tangerang", "Bogor", "Nambo", "Cikarang"]
+        },
         "categories": [
             { "id": "all", "label": "Semua" },
             { "id": "kafe", "label": "Kafe" },
@@ -178,7 +183,7 @@ async fn get_reverse(
     State(state): State<Arc<AppState>>,
     Query(q): Query<ReverseQuery>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    validate_coords(q.lat, q.lon)?;
+    validate_coords(&state.index, q.lat, q.lon)?;
     let t0 = Instant::now();
     let label = state.geocode.reverse_geocode(q.lat, q.lon).await;
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
@@ -194,8 +199,8 @@ async fn post_route(
     State(state): State<Arc<AppState>>,
     Json(req): Json<RouteRequest>,
 ) -> Result<Json<RouteResponse>, (StatusCode, Json<serde_json::Value>)> {
-    validate_coords(req.origin.lat, req.origin.lon)?;
-    validate_coords(req.dest.lat, req.dest.lon)?;
+    validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
+    validate_coords(&state.index, req.dest.lat, req.dest.lon)?;
 
     let t0 = Instant::now();
     let period = if req.period == "auto" {
@@ -283,8 +288,8 @@ async fn post_street_batch(
         ));
     }
     for j in &req.jobs {
-        validate_coords(j.from.lat, j.from.lon)?;
-        validate_coords(j.to.lat, j.to.lon)?;
+        validate_coords(&state.index, j.from.lat, j.from.lon)?;
+        validate_coords(&state.index, j.to.lat, j.to.lon)?;
     }
 
     let t0 = Instant::now();
@@ -305,7 +310,7 @@ async fn post_recommendations(
     State(state): State<Arc<AppState>>,
     Json(req): Json<RecommendRequest>,
 ) -> Result<Json<RecommendResponse>, (StatusCode, Json<serde_json::Value>)> {
-    validate_coords(req.origin.lat, req.origin.lon)?;
+    validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
     let t0 = Instant::now();
     let mut resp = compute_recommendations(&state.index, &req);
     resp.latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
@@ -315,8 +320,8 @@ async fn post_recommendations(
 pub fn build_app(state: Arc<AppState>) -> Router {
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
-            .per_second(30)
-            .burst_size(60)
+            .per_millisecond(33)
+            .burst_size(120)
             .key_extractor(SafeIpKeyExtractor)
             .finish()
             .expect("valid governor config"),

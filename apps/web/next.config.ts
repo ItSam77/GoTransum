@@ -6,6 +6,9 @@ const routingApiUrl = process.env.ROUTING_API_URL || "http://127.0.0.1:8080";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve(__dirname),
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   async rewrites() {
     return [
       {

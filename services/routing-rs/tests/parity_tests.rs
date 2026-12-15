@@ -11,7 +11,7 @@ use routing_rs::recommend::compute_recommendations;
 use routing_rs::router::{
     apply_short_walk_ojol_option, compute_point_to_point_alternatives,
     compute_shortest_paths_from, find_nearest_access_stops, has_optional_short_walk_access,
-    is_line_operating_at, SearchOptions,
+    is_line_operating_at, is_within_service_coverage, SearchOptions,
 };
 use routing_rs::street::StreetCacheService;
 use std::collections::HashMap;
@@ -179,6 +179,13 @@ fn test_sawangan_and_short_walk_toggle() {
 #[test]
 fn test_pamulang_to_univ_pancasila_straight_lebak_bulus() {
     let index = load_index();
+    let mut road_dist = HashMap::new();
+    road_dist.insert("tj_non_brt_B08052P".to_string(), 3980u32); // Pool BMP Ciputat
+    road_dist.insert("tj_non_brt_B02945P".to_string(), 5024u32); // Pool PPD Ciputat
+    road_dist.insert("tj_non_brt_B08053P".to_string(), 5067u32); // TIP TOP Ciputat
+    road_dist.insert("tj_non_brt_B02919P".to_string(), 3845u32); // Pom Bensin Ciputat
+    road_dist.insert("tj_non_brt_B05291P".to_string(), 3810u32); // SMK Darussalam
+
     let out = compute_point_to_point_alternatives(
         &index,
         &GeoPointInput {
@@ -198,22 +205,53 @@ fn test_pamulang_to_univ_pancasila_straight_lebak_bulus() {
         "weekday",
         true,
         false,
-        None,
+        Some(&road_dist),
         None,
         3,
     );
     assert!(!out.routes.is_empty());
-    let first_leg_line = out.routes[0]
-        .transit_route
-        .legs
-        .iter()
-        .find(|l| l.kind == "ride")
-        .and_then(|l| l.line_id.as_deref())
-        .unwrap_or("");
     assert!(
-        !first_leg_line.contains("S21") && !first_leg_line.contains("S22"),
-        "Primary Pamulang route should not detour onto S21/S22 to Ciputat, got: {first_leg_line}"
+        out.routes[0].tags.iter().any(|t| t == "Termurah"),
+        "Expected routes[0] to carry 'Termurah' tag, got: {:?}",
+        out.routes[0].tags
     );
+    for r in &out.routes {
+        let fm_name = r
+            .first_mile
+            .as_ref()
+            .map(|m| m.stop.name.to_lowercase())
+            .unwrap_or_default();
+        assert!(
+            !fm_name.contains("pom bensin ciputat")
+                && !fm_name.contains("pool bmp")
+                && !fm_name.contains("pool ppd")
+                && !fm_name.contains("tip top"),
+            "Pamulang route should not board/detour via Pom Bensin/Pool Ciputat, got: {fm_name}"
+        );
+        for leg in &r.transit_route.legs {
+            let fn_l = leg.from_name.to_lowercase();
+            let tn_l = leg.to_name.to_lowercase();
+            assert!(
+                !fn_l.contains("pool bmp")
+                    && !fn_l.contains("pool ppd")
+                    && !tn_l.contains("pool bmp")
+                    && !tn_l.contains("pool ppd"),
+                "Pamulang route should not loop south through Ciputat pools: {} -> {}",
+                leg.from_name,
+                leg.to_name
+            );
+        }
+        if r.transit_route
+            .lines_used
+            .iter()
+            .any(|l| l == "TJ_S21" || l == "TJ_S22")
+        {
+            assert!(
+                fm_name.contains("darussalam"),
+                "When using S21/S22 from Pamulang, must board heading north at SMK Darussalam, got: {fm_name}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -1066,5 +1104,338 @@ fn test_cipedak_to_stasiun_up_no_ui_ojol_detour() {
     assert!(
         out.routes.iter().any(|r| r.direct_ojol_only && r.tags.iter().any(|t| t == "Ojol Langsung")),
         "Expected direct_ojol_only option (Ojol Langsung) to be included"
+    );
+}
+
+#[test]
+fn test_benda_baru_boards_smk_darussalam_not_pusdiklat_kemenag() {
+    let idx = load_index();
+    let origin = GeoPointInput {
+        label: Some("Benda Baru".into()),
+        lat: -6.3420,
+        lon: 106.7160,
+        stop_id: None,
+    };
+    let dest = GeoPointInput {
+        label: Some("Lebak Bulus".into()),
+        lat: -6.2894,
+        lon: 106.7749,
+        stop_id: None,
+    };
+
+    let mut road_dist = HashMap::new();
+    road_dist.insert("tj_non_brt_B08052P".to_string(), 5953u32); // Pool BMP Ciputat
+    road_dist.insert("tj_non_brt_B02945P".to_string(), 6997u32); // Pool PPD Ciputat
+    road_dist.insert("tj_non_brt_B08053P".to_string(), 7040u32); // TIP TOP Ciputat
+    road_dist.insert("tj_non_brt_B02919P".to_string(), 5818u32); // Pom Bensin Ciputat
+    road_dist.insert("tj_non_brt_B05291P".to_string(), 5782u32); // SMK Darussalam
+    road_dist.insert("tj_non_brt_B02600P".to_string(), 10993u32); // Ps. Ciputat
+    road_dist.insert("tj_non_brt_B00098P".to_string(), 6287u32); // Baileys Lagoon City
+    road_dist.insert("tj_non_brt_B03032P".to_string(), 7280u32); // Pusdiklat Kemenag 1
+    road_dist.insert("tj_non_brt_B02903P".to_string(), 7660u32); // Polsek Ciputat 1
+
+    for road_map in [Some(&road_dist), None] {
+        let out = compute_point_to_point_alternatives(
+            &idx,
+            &origin,
+            &dest,
+            "offpeak",
+            "10:00",
+            "weekday",
+            true,
+            false,
+            road_map,
+            None,
+            3,
+        );
+        assert!(!out.routes.is_empty(), "Benda Baru -> Lebak Bulus must find routes");
+
+        let tj_routes: Vec<_> = out
+            .routes
+            .iter()
+            .filter(|r| {
+                r.transit_route
+                    .lines_used
+                    .iter()
+                    .any(|l| l == "TJ_S21" || l == "TJ_S22")
+            })
+            .collect();
+        assert!(
+            !tj_routes.is_empty(),
+            "Expected TJ S21/S22 route option for Benda Baru -> Lebak Bulus"
+        );
+        for r in tj_routes {
+            let fm_name = r
+                .first_mile
+                .as_ref()
+                .map(|m| m.stop.name.to_lowercase())
+                .unwrap_or_default();
+            assert!(
+                !fm_name.contains("pusdiklat") && !fm_name.contains("baileys"),
+                "Must not overshoot past SMK Darussalam to Pusdiklat Kemenag/Baileys, got: {fm_name}"
+            );
+            assert!(
+                fm_name.contains("darussalam"),
+                "Expected SMK Darussalam as first boarding stop on S21/S22, got: {fm_name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_routes_prioritize_cheapest_first() {
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Benda Baru".into()),
+            lat: -6.3420,
+            lon: 106.7160,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Blok M".into()),
+            lat: -6.2442,
+            lon: 106.8012,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(out.routes.len() >= 2, "Expected >= 2 routes");
+    assert!(
+        out.routes[0].tags.iter().any(|t| t == "Termurah"),
+        "Expected routes[0] to carry 'Termurah' tag, got: {:?}",
+        out.routes[0].tags
+    );
+    for w in out.routes.windows(2) {
+        assert!(
+            w[0].fare.total_low <= w[1].fare.total_low,
+            "Routes must be sorted cheapest-first: {} vs {}",
+            w[0].fare.total_low,
+            w[1].fare.total_low
+        );
+    }
+}
+
+#[test]
+fn test_mrt_setiabudi_to_palmerah_uses_mrt_not_long_walk() {
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Stasiun MRT Setiabudi".into()),
+            lat: -6.2088,
+            lon: 106.8216,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Stasiun Palmerah".into()),
+            lat: -6.2073,
+            lon: 106.7975,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty(), "MRT Setiabudi -> Palmerah must return routes");
+    for r in &out.routes {
+        if let Some(fm) = &r.first_mile {
+            assert!(
+                !(fm.mode == "walk" && fm.walk_m > 750),
+                "Must never tell user to walk > 750m to access transit: walk {}m to {}",
+                fm.walk_m,
+                fm.stop.name
+            );
+        }
+    }
+    let has_mrt_rail = out.routes.iter().any(|r| {
+        r.transit_route.lines_used.iter().any(|l| l == "MRT_NS")
+            && r.transit_route.lines_used.iter().any(|l| l == "KRL_R")
+    });
+    assert!(
+        has_mrt_rail,
+        "Expected MRT_NS + KRL_R rail option from MRT Setiabudi -> Stasiun Palmerah, got: {:?}",
+        out.routes.iter().map(|r| &r.signature).collect::<Vec<_>>()
+    );
+}
+
+#[tokio::test]
+async fn test_service_coverage_boundaries_krl_ends_vs_karawang() {
+    let index = load_index();
+
+    // Ujung-ujung KRL & wilayah Jabodetabek harus masuk jangkauan
+    for (name, lat, lon) in [
+        ("Rangkasbitung", -6.3530, 106.2500),
+        ("Tangerang", -6.1783, 106.6319),
+        ("Bogor", -6.5976, 106.7996),
+        ("Nambo", -6.4470, 106.9120),
+        ("Cikarang Jababeka", -6.2850, 107.1500),
+        ("Cikarang Pusat", -6.3650, 107.1750),
+    ] {
+        assert!(
+            is_within_service_coverage(&index, lat, lon),
+            "{name} ({lat}, {lon}) should be within service coverage"
+        );
+    }
+
+    // Di luar jangkauan (Karawang, Serang, Puncak, Cikampek) harus ditolak
+    for (name, lat, lon) in [
+        ("Karawang Barat", -6.3050, 107.2950),
+        ("Karawang Kota", -6.3227, 107.3376),
+        ("Puncak Cisarua", -6.6750, 106.9250),
+        ("Serang", -6.1200, 106.1500),
+        ("Cikampek", -6.4180, 107.4560),
+    ] {
+        assert!(
+            !is_within_service_coverage(&index, lat, lon),
+            "{name} ({lat}, {lon}) must be rejected outside service coverage"
+        );
+    }
+
+    let state = Arc::new(AppState {
+        index,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+    });
+    let app = build_app(state);
+
+    let route_req_body = serde_json::json!({
+        "origin": { "label": "Karawang", "lat": -6.3227, "lon": 107.3376 },
+        "dest": { "label": "Monas", "lat": -6.1754, "lon": 106.8272 },
+        "depart_time": "10:00",
+        "day_type": "weekday"
+    });
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/route")
+                .header("content-type", "application/json")
+                .body(Body::from(route_req_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body_bytes = axum::body::to_bytes(resp.into_body(), 1024 * 64).await.unwrap();
+    let body_json: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap();
+    let err_msg = body_json["error"].as_str().unwrap_or("");
+    assert!(
+        err_msg.contains("luar jangkauan layanan GoTransit"),
+        "Expected Indonesian boundary error, got: {err_msg}"
+    );
+
+    let rev_resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/reverse?lat=-6.3227&lon=107.3376")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rev_resp.status(), StatusCode::BAD_REQUEST);
+}
+
+#[test]
+fn test_ciputat_stops_at_nearby_halte_not_long_ojol_to_mrt_lebak_bulus() {
+    let idx = load_index();
+
+    // Case 1: Ciputat/Cipayung (-6.3220, 106.7470) -> Selong/Blok M (-6.2380, 106.8030)
+    // Must pick nearby Ciputat bus/JakLingko stop, NOT a long ojol jump all the way to MRT Lebak Bulus.
+    let out_ciputat = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Cipayung Ciputat".into()),
+            lat: -6.3220,
+            lon: 106.7470,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Selong".into()),
+            lat: -6.2380,
+            lon: 106.8030,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(
+        !out_ciputat.routes.is_empty(),
+        "Cipayung Ciputat -> Selong must return route options"
+    );
+    for r in &out_ciputat.routes {
+        if let Some(fm) = &r.first_mile {
+            assert!(
+                !(fm.mode == "ojol" && fm.stop.name.to_lowercase().contains("lebak bulus")),
+                "Must not bypass nearby Ciputat halte with long ojol to Lebak Bulus: {} ({}m)",
+                fm.stop.name,
+                fm.walk_m
+            );
+            if fm.mode == "ojol" {
+                assert!(
+                    fm.walk_m <= 2_800,
+                    "Expected short ojol <= 2800m from Ciputat, got {}m to {}",
+                    fm.walk_m,
+                    fm.stop.name
+                );
+            }
+        }
+    }
+
+    // Case 2: Remote location without nearby walkable stop (Sawangan -> Blok M) keeps ojol access working.
+    let out_sawangan = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Sawangan".into()),
+            lat: -6.3950,
+            lon: 106.7620,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Blok M".into()),
+            lat: -6.2442,
+            lon: 106.8012,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(
+        !out_sawangan.routes.is_empty(),
+        "Sawangan -> Blok M must still find routes using ojol access"
+    );
+    assert!(
+        out_sawangan
+            .routes
+            .iter()
+            .any(|r| r.first_mile.as_ref().is_some_and(|fm| fm.mode == "ojol")),
+        "Remote location without nearby walkable stops should still allow ojol access"
     );
 }

@@ -56,6 +56,48 @@
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.11);
 }
 
+.maps-surface {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+@keyframes gotransit-track {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes gotransit-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-gotransit-track {
+  animation: gotransit-track 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-gotransit-fade-up {
+  animation: gotransit-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gotransit-track,
+  .animate-gotransit-fade-up {
+    animation: none !important;
+  }
+}
+
 .hud-chamfer {
   clip-path: polygon(
     0 0,
