@@ -998,10 +998,12 @@ def build_tj_brt_network(
                                 / 1000.0
                             ) * 1.15
                             speed_kmph = (
-                                20.0
-                                if service_type == "brt"
-                                else 14.5
+                                14.5
                                 if service_type == "mikrotrans"
+                                else 42.0
+                                if dist_km >= 4.0
+                                else 20.0
+                                if service_type == "brt"
                                 else 18.0
                             )
                             min_seg = (

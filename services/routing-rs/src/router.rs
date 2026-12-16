@@ -1895,6 +1895,19 @@ pub fn compute_point_to_point_alternatives(
             ])),
             exclude_modes: None,
         },
+        ProfileDef {
+            name: "bus_only",
+            max_access_stops: 18,
+            within_meters: 2000,
+            transfer_penalty: 6.0,
+            ojol_penalty: 16.0,
+            mode_multipliers: Some(HashMap::from([
+                ("tj", 0.9),
+                ("tj_non_brt", 0.9),
+                ("mikrotrans", 1.05),
+            ])),
+            exclude_modes: Some(HashSet::from(["krl", "mrt", "lrt_jakarta", "lrt_jabodebek"])),
+        },
     ];
 
     let mut unique_map: HashMap<String, RouteOption> = HashMap::new();
@@ -2235,7 +2248,7 @@ pub fn compute_point_to_point_alternatives(
         }
         if tags.is_empty() {
             tags.push(
-                if cand.profile == "brt_focus" {
+                if cand.profile == "brt_focus" || cand.profile == "bus_only" {
                     "Alternatif Bus"
                 } else {
                     "Alternatif"

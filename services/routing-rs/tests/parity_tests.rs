@@ -1498,3 +1498,61 @@ fn test_infer_period_for_day_rules() {
     assert_eq!(infer_period_for_day("21:58", "weekday"), "night");
     assert_eq!(infer_period_for_day("04:30", "sunday"), "night");
 }
+
+#[test]
+fn test_cawang_sentral_to_depok_baru_includes_d11() {
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Cawang Sentral".into()),
+            lat: -6.250309,
+            lon: 106.8736,
+            stop_id: Some("tj_brt_H00030P".into()),
+        },
+        &GeoPointInput {
+            label: Some("Term. Depok Baru".into()),
+            lat: -6.391068,
+            lon: 106.82251,
+            stop_id: Some("tj_non_brt_B05703P".into()),
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+
+    assert!(
+        !out.routes.is_empty(),
+        "Cawang Sentral -> Term. Depok Baru must return routes"
+    );
+    let d11 = out
+        .routes
+        .iter()
+        .find(|r| r.transit_route.lines_used.iter().any(|l| l == "TJ_D11"))
+        .expect("Expected direct TJ_D11 option for Cawang Sentral -> Term. Depok Baru");
+    assert_eq!(d11.fare.total_low, 3500);
+    assert_eq!(d11.transit_route.transfers, 0);
+    assert!(
+        d11.total_high <= 95.0,
+        "Expected realistic highway speed total_high <= 95m for D11, got {}",
+        d11.total_high
+    );
+    assert!(
+        out.routes[0]
+            .transit_route
+            .lines_used
+            .iter()
+            .any(|l| l == "TJ_D11"),
+        "Expected Rp3.500 direct TJ_D11 to rank first as Termurah, got {:?}",
+        out.routes[0].transit_route.lines_used
+    );
+    assert!(
+        out.routes[0].tags.iter().any(|t| t == "Termurah"),
+        "Expected Termurah tag on routes[0]"
+    );
+}

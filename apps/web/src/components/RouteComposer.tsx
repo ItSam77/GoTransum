@@ -251,7 +251,7 @@ export function RouteComposer({
             GoTransit
           </h1>
           {latencyMs !== null && (
-            <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-hud-inset border border-hud-border text-xs font-bold text-hud-muted tabular-nums">
+            <span className="hidden sm:inline-flex whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full bg-hud-inset border border-hud-border text-xs font-bold text-hud-muted tabular-nums">
               {Math.round(latencyMs)} ms
             </span>
           )}
