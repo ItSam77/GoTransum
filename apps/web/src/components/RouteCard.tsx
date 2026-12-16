@@ -349,7 +349,12 @@ export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProp
       </div>
 
       <div className="flex items-center justify-between pt-2 mt-2 border-t border-slate-100 text-xs font-bold text-hud-cyan-deep">
-        <span>Lihat visualisasi rute</span>
+        <span className="md:hidden">Lihat visualisasi rute</span>
+        <span className="hidden md:inline">
+          {isSelected
+            ? "Tampil di peta · Klik lagi untuk detail"
+            : "Klik untuk lihat jalur di peta"}
+        </span>
         <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
       </div>
     </article>

@@ -755,6 +755,12 @@ export function TransitWorkspace() {
                       option={opt}
                       isSelected={idx === selectedRouteIdx}
                       onSelect={() => {
+                        const isDesktop =
+                          typeof window !== "undefined" && window.innerWidth >= 768;
+                        if (isDesktop && idx !== selectedRouteIdx) {
+                          setSelectedRouteIdx(idx);
+                          return;
+                        }
                         setSelectedRouteIdx(idx);
                         setDetailOpen(true);
                       }}
