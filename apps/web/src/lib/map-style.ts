@@ -247,6 +247,36 @@ export function buildCleanVectorStyle(rawStyle: Record<string, unknown>) {
   return style;
 }
 
+export function buildCartoVoyagerRasterStyle() {
+  return {
+    version: 8,
+    sources: {
+      carto: {
+        type: "raster",
+        tiles: [
+          "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+          "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+          "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+          "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+        ],
+        tileSize: 256,
+        minzoom: 0,
+        maxzoom: 19,
+        attribution: "© OpenStreetMap contributors, © CARTO",
+      },
+    },
+    layers: [
+      {
+        id: "carto-voyager-tiles",
+        type: "raster",
+        source: "carto",
+        minzoom: 0,
+        maxzoom: 19,
+      },
+    ],
+  };
+}
+
 export function buildOsmRasterStyle() {
   return {
     version: 8,
@@ -255,6 +285,8 @@ export function buildOsmRasterStyle() {
         type: "raster",
         tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
         tileSize: 256,
+        minzoom: 0,
+        maxzoom: 19,
         attribution: "© OpenStreetMap contributors",
       },
     },

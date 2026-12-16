@@ -12,6 +12,9 @@ __pycache__/
 
 # Large raw OSM/GTFS download cache (data/build & data/curated ARE tracked)
 data/raw/
+data/build/places_index.db
+data/build/*.db-wal
+data/build/*.db-shm
 
 # Local environment & logs
 .env

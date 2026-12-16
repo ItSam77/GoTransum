@@ -1439,3 +1439,41 @@ fn test_ciputat_stops_at_nearby_halte_not_long_ojol_to_mrt_lebak_bulus() {
         "Remote location without nearby walkable stops should still allow ojol access"
     );
 }
+
+#[tokio::test]
+async fn test_deep_places_fts_index_search() {
+    let idx = load_index();
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("data")
+        .join("build");
+    let svc = GeocodeService::new_with_data_dir(&data_dir);
+    assert!(
+        svc.places_count() > 20_000,
+        "Expected deep SQLite FTS5 index with > 20,000 places, got {}",
+        svc.places_count()
+    );
+
+    for q in ["jalan", "pamulang", "bintaro"] {
+        let (res, _) = svc.search_places(q, &idx, true).await;
+        assert!(
+            !res.is_empty(),
+            "Local FTS5 search for '{q}' must return deep results"
+        );
+        assert!(
+            res.iter().any(|r| r.source != "stop"),
+            "Local FTS5 search for '{q}' must include non-stop places/streets, got: {:?}",
+            res.iter().map(|r| &r.source).collect::<Vec<_>>()
+        );
+        for item in &res {
+            assert!(
+                is_within_service_coverage(&idx, item.lat, item.lon),
+                "Result '{}' ({}, {}) must stay within service coverage",
+                item.label,
+                item.lat,
+                item.lon
+            );
+        }
+    }
+}

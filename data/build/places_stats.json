@@ -1,0 +1,511 @@
+{
+  "built_at": "2026-12-15T08:18:38.464043+00:00",
+  "db_path": "data\\build\\places_index.db",
+  "db_size_mb": 76.47,
+  "stops_checked": 7462,
+  "total_count": 434746,
+  "overture_release": "2026-11-18.0",
+  "counts_by_source": {
+    "overture_place": 294585,
+    "osm_street": 97727,
+    "osm_building": 31767,
+    "overture_division": 10667
+  },
+  "top_categories": [
+    {
+      "category": "Tempat / Bisnis",
+      "count": 119487
+    },
+    {
+      "category": "Jalan",
+      "count": 69534
+    },
+    {
+      "category": "Kafe / Resto",
+      "count": 57211
+    },
+    {
+      "category": "Toko / Bisnis",
+      "count": 39673
+    },
+    {
+      "category": "Sekolah / Pendidikan",
+      "count": 23463
+    },
+    {
+      "category": "Gang",
+      "count": 16822
+    },
+    {
+      "category": "Gedung / Bangunan",
+      "count": 14536
+    },
+    {
+      "category": "Kantor / Bisnis",
+      "count": 10136
+    },
+    {
+      "category": "Perumahan / Kawasan",
+      "count": 8843
+    },
+    {
+      "category": "Hotel / Penginapan",
+      "count": 8475
+    },
+    {
+      "category": "Tempat Ibadah",
+      "count": 8410
+    },
+    {
+      "category": "Jalan Utama",
+      "count": 8356
+    },
+    {
+      "category": "Apartemen / Properti",
+      "count": 6978
+    },
+    {
+      "category": "Bank / Keuangan",
+      "count": 6564
+    },
+    {
+      "category": "Klinik / Kesehatan",
+      "count": 5775
+    }
+  ],
+  "top_areas": [
+    {
+      "area": "Jakarta",
+      "count": 49051
+    },
+    {
+      "area": "Bekasi",
+      "count": 30307
+    },
+    {
+      "area": "Jakarta Selatan",
+      "count": 27900
+    },
+    {
+      "area": "Jakarta Barat",
+      "count": 19527
+    },
+    {
+      "area": "Jakarta Timur",
+      "count": 19497
+    },
+    {
+      "area": "Depok",
+      "count": 18303
+    },
+    {
+      "area": "Bogor",
+      "count": 17794
+    },
+    {
+      "area": "Tangerang",
+      "count": 16993
+    },
+    {
+      "area": "Jakarta Pusat",
+      "count": 14673
+    },
+    {
+      "area": "Jakarta Utara",
+      "count": 13761
+    },
+    {
+      "area": "Tangerang Selatan",
+      "count": 13700
+    },
+    {
+      "area": "Bogor Kabupaten",
+      "count": 13159
+    },
+    {
+      "area": "Bekasi Kabupaten",
+      "count": 11252
+    },
+    {
+      "area": "Jabodetabek",
+      "count": 10708
+    },
+    {
+      "area": "Tangerang Kota",
+      "count": 9699
+    }
+  ],
+  "samples": {
+    "divisions": [
+      {
+        "name": "Jagabaya",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.30013,
+        "lon": 106.195942,
+        "rank": 94
+      },
+      {
+        "name": "Padasuka",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.311394,
+        "lon": 106.194323,
+        "rank": 94
+      },
+      {
+        "name": "Cempaka",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.329072,
+        "lon": 106.186445,
+        "rank": 94
+      },
+      {
+        "name": "Selaraja",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.33837,
+        "lon": 106.184557,
+        "rank": 94
+      },
+      {
+        "name": "Warunggunung",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.337188,
+        "lon": 106.191192,
+        "rank": 94
+      },
+      {
+        "name": "Sukadaya",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.388545,
+        "lon": 106.18808,
+        "rank": 94
+      },
+      {
+        "name": "Cigoong Selatan",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.38412,
+        "lon": 106.181245,
+        "rank": 94
+      },
+      {
+        "name": "Mekar Jaya",
+        "area": "Jabodetabek",
+        "category": "Kota / Kecamatan / Kelurahan",
+        "source": "overture_division",
+        "lat": -6.404298,
+        "lon": 106.217232,
+        "rank": 94
+      }
+    ],
+    "streets": [
+      {
+        "name": "Jalan Inspeksi",
+        "area": "Rangkasbitung Timur",
+        "category": "Jalan Kecil",
+        "source": "osm_street",
+        "lat": -6.376939,
+        "lon": 106.259665,
+        "rank": 62
+      },
+      {
+        "name": "Jalan TB Suryaatmaja",
+        "area": "Rangkasbitung Barat",
+        "category": "Jalan Kecil",
+        "source": "osm_street",
+        "lat": -6.364787,
+        "lon": 106.249398,
+        "rank": 62
+      },
+      {
+        "name": "Jalan Kapugeran",
+        "area": "Rangkasbitung Barat",
+        "category": "Jalan",
+        "source": "osm_street",
+        "lat": -6.363479,
+        "lon": 106.246411,
+        "rank": 68
+      },
+      {
+        "name": "Jalan H. Samaya",
+        "area": "Rangkasbitung Barat",
+        "category": "Jalan",
+        "source": "osm_street",
+        "lat": -6.364401,
+        "lon": 106.248193,
+        "rank": 68
+      },
+      {
+        "name": "Jalan Ir. H. Djuanda",
+        "area": "Rangkasbitung Barat",
+        "category": "Jalan",
+        "source": "osm_street",
+        "lat": -6.36336,
+        "lon": 106.250014,
+        "rank": 68
+      },
+      {
+        "name": "Jalan Gunung Sahari",
+        "area": "Rangkasbitung Barat",
+        "category": "Jalan",
+        "source": "osm_street",
+        "lat": -6.363295,
+        "lon": 106.253817,
+        "rank": 68
+      },
+      {
+        "name": "Jalan Siliwangi",
+        "area": "Rangkasbitung Timur",
+        "category": "Jalan Utama",
+        "source": "osm_street",
+        "lat": -6.363398,
+        "lon": 106.258276,
+        "rank": 72
+      },
+      {
+        "name": "assundusiyyah",
+        "area": "Rangkasbitung Barat",
+        "category": "Jalan",
+        "source": "osm_street",
+        "lat": -6.363551,
+        "lon": 106.256234,
+        "rank": 68
+      }
+    ],
+    "gangs": [
+      {
+        "name": "Gang Haji Djuhri 1",
+        "area": "Rangkasbitung Barat",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.361709,
+        "lon": 106.253664,
+        "rank": 62
+      },
+      {
+        "name": "Gang Haji Djuhri 1",
+        "area": "Rangkasbitung Barat",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.362118,
+        "lon": 106.253945,
+        "rank": 62
+      },
+      {
+        "name": "Gang Haji Djuhri 1",
+        "area": "Rangkasbitung Barat",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.362855,
+        "lon": 106.254008,
+        "rank": 62
+      },
+      {
+        "name": "Gang Laksana 1",
+        "area": "Rangkasbitung",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.356611,
+        "lon": 106.25073,
+        "rank": 62
+      },
+      {
+        "name": "Gang Laksana 1",
+        "area": "Muara Ciujung Barat",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.355969,
+        "lon": 106.249733,
+        "rank": 62
+      },
+      {
+        "name": "Gang Kalimati",
+        "area": "Muara Ciujung Barat",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.353214,
+        "lon": 106.246979,
+        "rank": 62
+      },
+      {
+        "name": "Gang Sembilan",
+        "area": "Narimbang Mulia",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.355111,
+        "lon": 106.276595,
+        "rank": 62
+      },
+      {
+        "name": "Gang Pertanian",
+        "area": "Narimbang Mulia",
+        "category": "Gang",
+        "source": "osm_street",
+        "lat": -6.355427,
+        "lon": 106.279989,
+        "rank": 62
+      }
+    ],
+    "buildings": [
+      {
+        "name": "PUSTAKA",
+        "area": "Paledang, Bogor",
+        "category": "Gedung Publik / Kantor",
+        "source": "osm_building",
+        "lat": -6.598246,
+        "lon": 106.793673,
+        "rank": 78
+      },
+      {
+        "name": "Telkom Center",
+        "area": "Babakan, Bogor",
+        "category": "Gedung / Bangunan",
+        "source": "osm_building",
+        "lat": -6.586558,
+        "lon": 106.805097,
+        "rank": 72
+      },
+      {
+        "name": "Botani Square",
+        "area": "RT 04 RW 08 Baranangsiang, Bogor",
+        "category": "Mall / Gedung Komersial",
+        "source": "osm_building",
+        "lat": -6.601354,
+        "lon": 106.807441,
+        "rank": 80
+      },
+      {
+        "name": "Bahar Medika II",
+        "area": "Pancoran Mas, Mampang",
+        "category": "Gedung / Bangunan",
+        "source": "osm_building",
+        "lat": -6.394264,
+        "lon": 106.796978,
+        "rank": 72
+      },
+      {
+        "name": "Transmart Carrefour",
+        "area": "RW 08, Jagakarsa",
+        "category": "Gedung / Bangunan",
+        "source": "osm_building",
+        "lat": -6.301631,
+        "lon": 106.813999,
+        "rank": 72
+      },
+      {
+        "name": "Masjid As Surur",
+        "area": "RW 01, Kebon Jeruk",
+        "category": "Tempat Ibadah",
+        "source": "osm_building",
+        "lat": -6.199355,
+        "lon": 106.765905,
+        "rank": 74
+      },
+      {
+        "name": "SPBU Pertamina 34-13802",
+        "area": "RW 01, Pinang Ranti",
+        "category": "Gedung / Bangunan",
+        "source": "osm_building",
+        "lat": -6.289626,
+        "lon": 106.896589,
+        "rank": 72
+      },
+      {
+        "name": "PT MOWILEX INDONESIA",
+        "area": "RW 05, Porisgaga",
+        "category": "Gedung / Bangunan",
+        "source": "osm_building",
+        "lat": -6.164482,
+        "lon": 106.691229,
+        "rank": 72
+      }
+    ],
+    "overture_places": [
+      {
+        "name": "Graha Selaras 2",
+        "area": "Jl.Pondok Miri, Bogor Kabupaten",
+        "category": "Hotel / Penginapan",
+        "source": "overture_place",
+        "lat": -6.370783,
+        "lon": 106.715298,
+        "rank": 68
+      },
+      {
+        "name": "Sarua View Residence",
+        "area": "Jl. H. Rean, Tangerang Selatan",
+        "category": "Tempat / Bisnis",
+        "source": "overture_place",
+        "lat": -6.324208,
+        "lon": 106.722688,
+        "rank": 68
+      },
+      {
+        "name": "Bamboo Prime Residence",
+        "area": "Jl. Lele Raya No.06, Tangerang Selatan",
+        "category": "Apartemen / Properti",
+        "source": "overture_place",
+        "lat": -6.33034,
+        "lon": 106.725041,
+        "rank": 68
+      },
+      {
+        "name": "Terminal Cimone",
+        "area": "Tangerang Kota, ID-BT",
+        "category": "Hotel / Penginapan",
+        "source": "overture_place",
+        "lat": -6.187234,
+        "lon": 106.61448,
+        "rank": 68
+      },
+      {
+        "name": "Taman Ubud Permata Timur",
+        "area": "Taman Ubud, Tangerang",
+        "category": "Wisata / Rekreasi",
+        "source": "overture_place",
+        "lat": -6.226056,
+        "lon": 106.584567,
+        "rank": 68
+      },
+      {
+        "name": "Bintaro Terrace Premier",
+        "area": "Jl. Sukabakti 1, Tangerang Selatan",
+        "category": "Tempat / Bisnis",
+        "source": "overture_place",
+        "lat": -6.310281,
+        "lon": 106.722033,
+        "rank": 68
+      },
+      {
+        "name": "Grand Pinang Senayan",
+        "area": "Jl. Kp. Rw. Bar., Tangerang Selatan",
+        "category": "Tempat / Bisnis",
+        "source": "overture_place",
+        "lat": -6.290708,
+        "lon": 106.710184,
+        "rank": 68
+      },
+      {
+        "name": "Jalan habib novel",
+        "area": "Jl. Habib Novel, RT.003/RW.005, Tangerang Kota",
+        "category": "Tempat / Bisnis",
+        "source": "overture_place",
+        "lat": -6.245846,
+        "lon": 106.725585,
+        "rank": 74
+      }
+    ],
+    "addresses": []
+  }
+}

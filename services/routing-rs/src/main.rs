@@ -28,17 +28,19 @@ async fn main() {
 
     tracing::info!("Memuat graf transit dari {}", data_dir.display());
     let index = TransitIndex::load_from_dir(&data_dir).expect("Gagal memuat data/build");
+    let geocode = GeocodeService::new_with_data_dir(&data_dir);
     tracing::info!(
-        "Graf siap: {} stops, {} lines, {} POIs",
+        "Graf siap: {} stops, {} lines, {} POIs, {} alamat FTS5",
         index.stops.len(),
         index.lines.len(),
-        index.pois.len()
+        index.pois.len(),
+        geocode.places_count()
     );
 
     let state = Arc::new(AppState {
         index,
         street: StreetCacheService::new(),
-        geocode: GeocodeService::new(),
+        geocode,
     });
 
     let app = build_app(state);

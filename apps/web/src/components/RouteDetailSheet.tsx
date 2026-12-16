@@ -349,16 +349,6 @@ export function RouteDetailSheet({
             <div className="font-display text-base sm:text-lg font-bold text-hud-navy tabular-nums leading-tight">
               {fareText}
             </div>
-            {fare.jaklingko_applied && (
-              <div className="flex items-center gap-1 flex-wrap text-xs tabular-nums">
-                <s className="text-hud-muted">
-                  {formatRupiahRange(fare.regular_total_low, fare.regular_total_high)}
-                </s>
-                <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold">
-                  -{formatRupiah(fare.jaklingko_savings)}
-                </span>
-              </div>
-            )}
           </div>
 
           <div className="rounded-xl bg-hud-inset border border-hud-border px-3 py-2.5 space-y-0.5">
@@ -386,6 +376,15 @@ export function RouteDetailSheet({
               {retCheck.ok ? "Pulang OK" : "Pulang tutup"}
             </span>
           </div>
+        </div>
+
+        <div className="rounded-xl bg-amber-50/80 border border-dashed border-amber-400 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 leading-relaxed">
+          <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Waktu tempuh di atas hanyalah <strong>estimasi</strong> (bukan waktu pasti), sehingga
+            perjalanan bisa lebih cepat atau lebih lambat mengikuti kondisi lalu lintas dan jadwal
+            armada.
+          </span>
         </div>
 
         {/* 2. Proportional Stacked Time Bar */}

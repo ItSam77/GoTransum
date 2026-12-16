@@ -76,7 +76,8 @@ async fn healthz(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> 
         "engine": "rust-axum",
         "stops": state.index.stops.len(),
         "lines": state.index.lines.len(),
-        "pois": state.index.pois.len()
+        "pois": state.index.pois.len(),
+        "places_index_count": state.geocode.places_count()
     }))
 }
 
@@ -85,6 +86,7 @@ async fn get_meta(State(state): State<Arc<AppState>>) -> Json<serde_json::Value>
         "stops_count": state.index.stops.len(),
         "lines_count": state.index.lines.len(),
         "pois_count": state.index.pois.len(),
+        "places_index_count": state.geocode.places_count(),
         "coverage": {
             "min_lat": SERVICE_MIN_LAT,
             "max_lat": SERVICE_MAX_LAT,

@@ -3,9 +3,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Layers } from "lucide-react";
+import { Layers, RefreshCw } from "lucide-react";
 import { fetchNetworkLayer } from "@/lib/api";
-import { buildCleanVectorStyle, buildOsmRasterStyle } from "@/lib/map-style";
+import {
+  buildCartoVoyagerRasterStyle,
+  buildCleanVectorStyle,
+  buildOsmRasterStyle,
+} from "@/lib/map-style";
 import { formatDistance, formatModeLabel, isLightHexColor } from "@/lib/format";
 import type {
   GeoPoint,
@@ -43,6 +47,21 @@ const EMPTY_FC: GeoJSON.FeatureCollection = {
   features: [],
 };
 
+async function fetchStyleJson(
+  url: string,
+  timeoutMs = 5000
+): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return (await resp.json()) as Record<string, unknown>;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default function TransitMap({
   origin,
   dest,
@@ -65,6 +84,9 @@ export default function TransitMap({
   const styleLoadedRef = useRef(false);
   const prevBasemapRef = useRef<boolean | null>(null);
   const cleanStyleRef = useRef<Record<string, unknown> | null>(null);
+  const osmDetailStyleRef = useRef<Record<string, unknown> | null>(null);
+  const tileErrorCountRef = useRef(0);
+  const rasterFallbackActiveRef = useRef(false);
   const pickModeRef = useRef(pickMode);
   pickModeRef.current = pickMode;
   const hudExpandedRef = useRef(hudExpanded);
@@ -79,6 +101,8 @@ export default function TransitMap({
   const [useOsmBasemap, setUseOsmBasemap] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [styleReadySeq, setStyleReadySeq] = useState(0);
+  const [basemapError, setBasemapError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const layerCacheRef = useRef<Record<string, GeoJSON.FeatureCollection>>({});
   const abMarkersRef = useRef<{ origin?: maplibregl.Marker; dest?: maplibregl.Marker }>({});
@@ -117,6 +141,8 @@ export default function TransitMap({
       const handleStyleLoad = () => {
         if (!cancelled) {
           styleLoadedRef.current = true;
+          tileErrorCountRef.current = 0;
+          setBasemapError(null);
           setStyleReadySeq((n) => n + 1);
           if (!mapReadySignaledRef.current) {
             mapReadySignaledRef.current = true;
@@ -127,6 +153,27 @@ export default function TransitMap({
       map.on("load", handleStyleLoad);
       map.on("style.load", handleStyleLoad);
 
+      map.on("error", (ev) => {
+        if (cancelled) return;
+        const msg = String((ev as { error?: { message?: string } })?.error?.message || "");
+        if (/AbortError/i.test(msg)) return;
+        tileErrorCountRef.current += 1;
+        if (tileErrorCountRef.current >= 3) {
+          if (!rasterFallbackActiveRef.current) {
+            rasterFallbackActiveRef.current = true;
+            tileErrorCountRef.current = 0;
+            styleLoadedRef.current = false;
+            map.setStyle(buildCartoVoyagerRasterStyle() as maplibregl.StyleSpecification, {
+              diff: false,
+            });
+          } else {
+            setBasemapError(
+              "Gagal memuat peta dasar (periksa koneksi internet / DNS lalu klik Muat ulang)."
+            );
+          }
+        }
+      });
+
       map.on("click", (ev) => {
         if (!pickModeRef.current) return;
         const mode = pickModeRef.current;
@@ -134,40 +181,47 @@ export default function TransitMap({
       });
     };
 
-    const controller = new AbortController();
-    const fallbackTimer = setTimeout(() => controller.abort(), 4500);
-
-    fetch("https://tiles.openfreemap.org/styles/positron", { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((raw) => {
-        clearTimeout(fallbackTimer);
+    const loadInitialStyle = async () => {
+      try {
+        const raw = await fetchStyleJson("https://tiles.openfreemap.org/styles/positron", 5000);
         if (cancelled) return;
         const tuned = buildCleanVectorStyle(raw);
         cleanStyleRef.current = tuned;
-        mountMap(
-          (useOsmBasemap ? buildOsmRasterStyle() : tuned) as maplibregl.StyleSpecification
-        );
-      })
-      .catch(() => {
-        clearTimeout(fallbackTimer);
+        if (useOsmBasemap) {
+          try {
+            const lib = await fetchStyleJson("https://tiles.openfreemap.org/styles/liberty", 5000);
+            if (cancelled) return;
+            osmDetailStyleRef.current = lib;
+            rasterFallbackActiveRef.current = false;
+            mountMap(lib as maplibregl.StyleSpecification);
+            return;
+          } catch {
+            rasterFallbackActiveRef.current = true;
+            mountMap(buildCartoVoyagerRasterStyle() as maplibregl.StyleSpecification);
+            return;
+          }
+        }
+        rasterFallbackActiveRef.current = false;
+        mountMap(tuned as maplibregl.StyleSpecification);
+      } catch {
         if (cancelled) return;
-        mountMap(buildOsmRasterStyle() as maplibregl.StyleSpecification);
-      });
+        rasterFallbackActiveRef.current = true;
+        mountMap(buildCartoVoyagerRasterStyle() as maplibregl.StyleSpecification);
+      }
+    };
+
+    loadInitialStyle();
 
     return () => {
       cancelled = true;
-      clearTimeout(fallbackTimer);
-      controller.abort();
+      prevBasemapRef.current = null;
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [retryNonce]);
 
   useEffect(() => {
     if (mobileActive && mapRef.current) {
@@ -192,12 +246,62 @@ export default function TransitMap({
 
     const map = mapRef.current;
     if (!map) return;
+
+    let cancelled = false;
     styleLoadedRef.current = false;
-    if (useOsmBasemap) {
-      map.setStyle(buildOsmRasterStyle() as maplibregl.StyleSpecification);
-    } else if (cleanStyleRef.current) {
-      map.setStyle(cleanStyleRef.current as maplibregl.StyleSpecification);
-    }
+    tileErrorCountRef.current = 0;
+
+    const applyTargetStyle = async () => {
+      if (useOsmBasemap) {
+        if (osmDetailStyleRef.current) {
+          rasterFallbackActiveRef.current = false;
+          map.setStyle(osmDetailStyleRef.current as maplibregl.StyleSpecification, {
+            diff: false,
+          });
+          return;
+        }
+        try {
+          const lib = await fetchStyleJson("https://tiles.openfreemap.org/styles/liberty", 5000);
+          if (cancelled || !mapRef.current) return;
+          osmDetailStyleRef.current = lib;
+          rasterFallbackActiveRef.current = false;
+          map.setStyle(lib as maplibregl.StyleSpecification, { diff: false });
+        } catch {
+          if (cancelled || !mapRef.current) return;
+          rasterFallbackActiveRef.current = true;
+          map.setStyle(buildCartoVoyagerRasterStyle() as maplibregl.StyleSpecification, {
+            diff: false,
+          });
+        }
+        return;
+      }
+
+      if (cleanStyleRef.current) {
+        rasterFallbackActiveRef.current = false;
+        map.setStyle(cleanStyleRef.current as maplibregl.StyleSpecification, { diff: false });
+        return;
+      }
+
+      try {
+        const raw = await fetchStyleJson("https://tiles.openfreemap.org/styles/positron", 5000);
+        if (cancelled || !mapRef.current) return;
+        const tuned = buildCleanVectorStyle(raw);
+        cleanStyleRef.current = tuned;
+        rasterFallbackActiveRef.current = false;
+        map.setStyle(tuned as maplibregl.StyleSpecification, { diff: false });
+      } catch {
+        if (cancelled || !mapRef.current) return;
+        rasterFallbackActiveRef.current = true;
+        map.setStyle(buildCartoVoyagerRasterStyle() as maplibregl.StyleSpecification, {
+          diff: false,
+        });
+      }
+    };
+
+    applyTargetStyle();
+    return () => {
+      cancelled = true;
+    };
   }, [useOsmBasemap]);
 
   useEffect(() => {
@@ -676,6 +780,28 @@ export default function TransitMap({
           className="fixed bottom-16 md:bottom-4 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:max-w-lg z-30 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-400 text-amber-950 text-xs font-semibold shadow-lg text-center"
         >
           {boundaryWarning}
+        </div>
+      )}
+
+      {basemapError && (
+        <div
+          role="alert"
+          className="fixed top-14 md:top-3 left-3 right-3 md:left-auto md:right-28 md:max-w-sm z-30 px-3 py-2 rounded-xl bg-amber-50/95 border border-dashed border-amber-500 text-amber-950 text-xs font-semibold shadow-lg flex items-center justify-between gap-2.5"
+        >
+          <span>{basemapError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setBasemapError(null);
+              rasterFallbackActiveRef.current = false;
+              tileErrorCountRef.current = 0;
+              setRetryNonce((n) => n + 1);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            <span>Muat ulang peta</span>
+          </button>
         </div>
       )}
 

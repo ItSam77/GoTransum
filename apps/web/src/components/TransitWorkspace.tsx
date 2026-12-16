@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Home, List, Map as MapIcon, PanelLeftOpen, Search, SlidersHorizontal } from "lucide-react";
+import { Home, Info, List, Map as MapIcon, PanelLeftOpen, Search, SlidersHorizontal } from "lucide-react";
 import { fetchMeta, fetchReverse, fetchRoutes, fetchStreetBatch } from "@/lib/api";
 import { formatRange, formatRupiah, formatRupiahRange } from "@/lib/format";
 import type {
@@ -715,6 +715,14 @@ export function TransitWorkspace() {
                     </div>
                   </div>
                 )}
+
+                <div className="rounded-xl bg-amber-50/90 border border-dashed border-amber-400 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 leading-snug">
+                  <Info className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Jam &amp; durasi di atas hanyalah <strong>estimasi</strong>, bukan waktu pasti —
+                    bisa lebih cepat atau lebih lambat di lapangan.
+                  </span>
+                </div>
 
                 <div className="space-y-2.5 pb-1">
                   {routeResp.routes.map((opt, idx) => (

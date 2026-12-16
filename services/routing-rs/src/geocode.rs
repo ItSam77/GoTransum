@@ -3,8 +3,10 @@ use crate::models::PlaceSuggestion;
 use crate::router::{format_mode_label, is_within_service_coverage};
 use moka::future::Cache;
 use regex::Regex;
+use rusqlite::{params, Connection, OpenFlags};
 use serde::Deserialize;
-use std::sync::LazyLock;
+use std::path::Path;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 const PHOTON_BBOX: &str = "106.18,-6.68,107.24,-5.98";
@@ -20,6 +22,10 @@ static ABBREV_RULES: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
         (Regex::new(r"(?i)\bgg\.?\b").unwrap(), "gang"),
         (Regex::new(r"(?i)\bkec\.?\b").unwrap(), "kecamatan"),
         (Regex::new(r"(?i)\bkel\.?\b").unwrap(), "kelurahan"),
+        (Regex::new(r"(?i)\bperum\.?\b").unwrap(), "perumahan"),
+        (Regex::new(r"(?i)\bkomp\.?\b").unwrap(), "komplek"),
+        (Regex::new(r"(?i)\bapt\.?\b").unwrap(), "apartemen"),
+        (Regex::new(r"(?i)\bkav\.?\b").unwrap(), "kavling"),
         (Regex::new(r"(?i)\b(?:mcd|mekdi|mcdonalds)\b").unwrap(), "McDonald's"),
         (Regex::new(r"(?i)\b(?:sbux|starbak)\b").unwrap(), "Starbucks"),
         (Regex::new(r"(?i)\bbk\b").unwrap(), "Burger King"),
@@ -208,15 +214,104 @@ pub fn merge_place_results(
     combined
 }
 
+fn open_places_db(db_path: &Path) -> Option<(Connection, usize)> {
+    if !db_path.is_file() {
+        return None;
+    }
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = match Connection::open_with_flags(db_path, flags) {
+        Ok(c) => c,
+        Err(err) => {
+            tracing::warn!("Gagal membuka {}: {err}", db_path.display());
+            return None;
+        }
+    };
+    let count: usize = conn
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'total_count' LIMIT 1",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .and_then(|s| s.parse::<usize>().ok())
+        .or_else(|| {
+            conn.query_row("SELECT COUNT(*) FROM places", [], |row| row.get::<_, i64>(0))
+                .ok()
+                .map(|v| v.max(0) as usize)
+        })
+        .unwrap_or(0);
+    Some((conn, count))
+}
+
+fn build_fts_query(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+    let tokens: Vec<&str> = cleaned
+        .split_whitespace()
+        .filter(|t| t.len() >= 2)
+        .take(6)
+        .collect();
+    if tokens.is_empty() {
+        return None;
+    }
+    Some(
+        tokens
+            .into_iter()
+            .map(|t| format!("{t}*"))
+            .collect::<Vec<_>>()
+            .join(" AND "),
+    )
+}
+
 #[derive(Clone)]
 pub struct GeocodeService {
     client: reqwest::Client,
     remote_cache: Cache<String, Vec<PlaceSuggestion>>,
     reverse_cache: Cache<String, String>,
+    places_db: Option<Arc<Mutex<Connection>>>,
+    places_count: usize,
+}
+
+impl Default for GeocodeService {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl GeocodeService {
     pub fn new() -> Self {
+        for candidate in [
+            Path::new("data/build/places_index.db"),
+            Path::new("../../data/build/places_index.db"),
+        ] {
+            if candidate.is_file() {
+                if let Some(dir) = candidate.parent() {
+                    return Self::new_with_data_dir(dir);
+                }
+            }
+        }
+        Self::new_without_db()
+    }
+
+    pub fn new_with_data_dir(data_dir: &Path) -> Self {
+        let mut svc = Self::new_without_db();
+        let db_path = data_dir.join("places_index.db");
+        if let Some((conn, count)) = open_places_db(&db_path) {
+            tracing::info!(
+                "Indeks alamat FTS5 aktif: {} lokasi dari {}",
+                count,
+                db_path.display()
+            );
+            svc.places_db = Some(Arc::new(Mutex::new(conn)));
+            svc.places_count = count;
+        }
+        svc
+    }
+
+    fn new_without_db() -> Self {
         let client = reqwest::Client::builder()
             .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
             .build()
@@ -232,7 +327,119 @@ impl GeocodeService {
                 .max_capacity(5_000)
                 .time_to_live(Duration::from_secs(24 * 3600))
                 .build(),
+            places_db: None,
+            places_count: 0,
         }
+    }
+
+    pub fn places_count(&self) -> usize {
+        self.places_count
+    }
+
+    pub fn search_places_db(
+        &self,
+        query: &str,
+        index: &TransitIndex,
+        limit: usize,
+    ) -> Vec<PlaceSuggestion> {
+        let db_arc = match self.places_db {
+            Some(ref db) => db,
+            None => return vec![],
+        };
+        let raw_trim = query.trim();
+        if raw_trim.len() < 2 {
+            return vec![];
+        }
+        let expanded = expand_indonesian_query(raw_trim);
+        let mut fts_queries = Vec::new();
+        if let Some(fq) = build_fts_query(&expanded) {
+            fts_queries.push((fq, expanded.to_lowercase()));
+        }
+        if expanded.to_lowercase() != raw_trim.to_lowercase() {
+            if let Some(rq) = build_fts_query(raw_trim) {
+                if !fts_queries.iter().any(|(q, _)| q == &rq) {
+                    fts_queries.push((rq, raw_trim.to_lowercase()));
+                }
+            }
+        }
+        if fts_queries.is_empty() {
+            return vec![];
+        }
+
+        let guard = match db_arc.lock() {
+            Ok(g) => g,
+            Err(_) => return vec![],
+        };
+
+        let fetch_limit = (limit * 3).max(15) as i64;
+        let sql = "
+            SELECT p.name, p.area, p.category, p.source, p.lat, p.lon
+            FROM places_fts f
+            JOIN places p ON p.id = f.rowid
+            WHERE places_fts MATCH ?1
+            ORDER BY (
+                CASE
+                    WHEN lower(p.name) = ?2 THEN 200.0
+                    WHEN lower(p.name) LIKE ?3 THEN 120.0
+                    ELSE 0.0
+                END + p.rank - bm25(places_fts, 10.0, 4.0, 1.0) * 4.0
+            ) DESC
+            LIMIT ?4
+        ";
+        let mut stmt = match guard.prepare_cached(sql) {
+            Ok(s) => s,
+            Err(_) => return vec![],
+        };
+
+        let mut out: Vec<PlaceSuggestion> = Vec::new();
+        for (fts_q, q_lower) in fts_queries {
+            if out.len() >= limit {
+                break;
+            }
+            let prefix_like = format!("{q_lower}%");
+            let rows = match stmt.query_map(params![fts_q, q_lower, prefix_like, fetch_limit], |row| {
+                let name: String = row.get(0)?;
+                let area: String = row.get(1)?;
+                let category: String = row.get(2)?;
+                let source: String = row.get(3)?;
+                let lat: f64 = row.get(4)?;
+                let lon: f64 = row.get(5)?;
+                Ok((name, area, category, source, lat, lon))
+            }) {
+                Ok(r) => r,
+                Err(_) => continue,
+            };
+
+            for rec in rows.flatten() {
+                let (name, area, category, source, lat, lon) = rec;
+                if !is_within_service_coverage(index, lat, lon) {
+                    continue;
+                }
+                let dup = out
+                    .iter()
+                    .any(|x| (x.lat - lat).abs() < 0.0004 && (x.lon - lon).abs() < 0.0004);
+                if dup {
+                    continue;
+                }
+                let sublabel = if area.trim().is_empty() {
+                    category
+                } else {
+                    format!("{category} · {area}")
+                };
+                out.push(PlaceSuggestion {
+                    label: name,
+                    sublabel,
+                    lat,
+                    lon,
+                    source,
+                    stop_id: None,
+                });
+                if out.len() >= limit {
+                    break;
+                }
+            }
+        }
+        out
     }
 
     pub async fn search_places(
@@ -245,7 +452,31 @@ impl GeocodeService {
         if q.is_empty() {
             return (vec![], false);
         }
-        let local = search_local_places(q, index, 6);
+        let curated_local = search_local_places(q, index, 6);
+        let fts_hits = self.search_places_db(q, index, 12);
+
+        let mut local: Vec<PlaceSuggestion> = Vec::new();
+        let push_local = |item: PlaceSuggestion, dest: &mut Vec<PlaceSuggestion>| {
+            let dup = dest
+                .iter()
+                .any(|x| (x.lat - item.lat).abs() < 0.0004 && (x.lon - item.lon).abs() < 0.0004);
+            if !dup {
+                dest.push(item);
+            }
+        };
+
+        // Keep top matching stops accessible while surfacing deep addresses/places right alongside
+        for item in curated_local.iter().take(4) {
+            push_local(item.clone(), &mut local);
+        }
+        for item in fts_hits {
+            push_local(item, &mut local);
+        }
+        for item in curated_local.into_iter().skip(4) {
+            push_local(item, &mut local);
+        }
+        local.truncate(if local_only { 12 } else { 8 });
+
         if local_only {
             return (local, false);
         }
@@ -254,7 +485,7 @@ impl GeocodeService {
             .into_iter()
             .filter(|item| is_within_service_coverage(index, item.lat, item.lon))
             .collect();
-        (merge_place_results(scoped_remote, local, 8), offline_fallback)
+        (merge_place_results(scoped_remote, local, 12), offline_fallback)
     }
 
     async fn search_remote(&self, query: &str) -> (Vec<PlaceSuggestion>, bool) {
@@ -267,28 +498,37 @@ impl GeocodeService {
             return (hit, false);
         }
 
+        let (ph_res, nom_res) = tokio::join!(
+            self.query_photon(&expanded),
+            self.query_nominatim(&expanded)
+        );
+
         let mut results = Vec::new();
         let mut had_success = false;
-        let mut offline_fallback = false;
+        let push_remote = |item: PlaceSuggestion, dest: &mut Vec<PlaceSuggestion>| {
+            let dup = dest
+                .iter()
+                .any(|x| (x.lat - item.lat).abs() < 0.0005 && (x.lon - item.lon).abs() < 0.0005);
+            if !dup {
+                dest.push(item);
+            }
+        };
 
-        if let Ok(nom) = self.query_nominatim(&expanded).await {
-            results = nom;
+        if let Ok(ph) = ph_res {
             had_success = true;
-        } else if let Ok(ph) = self.query_photon(&expanded).await {
-            results = ph;
-            had_success = true;
-        } else {
-            offline_fallback = true;
-        }
-
-        if had_success && results.is_empty() {
-            if let Ok(ph) = self.query_photon(&expanded).await {
-                if !ph.is_empty() {
-                    results = ph;
-                }
+            for item in ph {
+                push_remote(item, &mut results);
             }
         }
+        if let Ok(nom) = nom_res {
+            had_success = true;
+            for item in nom {
+                push_remote(item, &mut results);
+            }
+        }
+        results.truncate(8);
 
+        let offline_fallback = !had_success;
         if had_success && !results.is_empty() {
             self.remote_cache.insert(cache_key, results.clone()).await;
         }

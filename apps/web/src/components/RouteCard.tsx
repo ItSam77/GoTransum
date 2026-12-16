@@ -287,11 +287,6 @@ export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProp
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
-          {fare.jaklingko_applied && (
-            <s className="text-xs text-hud-muted">
-              {formatRupiahRange(fare.regular_total_low, fare.regular_total_high)}
-            </s>
-          )}
           <span
             className={`text-xs font-bold px-2 py-0.5 rounded-md tabular-nums ${
               fare.has_estimated_fare
