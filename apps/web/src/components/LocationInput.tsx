@@ -47,7 +47,7 @@ export function LocationInput({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (autoFocus) {
+    if (autoFocus && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches) {
       const id = setTimeout(() => inputRef.current?.focus(), 30);
       return () => clearTimeout(id);
     }
@@ -215,8 +215,8 @@ export function LocationInput({
   return (
     <div ref={wrapRef} className="relative">
       <div
-        className={`flex items-center gap-1.5 border border-hud-border bg-white focus-within:border-hud-cyan focus-within:ring-2 focus-within:ring-hud-cyan/20 transition-all ${
-          isHero ? "rounded-xl px-3 py-2.5 shadow-xs" : "rounded-lg px-2.5 py-1.5"
+        className={`flex items-center gap-1 sm:gap-1.5 border border-hud-border bg-white focus-within:border-hud-cyan focus-within:ring-2 focus-within:ring-hud-cyan/20 transition-all ${
+          isHero ? "rounded-xl px-3 py-2.5 shadow-xs" : "rounded-lg px-2 sm:px-2.5 py-1.5"
         }`}
       >
         <input
@@ -231,9 +231,8 @@ export function LocationInput({
           placeholder={placeholder}
           aria-label={roleType === "origin" ? "Titik Asal (A)" : "Titik Tujuan (B)"}
           autoComplete="off"
-          autoFocus={autoFocus}
           className={`w-full min-w-0 bg-transparent font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none ${
-            isHero ? "text-sm" : "text-[0.8125rem]"
+            isHero ? "text-base sm:text-sm" : "text-base sm:text-[0.8125rem]"
           }`}
         />
 
@@ -242,7 +241,7 @@ export function LocationInput({
           onClick={() => runSearch(text)}
           title={roleType === "origin" ? "Cari alamat asal" : "Cari alamat tujuan"}
           aria-label={roleType === "origin" ? "Cari titik asal" : "Cari titik tujuan"}
-          className="p-1.5 rounded-md text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"
+          className="hidden sm:inline-flex p-1.5 rounded-md text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"
         >
           <Search className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -254,7 +253,7 @@ export function LocationInput({
             disabled={locatingGps}
             title="Gunakan lokasi GPS saat ini sebagai Asal (A)"
             aria-label="Gunakan GPS saat ini"
-            className="p-1.5 rounded-md text-hud-muted hover:text-hud-cyan hover:bg-hud-cyan-tint disabled:opacity-50 shrink-0 cursor-pointer"
+            className="p-1 sm:p-1.5 rounded-md text-hud-muted hover:text-hud-cyan hover:bg-hud-cyan-tint disabled:opacity-50 shrink-0 cursor-pointer"
           >
             <Crosshair className={`w-4 h-4 ${locatingGps ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
@@ -273,7 +272,7 @@ export function LocationInput({
             }}
             title="Kosongkan"
             aria-label="Kosongkan"
-            className="p-1.5 rounded-md text-hud-muted hover:text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
+            className="p-1 sm:p-1.5 rounded-md text-hud-muted hover:text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -283,15 +282,16 @@ export function LocationInput({
           <button
             type="button"
             onClick={onTogglePinMode}
+            aria-label={pinLabel}
             title={`Klik titik mana saja di peta sebagai ${roleType === "origin" ? "Asal (A)" : "Tujuan (B)"}`}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-bold transition-colors shrink-0 cursor-pointer ${
               isPinArmed
                 ? "bg-hud-cyan text-white"
                 : "bg-hud-inset border border-hud-border text-hud-ink hover:bg-hud-cyan hover:text-white hover:border-hud-cyan"
             }`}
           >
             <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{pinLabel}</span>
+            <span className="hidden sm:inline">{pinLabel}</span>
           </button>
         )}
       </div>

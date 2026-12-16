@@ -22,15 +22,20 @@ pub fn time_to_minutes(hhmm: &str) -> i32 {
     }
 }
 
-pub fn infer_period(hhmm: &str) -> &'static str {
+pub fn infer_period_for_day(hhmm: &str, day_type: &str) -> &'static str {
     let mins = time_to_minutes(hhmm);
-    if (360..=570).contains(&mins) || (990..=1200).contains(&mins) {
-        "peak"
-    } else if !(300..1290).contains(&mins) {
+    if !(300..1290).contains(&mins) {
         "night"
+    } else if day_type == "weekday" && ((360..=570).contains(&mins) || (990..=1200).contains(&mins))
+    {
+        "peak"
     } else {
         "offpeak"
     }
+}
+
+pub fn infer_period(hhmm: &str) -> &'static str {
+    infer_period_for_day(hhmm, "weekday")
 }
 
 pub fn is_line_operating_at(

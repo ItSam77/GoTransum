@@ -266,13 +266,13 @@ export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProp
   return (
     <article
       onClick={onSelect}
-      className={`rounded-xl bg-white/95 p-3.5 transition-all cursor-pointer border ${
+      className={`rounded-xl bg-white/95 p-3 sm:p-3.5 transition-all cursor-pointer border ${
         isSelected
           ? "border-hud-cyan ring-2 ring-hud-cyan/25 shadow-md"
           : "border-hud-border hover:border-slate-400"
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="font-display text-[0.9375rem] font-bold text-hud-ink leading-snug flex items-center gap-1.5">
             <span className="rounded-full px-2.5 py-0.5 bg-hud-navy text-white text-xs font-bold tracking-wide">

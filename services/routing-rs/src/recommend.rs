@@ -6,7 +6,8 @@ use crate::models::{
 };
 use crate::router::{
     check_return_transit, compute_shortest_paths_from, find_nearest_access_stops,
-    format_mode_label, format_route_description, infer_period, time_to_minutes, SearchOptions,
+    format_mode_label, format_route_description, infer_period_for_day, time_to_minutes,
+    SearchOptions,
 };
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -242,15 +243,15 @@ fn score_poi_candidate(
 }
 
 pub fn compute_recommendations(index: &TransitIndex, req: &RecommendRequest) -> RecommendResponse {
-    let period = if req.period == "auto" {
-        infer_period(&req.depart_time)
-    } else {
-        req.period.as_str()
-    };
     let day_type = if req.day_type.is_empty() {
         "weekday"
     } else {
         req.day_type.as_str()
+    };
+    let period = if req.period.is_empty() || req.period == "auto" {
+        infer_period_for_day(&req.depart_time, day_type)
+    } else {
+        req.period.as_str()
     };
 
     let entry_list: Vec<AccessMile> = if let Some(ref sid) = req.origin.stop_id {

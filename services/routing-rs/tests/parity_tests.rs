@@ -1477,3 +1477,24 @@ async fn test_deep_places_fts_index_search() {
         }
     }
 }
+
+#[test]
+fn test_infer_period_for_day_rules() {
+    use routing_rs::router::infer_period_for_day;
+
+    // Weekday peak hours: 06:00-09:30 and 16:30-20:00
+    assert_eq!(infer_period_for_day("07:30", "weekday"), "peak");
+    assert_eq!(infer_period_for_day("17:30", "weekday"), "peak");
+
+    // Weekday daytime offpeak
+    assert_eq!(infer_period_for_day("11:00", "weekday"), "offpeak");
+    assert_eq!(infer_period_for_day("20:15", "weekday"), "offpeak");
+
+    // Weekend daytime stays offpeak even during weekday rush hours
+    assert_eq!(infer_period_for_day("08:00", "saturday"), "offpeak");
+    assert_eq!(infer_period_for_day("18:00", "sunday"), "offpeak");
+
+    // Night window: 21:30-04:59 every day
+    assert_eq!(infer_period_for_day("21:58", "weekday"), "night");
+    assert_eq!(infer_period_for_day("04:30", "sunday"), "night");
+}

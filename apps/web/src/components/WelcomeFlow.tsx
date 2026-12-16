@@ -150,9 +150,9 @@ export function WelcomeModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="welcome-modal-title"
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/20 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-6 sm:pt-4 overflow-y-auto bg-slate-900/20 backdrop-blur-[2px]"
     >
-      <div className="animate-gotransit-fade-up w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200/90 p-5 sm:p-6 space-y-4">
+      <div className="my-auto animate-gotransit-fade-up w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200/90 p-4 sm:p-6 space-y-4">
         {/* Card Top Row */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -160,11 +160,11 @@ export function WelcomeModal({
             <span className="font-display text-base font-bold text-hud-navy">GoTransit</span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <div className="flex items-center gap-1" aria-label={`Langkah ${step === "dest" ? 1 : 2} dari 2`}>
-              <span className="w-5 h-1.5 rounded-full bg-hud-cyan" />
+              <span className="w-3.5 sm:w-5 h-1.5 rounded-full bg-hud-cyan" />
               <span
-                className={`w-5 h-1.5 rounded-full transition-colors ${
+                className={`w-3.5 sm:w-5 h-1.5 rounded-full transition-colors ${
                   step === "origin" ? "bg-hud-cyan" : "bg-slate-200"
                 }`}
               />
@@ -176,7 +176,7 @@ export function WelcomeModal({
             <Link
               href="/"
               title="Kembali ke Beranda & Berita GoTransit"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors"
             >
               <Home className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Beranda</span>
@@ -185,7 +185,7 @@ export function WelcomeModal({
             <button
               type="button"
               onClick={onSkipToMap}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors cursor-pointer"
             >
               <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Lihat peta</span>

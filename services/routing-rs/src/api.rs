@@ -7,8 +7,8 @@ use crate::models::{
 use crate::recommend::compute_recommendations;
 use crate::router::{
     check_service_coverage, collect_ojol_table_stops, compute_point_to_point_alternatives,
-    infer_period, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M, SERVICE_MIN_LAT,
-    SERVICE_MIN_LON,
+    infer_period_for_day, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M,
+    SERVICE_MIN_LAT, SERVICE_MIN_LON,
 };
 use crate::street::StreetCacheService;
 use axum::extract::{ConnectInfo, Query, State};
@@ -205,15 +205,15 @@ async fn post_route(
     validate_coords(&state.index, req.dest.lat, req.dest.lon)?;
 
     let t0 = Instant::now();
-    let period = if req.period == "auto" {
-        infer_period(&req.depart_time).to_string()
-    } else {
-        req.period.clone()
-    };
     let day_type = if req.day_type.is_empty() {
         "weekday"
     } else {
         req.day_type.as_str()
+    };
+    let period = if req.period.is_empty() || req.period == "auto" {
+        infer_period_for_day(&req.depart_time, day_type).to_string()
+    } else {
+        req.period.clone()
     };
 
     let (origin_road_dist, dest_road_dist) = if !req.skip_remote_table {

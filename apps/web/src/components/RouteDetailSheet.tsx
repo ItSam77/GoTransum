@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Bike,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  ExternalLink,
   Footprints,
   Info,
   X,
@@ -18,17 +21,40 @@ import {
   formatRupiah,
   formatRupiahRange,
 } from "@/lib/format";
-import type { RouteLeg, RouteOption, StreetSegmentResult } from "@/lib/types";
+import type { MapFocusSegment, RouteLeg, RouteOption, StreetSegmentResult } from "@/lib/types";
 import { RideLineBadges } from "./RouteCard";
+
+interface LatLonPoint {
+  lat: number;
+  lon: number;
+}
 
 interface RouteDetailSheetProps {
   routes: RouteOption[];
   selectedIdx: number;
   originLabel: string;
   destLabel: string;
+  originCoords: LatLonPoint;
+  destCoords: LatLonPoint;
   streetBySlot: Record<string, StreetSegmentResult | null>;
+  focusedSegmentId?: string | null;
+  onFocusSegment?: (seg: MapFocusSegment | null) => void;
   onSelectOption: (idx: number) => void;
   onClose: () => void;
+}
+
+function buildGoogleMapsDirHref(
+  from: LatLonPoint,
+  to: LatLonPoint,
+  isOjol: boolean
+): string {
+  const params = new URLSearchParams({
+    api: "1",
+    origin: `${from.lat.toFixed(6)},${from.lon.toFixed(6)}`,
+    destination: `${to.lat.toFixed(6)},${to.lon.toFixed(6)}`,
+    travelmode: isOjol ? "driving" : "walking",
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
 interface TimeSegment {
@@ -92,7 +118,7 @@ function PlaceNodeRow({
   trailing?: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[52px_22px_1fr] gap-x-2.5 items-center">
+    <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
       <div />
       <div className="flex justify-center">
         <span
@@ -117,6 +143,9 @@ function AccessConnectorRow({
   title,
   distanceLabel,
   roadNames,
+  gmapsHref = null,
+  isFocused = false,
+  onFocus,
 }: {
   mins: number;
   isOjol: boolean;
@@ -125,6 +154,9 @@ function AccessConnectorRow({
   title: string;
   distanceLabel: string;
   roadNames: string[];
+  gmapsHref?: string | null;
+  isFocused?: boolean;
+  onFocus?: () => void;
 }) {
   const railColor = isOjol
     ? "#16a34a"
@@ -138,7 +170,28 @@ function AccessConnectorRow({
     : "bg-hud-inset border-hud-border text-hud-ink";
 
   return (
-    <div className="grid grid-cols-[52px_22px_1fr] gap-x-2.5 items-stretch">
+    <div
+      role={onFocus ? "button" : undefined}
+      tabIndex={onFocus ? 0 : undefined}
+      aria-pressed={onFocus ? isFocused : undefined}
+      onClick={onFocus}
+      onKeyDown={(e) => {
+        if (onFocus && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onFocus();
+        }
+      }}
+      title={onFocus ? "Klik untuk zoom segmen ini di peta" : undefined}
+      className={`grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-stretch transition-colors ${
+        onFocus ? "cursor-pointer rounded-xl px-1 -mx-1" : ""
+      } ${
+        isFocused
+          ? "ring-2 ring-hud-cyan bg-sky-50/70"
+          : onFocus
+          ? "hover:bg-slate-50"
+          : ""
+      }`}
+    >
       <div className="text-right text-xs font-bold text-hud-muted tabular-nums self-center">
         {mins} mnt
       </div>
@@ -147,7 +200,7 @@ function AccessConnectorRow({
       </div>
       <div className="py-1 flex flex-wrap items-center gap-1.5 min-w-0">
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold tabular-nums ${pillStyle}`}
+          className={`inline-flex flex-wrap items-center gap-1.5 max-w-full px-2.5 py-1 rounded-lg border text-xs font-semibold tabular-nums ${pillStyle}`}
         >
           {isOjol ? (
             <Bike className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -162,10 +215,27 @@ function AccessConnectorRow({
             {bridgeLabel}
           </span>
         )}
+        {gmapsHref && (
+          <a
+            href={gmapsHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            title={`Buka panduan ${isOjol ? "ojol" : "jalan kaki"} di Google Maps`}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition-colors shrink-0 ${
+              isOjol
+                ? "bg-white border-green-600 text-green-800 hover:bg-green-600 hover:text-white"
+                : "bg-white border-sky-300 text-hud-cyan-deep hover:bg-hud-cyan hover:text-white"
+            }`}
+          >
+            <span>Google Maps</span>
+            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+          </a>
+        )}
         {roadNames.slice(0, 2).map((road, idx) => (
           <span
             key={`${road}-${idx}`}
-            className="px-2 py-0.5 rounded bg-slate-100 text-xs text-hud-muted truncate max-w-[190px]"
+            className="px-2 py-0.5 rounded bg-slate-100 text-xs text-hud-muted truncate max-w-[155px] sm:max-w-[190px]"
           >
             {road}
           </span>
@@ -180,10 +250,15 @@ export function RouteDetailSheet({
   selectedIdx,
   originLabel,
   destLabel,
+  originCoords,
+  destCoords,
   streetBySlot,
+  focusedSegmentId = null,
+  onFocusSegment,
   onSelectOption,
   onClose,
 }: RouteDetailSheetProps) {
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const option = routes[selectedIdx] ?? routes[0];
   const { fare, return_check: retCheck } = option;
 
@@ -279,16 +354,35 @@ export function RouteDetailSheet({
       ? "Langsung"
       : `${option.transit_route.transfers}x pindah`;
 
+  const toggleFocus = (seg: MapFocusSegment) => {
+    if (!onFocusSegment) return;
+    const willFocus = focusedSegmentId !== seg.id;
+    if (willFocus) {
+      setMobileExpanded(false);
+    }
+    onFocusSegment(willFocus ? seg : null);
+  };
+
   return (
     <section
       aria-label="Visualisasi detail rute perjalanan"
-      className="fixed inset-x-0 bottom-0 h-[56dvh] rounded-t-2xl border-t border-slate-200 md:inset-y-0 md:left-0 md:right-auto md:w-1/2 md:min-w-[440px] md:max-w-[680px] md:rounded-none md:h-dvh md:border-t-0 md:border-r bg-white/98 backdrop-blur-md shadow-2xl z-30 flex flex-col"
+      className={`fixed inset-x-0 bottom-0 ${
+        mobileExpanded ? "h-[86dvh]" : "h-[54dvh]"
+      } transition-[height] duration-200 md:transition-none rounded-t-2xl border-t border-slate-200 md:inset-y-0 md:left-0 md:right-auto md:w-1/2 md:min-w-[440px] md:max-w-[680px] md:rounded-none md:h-dvh md:border-t-0 md:border-r bg-white/98 backdrop-blur-md shadow-2xl z-30 flex flex-col`}
     >
-      {/* Mobile Bottom Sheet Pill Handle */}
-      <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2 mb-0.5 md:hidden shrink-0" />
+      {/* Mobile Bottom Sheet Interactive Pill Handle */}
+      <button
+        type="button"
+        onClick={() => setMobileExpanded((v) => !v)}
+        aria-expanded={mobileExpanded}
+        aria-label={mobileExpanded ? "Perkecil panel detail rute" : "Perluas panel detail rute"}
+        className="md:hidden w-full pt-2 pb-1 flex justify-center shrink-0 cursor-pointer"
+      >
+        <span className="w-10 h-1.5 rounded-full bg-slate-300" aria-hidden="true" />
+      </button>
 
       {/* Sticky Header */}
-      <div className="px-4 py-3 border-b border-slate-200 shrink-0 space-y-2.5 bg-white md:rounded-none rounded-t-2xl">
+      <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 shrink-0 space-y-2.5 bg-white md:rounded-none rounded-t-2xl">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
@@ -296,7 +390,8 @@ export function RouteDetailSheet({
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer transition-colors shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Daftar rute</span>
+            <span className="hidden sm:inline">Daftar rute</span>
+            <span className="sm:hidden">Rute</span>
           </button>
 
           <div className="flex items-center gap-1 overflow-x-auto slim-scroll">
@@ -316,14 +411,30 @@ export function RouteDetailSheet({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup detail rute"
-            className="p-1.5 rounded-lg bg-hud-inset border border-hud-border text-hud-muted hover:text-hud-ink hover:border-slate-400 cursor-pointer transition-colors shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileExpanded((v) => !v)}
+              aria-expanded={mobileExpanded}
+              aria-label={mobileExpanded ? "Perkecil panel" : "Perluas panel"}
+              className="md:hidden p-1.5 rounded-lg bg-hud-inset border border-hud-border text-hud-muted hover:text-hud-ink cursor-pointer transition-colors shrink-0"
+            >
+              {mobileExpanded ? (
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup detail rute"
+              className="p-1.5 rounded-lg bg-hud-inset border border-hud-border text-hud-muted hover:text-hud-ink hover:border-slate-400 cursor-pointer transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Compact A -> B Strip */}
@@ -341,10 +452,10 @@ export function RouteDetailSheet({
       </div>
 
       {/* Scrollable Visual Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto slim-scroll p-4 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto slim-scroll p-3 sm:p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3.5 sm:space-y-4">
         {/* 1. Visual KPI Tiles */}
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2.5 space-y-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="col-span-2 sm:col-span-1 rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2 sm:py-2.5 space-y-0.5">
             <div className="text-xs font-semibold text-emerald-900">Tarif</div>
             <div className="font-display text-base sm:text-lg font-bold text-hud-navy tabular-nums leading-tight">
               {fareText}
@@ -435,8 +546,21 @@ export function RouteDetailSheet({
         )}
 
         {/* 3. Metro-Style Vertical Transit Line Diagram */}
-        <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-0">
-          <div className="text-xs font-bold text-hud-navy mb-2">Diagram Jalur &amp; Stasiun</div>
+        <div className="rounded-xl bg-white border border-slate-200 p-3 sm:p-3.5 space-y-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="text-xs font-bold text-hud-navy">Diagram Jalur &amp; Stasiun</span>
+            {focusedSegmentId ? (
+              <button
+                type="button"
+                onClick={() => onFocusSegment?.(null)}
+                className="px-2 py-0.5 rounded-full bg-hud-cyan-tint border border-sky-300 text-xs font-bold text-hud-cyan-deep hover:bg-hud-cyan hover:text-white transition-colors cursor-pointer"
+              >
+                Lihat seluruh rute
+              </button>
+            ) : (
+              <span className="text-xs text-hud-muted">Klik segmen untuk zoom di peta</span>
+            )}
+          </div>
 
           {option.direct_walk_only ? (
             <>
@@ -445,6 +569,19 @@ export function RouteDetailSheet({
                 const seg = streetBySlot["direct-walk"];
                 const mins = Math.round(seg ? seg.duration_min : option.direct_walk_min ?? 1);
                 const dist = formatDistance(seg ? seg.distance_m : option.direct_walk_m ?? 0);
+                const focusSeg: MapFocusSegment = {
+                  id: "direct-walk",
+                  label: "Jalan kaki langsung",
+                  color: "#0284c7",
+                  dashed: true,
+                  coordinates:
+                    seg?.geometry && seg.geometry.length >= 2
+                      ? seg.geometry
+                      : [
+                          [originCoords.lon, originCoords.lat],
+                          [destCoords.lon, destCoords.lat],
+                        ],
+                };
                 return (
                   <AccessConnectorRow
                     mins={mins}
@@ -453,6 +590,9 @@ export function RouteDetailSheet({
                     title="Jalan kaki langsung"
                     distanceLabel={dist}
                     roadNames={seg?.street_names ?? []}
+                    gmapsHref={buildGoogleMapsDirHref(originCoords, destCoords, false)}
+                    isFocused={focusedSegmentId === focusSeg.id}
+                    onFocus={() => toggleFocus(focusSeg)}
                   />
                 );
               })()}
@@ -465,6 +605,19 @@ export function RouteDetailSheet({
                 const seg = streetBySlot["direct-ojol"];
                 const mins = Math.round(seg ? seg.duration_min : option.total_mid);
                 const dist = formatDistance(seg ? seg.distance_m : option.direct_walk_m ?? 0);
+                const focusSeg: MapFocusSegment = {
+                  id: "direct-ojol",
+                  label: "Ojol langsung",
+                  color: "#16a34a",
+                  dashed: true,
+                  coordinates:
+                    seg?.geometry && seg.geometry.length >= 2
+                      ? seg.geometry
+                      : [
+                          [originCoords.lon, originCoords.lat],
+                          [destCoords.lon, destCoords.lat],
+                        ],
+                };
                 return (
                   <AccessConnectorRow
                     mins={mins}
@@ -472,6 +625,9 @@ export function RouteDetailSheet({
                     title="Ojol langsung (estimasi)"
                     distanceLabel={dist}
                     roadNames={seg?.street_names ?? []}
+                    gmapsHref={buildGoogleMapsDirHref(originCoords, destCoords, true)}
+                    isFocused={focusedSegmentId === focusSeg.id}
+                    onFocus={() => toggleFocus(focusSeg)}
                   />
                 );
               })()}
@@ -491,6 +647,19 @@ export function RouteDetailSheet({
                     seg ? seg.duration_min : isOjol ? fm.ojol_min : fm.walk_min
                   );
                   const dist = seg ? formatDistance(seg.distance_m) : formatDistance(fm.walk_m);
+                  const focusSeg: MapFocusSegment = {
+                    id: "first-mile",
+                    label: isOjol ? "Ojol ke halte" : "Jalan ke halte",
+                    color: isOjol ? "#16a34a" : "#d97706",
+                    dashed: true,
+                    coordinates:
+                      seg?.geometry && seg.geometry.length >= 2
+                        ? seg.geometry
+                        : [
+                            [originCoords.lon, originCoords.lat],
+                            [fm.stop.lon, fm.stop.lat],
+                          ],
+                  };
                   return (
                     <AccessConnectorRow
                       mins={mins}
@@ -498,6 +667,13 @@ export function RouteDetailSheet({
                       title={isOjol ? "Ojol ke halte (estimasi)" : "Jalan ke halte"}
                       distanceLabel={dist}
                       roadNames={seg?.street_names ?? []}
+                      gmapsHref={buildGoogleMapsDirHref(
+                        originCoords,
+                        { lat: fm.stop.lat, lon: fm.stop.lon },
+                        isOjol
+                      )}
+                      isFocused={focusedSegmentId === focusSeg.id}
+                      onFocus={() => toggleFocus(focusSeg)}
                     />
                   );
                 })()}
@@ -528,6 +704,30 @@ export function RouteDetailSheet({
                       nl !== "jpo / skybridge integrasi"
                     );
                   });
+                  const gmapsHref =
+                    !isSkybridge && leg.coords.length >= 2
+                      ? buildGoogleMapsDirHref(
+                          { lat: leg.coords[0][0], lon: leg.coords[0][1] },
+                          {
+                            lat: leg.coords[leg.coords.length - 1][0],
+                            lon: leg.coords[leg.coords.length - 1][1],
+                          },
+                          false
+                        )
+                      : null;
+                  const fallbackCoords = leg.coords.map(
+                    ([lat, lon]) => [lon, lat] as [number, number]
+                  );
+                  const focusSeg: MapFocusSegment = {
+                    id: `transfer-${legIdx}`,
+                    label: `Pindah ke ${leg.to_name}`,
+                    color: isSkybridge ? "#0284c7" : "#d97706",
+                    dashed: true,
+                    coordinates:
+                      seg?.geometry && seg.geometry.length >= 2
+                        ? seg.geometry
+                        : fallbackCoords,
+                  };
                   return (
                     <AccessConnectorRow
                       key={`transfer-${legIdx}`}
@@ -537,6 +737,9 @@ export function RouteDetailSheet({
                       title={`Pindah ke ${leg.to_name}`}
                       distanceLabel={dist}
                       roadNames={roadNames}
+                      gmapsHref={gmapsHref}
+                      isFocused={focusedSegmentId === focusSeg.id}
+                      onFocus={() => toggleFocus(focusSeg)}
                     />
                   );
                 }
@@ -544,10 +747,24 @@ export function RouteDetailSheet({
                 const legColor = leg.color || "#0284c7";
                 const rideMin = Math.max(1, Math.round(leg.ride_min));
                 const isEstimated = leg.conf === "estimated";
+                const rideFocusSeg: MapFocusSegment = {
+                  id: `ride-${legIdx}`,
+                  label:
+                    leg.display_line_name ||
+                    leg.line_name ||
+                    formatModeLabel(leg.mode),
+                  color: legColor,
+                  dashed: false,
+                  coordinates:
+                    leg.geometry && leg.geometry.length >= 2
+                      ? leg.geometry
+                      : leg.coords.map(([lat, lon]) => [lon, lat] as [number, number]),
+                };
+                const isRideFocused = focusedSegmentId === rideFocusSeg.id;
                 return (
                   <React.Fragment key={`ride-${legIdx}`}>
                     {/* Boarding Node */}
-                    <div className="grid grid-cols-[52px_22px_1fr] gap-x-2.5 items-center">
+                    <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
                       <div />
                       <div className="flex justify-center">
                         <span
@@ -567,7 +784,7 @@ export function RouteDetailSheet({
                     </div>
 
                     {/* Solid Rail + Visual Leg Card */}
-                    <div className="grid grid-cols-[52px_22px_1fr] gap-x-2.5 items-stretch">
+                    <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-stretch">
                       <div className="text-right text-xs font-bold text-hud-navy tabular-nums self-center">
                         {rideMin} mnt
                       </div>
@@ -578,7 +795,24 @@ export function RouteDetailSheet({
                         />
                       </div>
                       <div className="py-1 min-w-0">
-                        <div className="rounded-xl bg-hud-inset/80 border border-slate-200 px-3 py-2 space-y-1.5">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={isRideFocused}
+                          onClick={() => toggleFocus(rideFocusSeg)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              toggleFocus(rideFocusSeg);
+                            }
+                          }}
+                          title="Klik untuk zoom jalur ini di peta"
+                          className={`rounded-xl border px-3 py-2 space-y-1.5 cursor-pointer transition-colors ${
+                            isRideFocused
+                              ? "border-hud-cyan ring-2 ring-hud-cyan/30 bg-sky-50/70"
+                              : "bg-hud-inset/80 border-slate-200 hover:border-hud-cyan/70"
+                          }`}
+                        >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <RideLineBadges leg={leg} />
                             {leg.alt_lines.length > 1 && (
@@ -614,7 +848,7 @@ export function RouteDetailSheet({
                     </div>
 
                     {/* Alighting Node */}
-                    <div className="grid grid-cols-[52px_22px_1fr] gap-x-2.5 items-center">
+                    <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
                       <div />
                       <div className="flex justify-center">
                         <span
@@ -643,6 +877,19 @@ export function RouteDetailSheet({
                     seg ? seg.duration_min : isOjol ? lm.ojol_min : lm.walk_min
                   );
                   const dist = seg ? formatDistance(seg.distance_m) : formatDistance(lm.walk_m);
+                  const focusSeg: MapFocusSegment = {
+                    id: "last-mile",
+                    label: isOjol ? "Ojol ke tujuan" : "Jalan ke tujuan",
+                    color: isOjol ? "#16a34a" : "#d97706",
+                    dashed: true,
+                    coordinates:
+                      seg?.geometry && seg.geometry.length >= 2
+                        ? seg.geometry
+                        : [
+                            [lm.stop.lon, lm.stop.lat],
+                            [destCoords.lon, destCoords.lat],
+                          ],
+                  };
                   return (
                     <AccessConnectorRow
                       mins={mins}
@@ -650,6 +897,13 @@ export function RouteDetailSheet({
                       title={isOjol ? "Ojol ke tujuan (estimasi)" : "Jalan ke tujuan"}
                       distanceLabel={dist}
                       roadNames={seg?.street_names ?? []}
+                      gmapsHref={buildGoogleMapsDirHref(
+                        { lat: lm.stop.lat, lon: lm.stop.lon },
+                        destCoords,
+                        isOjol
+                      )}
+                      isFocused={focusedSegmentId === focusSeg.id}
+                      onFocus={() => toggleFocus(focusSeg)}
                     />
                   );
                 })()}
@@ -701,28 +955,28 @@ export function RouteDetailSheet({
           {fare.jaklingko_applied ? (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-hud-cyan-tint border border-sky-300 text-xs font-semibold text-hud-cyan-deep w-full">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
+              <span className="leading-snug">
                 Tarif Integrasi aktif · hemat {formatRupiah(fare.jaklingko_savings)}
               </span>
             </div>
           ) : fare.jaklingko_eligible ? (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-xs font-semibold text-hud-cyan-deep w-full">
               <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
+              <span className="leading-snug">
                 Bisa hemat {formatRupiah(fare.jaklingko_savings)} jika Integrasi aktif
               </span>
             </div>
           ) : fare.jaklingko_blocked_non_brt_tap_out ? (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-dashed border-amber-400 text-xs font-semibold text-amber-950 w-full">
               <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
+              <span className="leading-snug">
                 Tarif Integrasi nonaktif (tap-out Non-BRT)
               </span>
             </div>
           ) : fare.jaklingko_expired_180 ? (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-dashed border-amber-400 text-xs font-semibold text-amber-950 w-full">
               <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Tarif Integrasi hangus (&gt; 180 mnt)</span>
+              <span className="leading-snug">Tarif Integrasi hangus (&gt; 180 mnt)</span>
             </div>
           ) : null}
         </div>

@@ -176,7 +176,7 @@ export function LandingPage() {
   const linesCount = meta?.lines_count ?? 222;
 
   return (
-    <div className="min-h-dvh bg-[#f4f8fc] text-hud-ink flex flex-col">
+    <div className="min-h-dvh bg-[#f4f8fc] text-hud-ink flex flex-col overflow-x-clip">
       <PreloaderOverlay visible={showPreloader} stopsCount={meta?.stops_count ?? 7462} />
 
       {/* Top Sticky Navbar */}
@@ -211,12 +211,27 @@ export function LandingPage() {
             </Link>
           </div>
         </div>
+
+        <nav
+          aria-label="Navigasi cepat mobile"
+          className="md:hidden border-t border-slate-100 bg-white/95 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-bold text-hud-muted"
+        >
+          <a href="#kalkulator" className="shrink-0 hover:text-hud-navy transition-colors">
+            Kalkulator Tarif
+          </a>
+          <a href="#berita" className="shrink-0 hover:text-hud-navy transition-colors">
+            Berita &amp; Info
+          </a>
+          <a href="#tarif" className="shrink-0 hover:text-hud-navy transition-colors">
+            Tarif &amp; Moda
+          </a>
+        </nav>
       </header>
 
       <main className="flex-1">
         {/* Hero: Mau bepergian sekarang? */}
         <section className="relative border-b border-slate-200 bg-gradient-to-b from-[#eaf2fa] via-[#f4f8fc] to-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
               <div className="space-y-3">
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-hud-navy leading-[1.12] tracking-tight">
@@ -230,7 +245,7 @@ export function LandingPage() {
 
               {/* Quick Route Launcher Card */}
               <div className="rounded-2xl bg-white border border-slate-200 shadow-xl p-4 sm:p-5 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-bold text-hud-navy">
                     Mau ke mana sekarang?
                   </span>
@@ -295,21 +310,21 @@ export function LandingPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-3 py-2.5">
-                  <strong className="block font-display text-xl font-bold text-hud-cyan-bright tabular-nums">
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-2.5 sm:px-3 py-2 sm:py-2.5">
+                  <strong className="block font-display text-lg sm:text-xl font-bold text-hud-cyan-bright tabular-nums leading-tight">
                     {stopsCount.toLocaleString("id-ID")}
                   </strong>
                   <span className="text-xs text-slate-300">Halte &amp; Stasiun</span>
                 </div>
-                <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-3 py-2.5">
-                  <strong className="block font-display text-xl font-bold text-white tabular-nums">
+                <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-2.5 sm:px-3 py-2 sm:py-2.5">
+                  <strong className="block font-display text-lg sm:text-xl font-bold text-white tabular-nums leading-tight">
                     {linesCount.toLocaleString("id-ID")}
                   </strong>
                   <span className="text-xs text-slate-300">Koridor Aktif</span>
                 </div>
-                <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-3 py-2.5">
-                  <strong className="block font-display text-xl font-bold text-emerald-400 tabular-nums">
+                <div className="rounded-xl bg-slate-800/80 border border-slate-700 px-2.5 sm:px-3 py-2 sm:py-2.5">
+                  <strong className="block font-display text-lg sm:text-xl font-bold text-emerald-400 tabular-nums leading-tight">
                     180
                   </strong>
                   <span className="text-xs text-slate-300">Skybridge/JPO</span>
@@ -338,7 +353,7 @@ export function LandingPage() {
               </div>
 
               <div className="rounded-xl bg-slate-800/75 border border-slate-700 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-emerald-300">Prioritas Termurah Dulu</span>
                   <span className="font-bold text-slate-200 tabular-nums">
                     Integrasi maks Rp10.000
@@ -406,9 +421,9 @@ export function LandingPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Featured Lead Article */}
               {featuredNews && (
-                <article className="lg:col-span-5 rounded-2xl bg-white border border-hud-border shadow-sm p-6 flex flex-col justify-between gap-5">
+                <article className="lg:col-span-5 rounded-2xl bg-white border border-hud-border shadow-sm p-4 sm:p-6 flex flex-col justify-between gap-5">
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="px-2.5 py-0.5 rounded-full bg-hud-cyan-tint text-hud-cyan-deep font-bold">
                         {featuredNews.category}
                       </span>
@@ -426,7 +441,7 @@ export function LandingPage() {
                     </p>
                   </div>
 
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-hud-muted">
                       {featuredNews.source}
                     </span>
@@ -616,7 +631,7 @@ export function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-hud-muted">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-hud-muted">
           <div className="flex items-center gap-2 font-semibold text-hud-ink">
             <GoTransitMark className="w-5 h-5" />
             <span>GoTransit — Panduan Transportasi Umum Jabodetabek</span>
@@ -661,11 +676,11 @@ export function LandingPage() {
           aria-modal="true"
           aria-labelledby="article-modal-title"
           onClick={() => setReadingArticle(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/35 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-gotransit-fade-up w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[85dvh] overflow-y-auto slim-scroll"
+            className="animate-gotransit-fade-up w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 sm:p-6 space-y-4 max-h-[85dvh] overflow-y-auto slim-scroll"
           >
             <div className="flex items-center justify-between gap-3">
               <span className="px-2.5 py-0.5 rounded-full bg-hud-cyan-tint text-hud-cyan-deep text-xs font-bold">
@@ -699,7 +714,7 @@ export function LandingPage() {
               ))}
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setReadingArticle(null)}

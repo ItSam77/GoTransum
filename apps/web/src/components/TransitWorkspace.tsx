@@ -9,6 +9,7 @@ import { fetchMeta, fetchReverse, fetchRoutes, fetchStreetBatch } from "@/lib/ap
 import { formatRange, formatRupiah, formatRupiahRange } from "@/lib/format";
 import type {
   GeoPoint,
+  MapFocusSegment,
   MetaResponse,
   RouteOption,
   RouteResponse,
@@ -64,13 +65,13 @@ export function TransitWorkspace() {
 
   const [departTime, setDepartTime] = useState("10:00");
   const [dayType, setDayType] = useState("weekday");
-  const [period, setPeriod] = useState("auto");
   const [useIntegration, setUseIntegration] = useState(true);
   const [preferOjolShortWalk, setPreferOjolShortWalk] = useState(false);
 
   const [mobileView, setMobileView] = useState<"list" | "map">("list");
   const [hudExpanded, setHudExpanded] = useState(true);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [focusedSegment, setFocusedSegment] = useState<MapFocusSegment | null>(null);
 
   const [origin, setOrigin] = useState<GeoPoint | null>(initialOrigin);
   const [dest, setDest] = useState<GeoPoint | null>(initialDest);
@@ -80,6 +81,10 @@ export function TransitWorkspace() {
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeResp, setRouteResp] = useState<RouteResponse | null>(null);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
+
+  useEffect(() => {
+    setFocusedSegment(null);
+  }, [detailOpen, selectedRouteIdx, origin, dest]);
 
   const [streetSegments, setStreetSegments] = useState<Record<string, StreetSegmentResult | null>>({});
   const [streetLoading, setStreetLoading] = useState(false);
@@ -155,7 +160,7 @@ export function TransitWorkspace() {
         dest,
         depart_time: departTime,
         day_type: dayType,
-        period,
+        period: "auto",
         use_integration: useIntegration,
         prefer_ojol_short_walk: preferOjolShortWalk,
         max_routes: 3,
@@ -178,7 +183,7 @@ export function TransitWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
-  }, [origin, dest, departTime, dayType, period, useIntegration, preferOjolShortWalk]);
+  }, [origin, dest, departTime, dayType, useIntegration, preferOjolShortWalk]);
 
   const activeRoute: RouteOption | null = useMemo(() => {
     if (!routeResp || routeResp.routes.length === 0) return null;
@@ -399,6 +404,7 @@ export function TransitWorkspace() {
           mobileActive={mobileView === "map"}
           hudExpanded={showPanel && hudExpanded && !showDetailSheet}
           detailOpen={showDetailSheet}
+          focusedSegment={showDetailSheet ? focusedSegment : null}
           onMapReady={() => setMapReady(true)}
           onMapPick={(mode, lat, lon) => {
             const accepted = setPointWithReverse(mode, lat, lon);
@@ -477,7 +483,7 @@ export function TransitWorkspace() {
 
       {/* Floating Single Maps Search Pill when exploring the map without active A/B */}
       {showFloatingSearchPill && (
-        <div className="fixed top-3 left-3 right-28 md:right-auto md:w-[448px] z-20 flex items-center gap-2">
+        <div className="fixed top-3 left-2.5 right-[6.25rem] sm:left-3 sm:right-28 md:right-auto md:w-[448px] z-20 flex items-center gap-1.5 sm:gap-2">
           <Link
             href="/"
             title="Kembali ke Beranda & Berita GoTransit"
@@ -490,7 +496,7 @@ export function TransitWorkspace() {
           <button
             type="button"
             onClick={() => setWelcomeStep("dest")}
-            className="flex-1 maps-surface rounded-full px-3.5 py-2 flex items-center gap-2.5 text-left hover:border-hud-cyan transition-colors cursor-pointer min-w-0"
+            className="flex-1 maps-surface rounded-full px-3 sm:px-3.5 py-2 flex items-center gap-2 sm:gap-2.5 text-left hover:border-hud-cyan transition-colors cursor-pointer min-w-0"
           >
             <GoTransitMark className="w-6 h-6 shrink-0" />
             <span className="text-xs sm:text-[0.8125rem] font-semibold text-hud-muted truncate flex-1">
@@ -531,7 +537,7 @@ export function TransitWorkspace() {
       {showPanel && !pickMode && !showDetailSheet && (
         <aside
           aria-label="Panel navigasi dan rekomendasi rute GoTransit"
-          className={`fixed inset-x-2 top-2 bottom-16 md:inset-x-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 z-20 flex-col gap-2.5 pointer-events-none ${
+          className={`fixed inset-0 bg-[#f4f8fc]/65 backdrop-blur-md px-3 pt-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] pointer-events-auto md:inset-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 md:bg-transparent md:backdrop-blur-none md:p-0 md:pointer-events-none z-[25] md:z-20 flex-col gap-2.5 ${
             mobileView === "list"
               ? hudExpanded
                 ? "flex"
@@ -550,8 +556,6 @@ export function TransitWorkspace() {
               onDepartTimeChange={setDepartTime}
               dayType={dayType}
               onDayTypeChange={setDayType}
-              period={period}
-              onPeriodChange={setPeriod}
               useIntegration={useIntegration}
               onUseIntegrationChange={setUseIntegration}
               latencyMs={lastLatencyMs}
@@ -600,6 +604,7 @@ export function TransitWorkspace() {
               }}
               onRestartWelcome={handleRestartWelcome}
               onCollapseHud={() => setHudExpanded(false)}
+              hasRoutes={Boolean(routeResp && routeResp.routes.length > 0)}
             />
           </div>
 
@@ -629,52 +634,78 @@ export function TransitWorkspace() {
                 perjalanan.
               </div>
             ) : (
-              <>
+              <div className="flex flex-col gap-2.5 pb-1">
                 {compareMetrics && (
-                  <div className="maps-surface rounded-2xl p-3.5 space-y-2">
-                    <div className="text-xs font-bold text-hud-muted truncate">
-                      Perbandingan Biaya ({origin.label} → {dest.label})
+                  <div className="order-1">
+                    {/* Compact 1-bar summary on mobile */}
+                    <div className="md:hidden rounded-xl bg-white border border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                      <div className="flex items-center gap-2 flex-wrap tabular-nums">
+                        <span className="font-extrabold text-emerald-900">
+                          Transit {formatRupiahRange(compareMetrics.minLow, compareMetrics.maxHigh)}
+                        </span>
+                        <span className="text-hud-muted">
+                          vs Ojol{" "}
+                          <strong className="text-green-800">
+                            {formatRupiahRange(
+                              routeResp.direct_ojol.fare_low,
+                              routeResp.direct_ojol.fare_high
+                            )}
+                          </strong>
+                        </span>
+                      </div>
+                      {compareMetrics.saveLow > 1000 && (
+                        <span className="px-2 py-0.5 rounded-full bg-hud-cyan-tint text-hud-cyan-deep font-bold tabular-nums">
+                          Hemat {formatRupiah(compareMetrics.saveLow)}
+                        </span>
+                      )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-xl bg-emerald-50/85 border border-emerald-300 px-3 py-2">
-                        <span className="block text-xs text-emerald-900 font-semibold">
-                          Transit ({routeResp.routes.length} opsi)
-                        </span>
-                        <strong className="block text-sm font-extrabold text-emerald-950 tabular-nums">
-                          {formatRupiahRange(compareMetrics.minLow, compareMetrics.maxHigh)}
-                        </strong>
-                        <span className="block text-xs text-emerald-800 tabular-nums">
-                          {formatRange(
-                            compareMetrics.fastest.total_low,
-                            compareMetrics.fastest.total_high
-                          )}
-                        </span>
+
+                    {/* Full comparison card on desktop */}
+                    <div className="hidden md:block maps-surface rounded-2xl p-3.5 space-y-2">
+                      <div className="text-xs font-bold text-hud-muted truncate">
+                        Perbandingan Biaya ({origin.label} → {dest.label})
                       </div>
-                      <div className="rounded-xl bg-green-50/70 border border-dashed border-green-600 px-3 py-2">
-                        <span className="block text-xs text-green-900 font-semibold">
-                          Ojol Langsung (est.)
-                        </span>
-                        <strong className="block text-sm font-extrabold text-green-950 tabular-nums">
-                          {formatRupiahRange(
-                            routeResp.direct_ojol.fare_low,
-                            routeResp.direct_ojol.fare_high
-                          )}
-                        </strong>
-                        <span className="block text-xs text-green-900 tabular-nums">
-                          ~{routeResp.direct_ojol.time_low}–{routeResp.direct_ojol.time_high} mnt ·{" "}
-                          {routeResp.direct_ojol.dist_km} km
-                        </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-xl bg-emerald-50/85 border border-emerald-300 px-3 py-2">
+                          <span className="block text-xs text-emerald-900 font-semibold">
+                            Transit ({routeResp.routes.length} opsi)
+                          </span>
+                          <strong className="block text-sm font-extrabold text-emerald-950 tabular-nums">
+                            {formatRupiahRange(compareMetrics.minLow, compareMetrics.maxHigh)}
+                          </strong>
+                          <span className="block text-xs text-emerald-800 tabular-nums">
+                            {formatRange(
+                              compareMetrics.fastest.total_low,
+                              compareMetrics.fastest.total_high
+                            )}
+                          </span>
+                        </div>
+                        <div className="rounded-xl bg-green-50/70 border border-dashed border-green-600 px-3 py-2">
+                          <span className="block text-xs text-green-900 font-semibold">
+                            Ojol Langsung (est.)
+                          </span>
+                          <strong className="block text-sm font-extrabold text-green-950 tabular-nums">
+                            {formatRupiahRange(
+                              routeResp.direct_ojol.fare_low,
+                              routeResp.direct_ojol.fare_high
+                            )}
+                          </strong>
+                          <span className="block text-xs text-green-900 tabular-nums">
+                            ~{routeResp.direct_ojol.time_low}–{routeResp.direct_ojol.time_high} mnt ·{" "}
+                            {routeResp.direct_ojol.dist_km} km
+                          </span>
+                        </div>
                       </div>
+                      {compareMetrics.saveLow > 1000 && (
+                        <div className="text-xs text-hud-cyan-deep font-bold">
+                          Hemat minimal{" "}
+                          <strong className="tabular-nums">
+                            {formatRupiah(compareMetrics.saveLow)}
+                          </strong>{" "}
+                          dibanding ojol langsung
+                        </div>
+                      )}
                     </div>
-                    {compareMetrics.saveLow > 1000 && (
-                      <div className="text-xs text-hud-cyan-deep font-bold">
-                        Hemat minimal{" "}
-                        <strong className="tabular-nums">
-                          {formatRupiah(compareMetrics.saveLow)}
-                        </strong>{" "}
-                        dibanding ojol langsung
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -682,7 +713,7 @@ export function TransitWorkspace() {
                   <div
                     role="group"
                     aria-label="Pilihan akses jarak 300 m sampai 750 m"
-                    className="maps-surface rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                    className="order-2 rounded-xl md:rounded-2xl bg-white md:maps-surface border border-slate-200 md:border-none px-3 md:px-3.5 py-2 md:py-2.5 flex items-center justify-between gap-2"
                   >
                     <span className="text-xs font-bold text-hud-muted">
                       Akses 300 m – 750 m:
@@ -716,15 +747,7 @@ export function TransitWorkspace() {
                   </div>
                 )}
 
-                <div className="rounded-xl bg-amber-50/90 border border-dashed border-amber-400 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 leading-snug">
-                  <Info className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    Jam &amp; durasi di atas hanyalah <strong>estimasi</strong>, bukan waktu pasti —
-                    bisa lebih cepat atau lebih lambat di lapangan.
-                  </span>
-                </div>
-
-                <div className="space-y-2.5 pb-1">
+                <div className="order-3 md:order-4 space-y-2.5">
                   {routeResp.routes.map((opt, idx) => (
                     <RouteCard
                       key={opt.signature + idx}
@@ -738,7 +761,15 @@ export function TransitWorkspace() {
                     />
                   ))}
                 </div>
-              </>
+
+                <div className="order-4 md:order-3 rounded-xl bg-amber-50/90 border border-dashed border-amber-400 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 leading-snug">
+                  <Info className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Jam &amp; durasi di atas hanyalah <strong>estimasi</strong>, bukan waktu pasti —
+                    bisa lebih cepat atau lebih lambat di lapangan.
+                  </span>
+                </div>
+              </div>
             )}
           </div>
         </aside>
@@ -751,7 +782,11 @@ export function TransitWorkspace() {
           selectedIdx={selectedRouteIdx}
           originLabel={origin.label}
           destLabel={dest.label}
+          originCoords={{ lat: origin.lat, lon: origin.lon }}
+          destCoords={{ lat: dest.lat, lon: dest.lon }}
           streetBySlot={streetSegments}
+          focusedSegmentId={focusedSegment?.id ?? null}
+          onFocusSegment={setFocusedSegment}
           onSelectOption={setSelectedRouteIdx}
           onClose={() => setDetailOpen(false)}
         />
@@ -762,12 +797,12 @@ export function TransitWorkspace() {
         <div
           role="group"
           aria-label="Ganti tampilan daftar rute atau peta"
-          className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-full bg-hud-navy text-white shadow-xl border border-slate-700"
+          className="md:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-full bg-hud-navy text-white shadow-xl border border-slate-700"
         >
           <button
             type="button"
             onClick={() => setMobileView("list")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
               mobileView === "list" ? "bg-hud-cyan text-white" : "text-slate-300"
             }`}
           >
@@ -779,7 +814,7 @@ export function TransitWorkspace() {
           <button
             type="button"
             onClick={() => setMobileView("map")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
               mobileView === "map" ? "bg-hud-cyan text-white" : "text-slate-300"
             }`}
           >

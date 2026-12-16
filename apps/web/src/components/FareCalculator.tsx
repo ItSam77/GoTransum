@@ -219,7 +219,7 @@ function StopOnlyInput({
           placeholder={placeholder}
           aria-label={roleLabel}
           autoComplete="off"
-          className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none"
+          className="w-full min-w-0 bg-transparent text-base sm:text-sm font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none"
         />
         {text && (
           <button
@@ -232,7 +232,7 @@ function StopOnlyInput({
               setOpen(false);
             }}
             aria-label={`Kosongkan ${roleLabel}`}
-            className="p-1 rounded text-hud-muted hover:text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
+            className="p-1.5 rounded text-hud-muted hover:text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -241,7 +241,7 @@ function StopOnlyInput({
           type="button"
           onClick={() => runStopSearch(text)}
           aria-label={`Cari ${roleLabel}`}
-          className="p-1 rounded text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"
+          className="p-1.5 rounded text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"
         >
           <Search className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -593,7 +593,7 @@ export function FareCalculator() {
                 <TransitRibbon route={activeOption.transit_route} />
               </div>
 
-              <div className="flex items-center gap-2.5 ml-auto shrink-0">
+              <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto sm:ml-auto shrink-0">
                 <span className="text-xs font-bold text-hud-muted tabular-nums">
                   {formatRange(activeOption.total_low, activeOption.total_high)}
                 </span>
@@ -620,7 +620,7 @@ export function FareCalculator() {
                 <div className="font-display text-2xl font-bold text-hud-navy tabular-nums">
                   {formatRupiah(cardComparison.regularCardTotal)}
                 </div>
-                <div className="text-xs text-hud-muted truncate">Tarif normal per moda</div>
+                <div className="text-xs text-hud-muted sm:truncate leading-snug">Tarif normal per moda</div>
               </div>
 
               {/* 2. Kartu Hak Integrasi */}
@@ -643,7 +643,7 @@ export function FareCalculator() {
                 <div className="font-display text-2xl font-bold text-hud-navy tabular-nums">
                   {formatRupiah(cardComparison.integrationCardTotal)}
                 </div>
-                <div className="text-xs font-semibold text-hud-cyan-deep truncate">
+                <div className="text-xs font-semibold text-hud-cyan-deep sm:truncate leading-snug">
                   {cardComparison.integrationStatus}
                 </div>
               </div>
@@ -675,7 +675,7 @@ export function FareCalculator() {
                   {formatRupiah(cardComparison.jaklingkoCardTotal)}
                 </div>
                 <div
-                  className={`text-xs font-semibold truncate ${
+                  className={`text-xs font-semibold sm:truncate leading-snug ${
                     cardComparison.beneficial ? "text-emerald-900" : "text-amber-950"
                   }`}
                 >

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Layers, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, Layers, RefreshCw } from "lucide-react";
 import { fetchNetworkLayer } from "@/lib/api";
 import {
   buildCartoVoyagerRasterStyle,
@@ -13,6 +13,7 @@ import {
 import { formatDistance, formatModeLabel, isLightHexColor } from "@/lib/format";
 import type {
   GeoPoint,
+  MapFocusSegment,
   RouteOption,
   StreetSegmentResult,
 } from "@/lib/types";
@@ -29,6 +30,7 @@ interface TransitMapProps {
   mobileActive: boolean;
   hudExpanded: boolean;
   detailOpen?: boolean;
+  focusedSegment?: MapFocusSegment | null;
   onMapReady?: () => void;
   onMapPick: (mode: "origin" | "dest", lat: number, lon: number) => void;
   onCustomPinMoved: (which: "origin" | "dest", lat: number, lon: number) => void;
@@ -46,6 +48,108 @@ const EMPTY_FC: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
   features: [],
 };
+
+function haversineSpanMeters(bounds: maplibregl.LngLatBounds): number {
+  const sw = bounds.getSouthWest();
+  const ne = bounds.getNorthEast();
+  const r = 6371000;
+  const dLat = ((ne.lat - sw.lat) * Math.PI) / 180;
+  const dLon = ((ne.lng - sw.lng) * Math.PI) / 180;
+  const lat1 = (sw.lat * Math.PI) / 180;
+  const lat2 = (ne.lat * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+function LegendItemsGrid() {
+  return (
+    <div className="hud-surface rounded-xl px-3 py-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs font-semibold text-hud-ink shadow-lg pointer-events-auto">
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#D62126]" />
+        KRL
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#E30613]" />
+        MRT
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#C2185B]" />
+        LRT JKT
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#0072BC]" />
+        LRT JB
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#2F489C]" />
+        TJ BRT
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#4CAC67]" />
+        Non-BRT
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#FFFF6D] ring-1 ring-slate-800/50" />
+        Transjabo
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="w-2.5 h-2.5 rounded-full bg-[#00609C]" />
+        JakLingko
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-4 border-t-2 border-dashed border-[#0284c7]" />
+        Skybridge/JPO
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-4 border-t-2 border-dashed border-[#d97706]" />
+        Jalan
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="w-4 border-t-2 border-dashed border-[#16a34a]" />
+        Ojol
+      </span>
+    </div>
+  );
+}
+
+function getFitPadding(
+  isDetailOpen: boolean,
+  isHudExpanded: boolean,
+  extraTight = false
+) {
+  const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
+  const pad = extraTight ? 16 : 0;
+  if (isDetailOpen) {
+    return isDesktop
+      ? {
+          top: 56 + pad,
+          bottom: 64 + pad,
+          left: Math.min(Math.round(window.innerWidth * 0.5), 680) + 28 + pad,
+          right: 40 + pad,
+        }
+      : {
+          top: 48 + pad,
+          bottom: Math.round(window.innerHeight * 0.54) + 20 + pad,
+          left: 24 + pad,
+          right: 24 + pad,
+        };
+  }
+  return isDesktop
+    ? {
+        top: 56 + pad,
+        bottom: 64 + pad,
+        left: (isHudExpanded ? 432 : 48) + pad,
+        right: 52 + pad,
+      }
+    : {
+        top: 72 + pad,
+        bottom: 96 + pad,
+        left: 28 + pad,
+        right: 28 + pad,
+      };
+}
 
 async function fetchStyleJson(
   url: string,
@@ -74,6 +178,7 @@ export default function TransitMap({
   mobileActive,
   hudExpanded,
   detailOpen = false,
+  focusedSegment = null,
   onMapReady,
   onMapPick,
   onCustomPinMoved,
@@ -93,6 +198,10 @@ export default function TransitMap({
   hudExpandedRef.current = hudExpanded;
   const detailOpenRef = useRef(detailOpen);
   detailOpenRef.current = detailOpen;
+  const focusedSegmentRef = useRef(focusedSegment);
+  focusedSegmentRef.current = focusedSegment;
+  const fullRouteBoundsRef = useRef<maplibregl.LngLatBounds | null>(null);
+  const hadFocusRef = useRef(false);
 
   const [showLines, setShowLines] = useState(true);
   const [showNonBrt, setShowNonBrt] = useState(false);
@@ -100,6 +209,7 @@ export default function TransitMap({
   const [showStops, setShowStops] = useState(false);
   const [useOsmBasemap, setUseOsmBasemap] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [styleReadySeq, setStyleReadySeq] = useState(0);
   const [basemapError, setBasemapError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
@@ -322,6 +432,7 @@ export default function TransitMap({
     ensureSource("jtg-route-transit");
     ensureSource("jtg-route-street");
     ensureSource("jtg-route-nodes");
+    ensureSource("jtg-focus-segment");
 
     if (!map.getLayer("jtg-net-mikrotrans-line")) {
       map.addLayer({
@@ -523,6 +634,51 @@ export default function TransitMap({
         },
       });
     }
+
+    if (!map.getLayer("jtg-focus-segment-halo")) {
+      map.addLayer({
+        id: "jtg-focus-segment-halo",
+        type: "line",
+        source: "jtg-focus-segment",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": 11,
+          "line-opacity": 0.92,
+        },
+      });
+    }
+
+    if (!map.getLayer("jtg-focus-segment-solid")) {
+      map.addLayer({
+        id: "jtg-focus-segment-solid",
+        type: "line",
+        source: "jtg-focus-segment",
+        filter: ["!=", ["get", "dashed"], true],
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 7,
+          "line-opacity": 1,
+        },
+      });
+    }
+
+    if (!map.getLayer("jtg-focus-segment-dashed")) {
+      map.addLayer({
+        id: "jtg-focus-segment-dashed",
+        type: "line",
+        source: "jtg-focus-segment",
+        filter: ["==", ["get", "dashed"], true],
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 5.5,
+          "line-dasharray": [2, 1.6],
+          "line-opacity": 1,
+        },
+      });
+    }
   }, [styleReadySeq]);
 
   useEffect(() => {
@@ -710,34 +866,84 @@ export default function TransitMap({
     streetSrc.setData({ type: "FeatureCollection", features: streetFeatures });
     nodesSrc.setData({ type: "FeatureCollection", features: nodeFeatures });
 
-    if (hasBounds) {
-      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
+    fullRouteBoundsRef.current = hasBounds ? bounds : null;
+
+    if (hasBounds && !focusedSegmentRef.current) {
       map.fitBounds(bounds, {
-        padding: detailOpenRef.current
-          ? isDesktop
-            ? {
-                top: 56,
-                bottom: 64,
-                left: Math.min(Math.round(window.innerWidth * 0.5), 680) + 28,
-                right: 40,
-              }
-            : {
-                top: 56,
-                bottom: Math.round(window.innerHeight * 0.56) + 24,
-                left: 36,
-                right: 36,
-              }
-          : {
-              top: isDesktop ? 56 : 136,
-              bottom: isDesktop ? 64 : 240,
-              left: isDesktop && hudExpandedRef.current ? 432 : 48,
-              right: 52,
-            },
+        padding: getFitPadding(detailOpenRef.current, hudExpandedRef.current, false),
         maxZoom: activeRoute?.direct_walk_only ? 16 : 15,
         duration: 450,
       });
     }
   }, [activeRoute, streetSegments, origin, dest, styleReadySeq, detailOpen]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleLoadedRef.current || styleReadySeq === 0) return;
+
+    const focusSrc = map.getSource("jtg-focus-segment") as maplibregl.GeoJSONSource | undefined;
+    const setLayerOpacity = (layerId: string, val: number) => {
+      if (map.getLayer(layerId)) {
+        map.setPaintProperty(layerId, "line-opacity", val);
+      }
+    };
+
+    if (focusedSegment && focusedSegment.coordinates.length >= 2) {
+      focusSrc?.setData({
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: {
+              id: focusedSegment.id,
+              label: focusedSegment.label,
+              color: focusedSegment.color,
+              dashed: focusedSegment.dashed,
+            },
+            geometry: {
+              type: "LineString",
+              coordinates: focusedSegment.coordinates,
+            },
+          },
+        ],
+      });
+
+      setLayerOpacity("jtg-route-transit-line", 0.35);
+      setLayerOpacity("jtg-route-street-line", 0.35);
+      setLayerOpacity("jtg-route-transit-casing", 0.25);
+
+      const segBounds = new maplibregl.LngLatBounds();
+      for (const coord of focusedSegment.coordinates) {
+        segBounds.extend(coord);
+      }
+      const spanM = haversineSpanMeters(segBounds);
+      const maxZoom =
+        spanM <= 200 ? 18 : spanM <= 700 ? 17 : spanM <= 2000 ? 15.8 : 14.5;
+
+      hadFocusRef.current = true;
+      map.fitBounds(segBounds, {
+        padding: getFitPadding(detailOpenRef.current, hudExpandedRef.current, true),
+        maxZoom,
+        duration: 550,
+      });
+    } else {
+      focusSrc?.setData(EMPTY_FC);
+      setLayerOpacity("jtg-route-transit-line", 0.96);
+      setLayerOpacity("jtg-route-street-line", 0.95);
+      setLayerOpacity("jtg-route-transit-casing", 0.78);
+
+      if (hadFocusRef.current) {
+        hadFocusRef.current = false;
+        if (fullRouteBoundsRef.current) {
+          map.fitBounds(fullRouteBoundsRef.current, {
+            padding: getFitPadding(detailOpenRef.current, hudExpandedRef.current, false),
+            maxZoom: activeRoute?.direct_walk_only ? 16 : 15,
+            duration: 500,
+          });
+        }
+      }
+    }
+  }, [focusedSegment, styleReadySeq, detailOpen, activeRoute]);
 
   return (
     <div className="relative w-full h-full bg-hud-ground">
@@ -758,7 +964,9 @@ export default function TransitMap({
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-3 left-3 z-20 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border ${
+          className={`fixed ${
+            detailOpen ? "top-3" : "top-16 md:top-3"
+          } left-3 right-28 md:right-auto z-20 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border ${
             detailOpen
               ? "md:left-[calc(min(50vw,680px)+12px)]"
               : hudExpanded
@@ -777,7 +985,7 @@ export default function TransitMap({
       {boundaryWarning && (
         <div
           role="alert"
-          className="fixed bottom-16 md:bottom-4 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:max-w-lg z-30 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-400 text-amber-950 text-xs font-semibold shadow-lg text-center"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:max-w-lg z-30 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-400 text-amber-950 text-xs font-semibold shadow-lg text-center"
         >
           {boundaryWarning}
         </div>
@@ -805,11 +1013,17 @@ export default function TransitMap({
         </div>
       )}
 
-      {/* Map Layers Popover */}
-      <div className="fixed top-3 right-3 z-20">
+      {/* Map Layers Popover (+ Mobile Legend Toggle) */}
+      <div className="fixed top-3 right-3 z-20 flex flex-col items-end gap-1.5">
         <button
           type="button"
-          onClick={() => setLayersOpen((o) => !o)}
+          onClick={() => {
+            setLayersOpen((o) => {
+              const next = !o;
+              if (next) setLegendOpen(false);
+              return next;
+            });
+          }}
           className="maps-surface rounded-xl inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-hud-ink hover:border-hud-cyan cursor-pointer"
         >
           <Layers className="w-3.5 h-3.5 text-hud-cyan" aria-hidden="true" />
@@ -817,7 +1031,7 @@ export default function TransitMap({
         </button>
 
         {layersOpen && (
-          <div className="mt-1.5 w-52 maps-surface rounded-xl p-2.5 space-y-2 text-xs font-medium text-hud-ink">
+          <div className="w-52 maps-surface rounded-xl p-2.5 space-y-2 text-xs font-medium text-hud-ink">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -865,56 +1079,51 @@ export default function TransitMap({
             </label>
           </div>
         )}
+
+        <button
+          type="button"
+          aria-expanded={legendOpen}
+          onClick={() => {
+            setLegendOpen((v) => {
+              const next = !v;
+              if (next) setLayersOpen(false);
+              return next;
+            });
+          }}
+          className="md:hidden maps-surface rounded-xl px-2.5 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer transition-colors"
+        >
+          <span>Legenda</span>
+          {legendOpen ? (
+            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        {legendOpen && (
+          <div className="md:hidden w-56">
+            <LegendItemsGrid />
+          </div>
+        )}
       </div>
 
-      {/* Bottom-right compact Legend + Attribution */}
+      {/* Bottom-right collapsible Legend + Attribution */}
       <div className="hidden md:flex flex-col items-end gap-1.5 fixed bottom-3 right-12 z-10 pointer-events-none">
-        <div className="hud-surface rounded-md px-2.5 py-1.5 flex items-center gap-2.5 flex-wrap text-xs font-semibold text-hud-ink pointer-events-auto">
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#D62126]" />
-            KRL
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#E30613]" />
-            MRT
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#C2185B]" />
-            LRT JKT
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#0072BC]" />
-            LRT JB
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#2F489C]" />
-            TJ BRT
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#4CAC67]" />
-            Non-BRT
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#FFFF6D] ring-1 ring-slate-800/50" />
-            Transjabo
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="w-2.5 h-2.5 rounded-full bg-[#00609C]" />
-            JakLingko
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-4 border-t-2 border-dashed border-[#0284c7]" />
-            Skybridge/JPO
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-4 border-t-2 border-dashed border-[#d97706]" />
-            Jalan
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-4 border-t-2 border-dashed border-[#16a34a]" />
-            Ojol
-          </span>
-        </div>
+        {legendOpen && <LegendItemsGrid />}
+
+        <button
+          type="button"
+          aria-expanded={legendOpen}
+          onClick={() => setLegendOpen((v) => !v)}
+          className="hud-surface rounded-lg px-2.5 py-1 inline-flex items-center gap-1.5 text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer pointer-events-auto transition-colors"
+        >
+          <span>Legenda</span>
+          {legendOpen ? (
+            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
+        </button>
 
         <footer className="text-xs text-hud-muted bg-white/88 backdrop-blur-sm px-2.5 py-0.5 rounded border border-hud-border pointer-events-auto">
           ©{" "}

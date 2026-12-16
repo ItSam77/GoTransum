@@ -269,3 +269,11 @@ export interface RecommendResponse {
   itinerary: ItineraryStep[];
 }
 
+export interface MapFocusSegment {
+  id: string;
+  label: string;
+  color: string;
+  dashed: boolean;
+  coordinates: [number, number][]; // [lon, lat] GeoJSON coords
+}
+
