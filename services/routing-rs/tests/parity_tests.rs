@@ -1674,3 +1674,45 @@ fn test_krl_kramat_to_tanah_abang_goes_via_kampung_bandan_not_jatinegara_telepor
         "Expected KRL_C dir 0 stops to pass north through Kampung Bandan (lat > -6.15)"
     );
 }
+
+#[test]
+fn test_osm_verified_place_outranks_and_suppresses_misplaced_overture_pin() {
+    use routing_rs::geocode::merge_place_results;
+    use routing_rs::models::PlaceSuggestion;
+
+    let remote_verified = vec![PlaceSuggestion {
+        label: "Ramayana Ciputat, Nomor 1".into(),
+        sublabel: "Jalan Dewi Sartika, Tangerang Selatan (Alamat OSM)".into(),
+        lat: -6.3148492,
+        lon: 106.7471005,
+        source: "osm_address".into(),
+        stop_id: None,
+    }];
+    let local_noisy = vec![PlaceSuggestion {
+        label: "Ramayana Ciputat".into(),
+        sublabel: "Kafe / Resto · Jalan Dewi Sartika, Tangerang Selatan".into(),
+        lat: -6.293744,
+        lon: 106.722115,
+        source: "overture_place".into(),
+        stop_id: None,
+    }];
+
+    let merged = merge_place_results(remote_verified, local_noisy, 12);
+    assert_eq!(merged.len(), 1, "Misplaced duplicate Overture pin should be suppressed");
+    assert_eq!(merged[0].source, "osm_address");
+    assert!((merged[0].lat - (-6.3148492)).abs() < 1e-5);
+
+    let idx = load_index();
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("data")
+        .join("build");
+    let svc = GeocodeService::new_with_data_dir(&data_dir);
+    let hits = svc.search_places_db("ramayana ciputat", &idx, 12);
+    assert!(
+        !hits.iter().any(|h| h.lat > -6.305 && h.lon < 106.730),
+        "Low-confidence misplaced Ramayana Ciputat in Jombang must not appear, got: {:?}",
+        hits
+    );
+}

@@ -5,6 +5,7 @@ use moka::future::Cache;
 use regex::Regex;
 use rusqlite::{params, Connection, OpenFlags};
 use serde::Deserialize;
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -184,6 +185,17 @@ pub fn search_local_places(
     out
 }
 
+fn norm_place_label(raw: &str) -> String {
+    let head = raw.split(',').next().unwrap_or(raw);
+    head.to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub fn merge_place_results(
     remote: Vec<PlaceSuggestion>,
     local: Vec<PlaceSuggestion>,
@@ -199,17 +211,44 @@ pub fn merge_place_results(
         }
     };
 
-    let split_idx = local.len().min(3);
-    let mut local_iter = local.into_iter();
-    for item in (&mut local_iter).take(split_idx) {
+    let remote_labels: HashSet<String> = remote
+        .iter()
+        .map(|item| norm_place_label(&item.label))
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    let mut top_stops_pois: Vec<PlaceSuggestion> = Vec::new();
+    let mut other_verified_local: Vec<PlaceSuggestion> = Vec::new();
+    let mut overture_local: Vec<PlaceSuggestion> = Vec::new();
+
+    for item in local {
+        let src = item.source.as_str();
+        if src == "overture_place" || src == "overture_address" {
+            overture_local.push(item);
+        } else if (src == "stop" || src == "poi") && top_stops_pois.len() < 2 {
+            top_stops_pois.push(item);
+        } else {
+            other_verified_local.push(item);
+        }
+    }
+
+    for item in top_stops_pois {
         push_unique(item, &mut combined);
     }
     for item in remote {
         push_unique(item, &mut combined);
     }
-    for item in local_iter {
+    for item in other_verified_local {
         push_unique(item, &mut combined);
     }
+    for item in overture_local {
+        let nl = norm_place_label(&item.label);
+        if !nl.is_empty() && remote_labels.contains(&nl) {
+            continue;
+        }
+        push_unique(item, &mut combined);
+    }
+
     combined.truncate(limit);
     combined
 }
@@ -378,10 +417,14 @@ impl GeocodeService {
             FROM places_fts f
             JOIN places p ON p.id = f.rowid
             WHERE places_fts MATCH ?1
+              AND NOT (p.source = 'overture_place' AND p.rank < 74)
             ORDER BY (
                 CASE
                     WHEN lower(p.name) = ?2 THEN 200.0
                     WHEN lower(p.name) LIKE ?3 THEN 120.0
+                    ELSE 0.0
+                END + CASE
+                    WHEN p.source IN ('osm_building', 'osm_street', 'overture_division') THEN 10.0
                     ELSE 0.0
                 END + p.rank - bm25(places_fts, 10.0, 4.0, 1.0) * 4.0
             ) DESC

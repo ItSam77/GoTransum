@@ -352,7 +352,7 @@ def extract_all_layers(
             FROM read_parquet('{glob}', hive_partitioning=1)
             WHERE {bbox_where}
               AND names.primary IS NOT NULL
-              AND (confidence IS NULL OR confidence >= 0.45)
+              AND confidence >= 0.80
         """,
         PLACES_PARQUET,
         "Overture Places",
