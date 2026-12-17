@@ -185,15 +185,36 @@ pub fn search_local_places(
     out
 }
 
-fn norm_place_label(raw: &str) -> String {
-    let head = raw.split(',').next().unwrap_or(raw);
-    head.to_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
-        .collect::<String>()
+fn fold_latin_ascii(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for c in raw.to_lowercase().chars() {
+        match c {
+            'æ' | 'ǽ' => out.push_str("ae"),
+            'œ' => out.push_str("oe"),
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ā' => out.push('a'),
+            'é' | 'è' | 'ê' | 'ë' | 'ē' => out.push('e'),
+            'í' | 'ì' | 'î' | 'ï' | 'ī' => out.push('i'),
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ø' | 'ō' => out.push('o'),
+            'ú' | 'ù' | 'û' | 'ü' | 'ū' => out.push('u'),
+            'ñ' => out.push('n'),
+            'ç' => out.push('c'),
+            _ if c.is_ascii_alphanumeric() => out.push(c),
+            _ => out.push(' '),
+        }
+    }
+    out
+}
+
+fn norm_text(raw: &str) -> String {
+    fold_latin_ascii(raw)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn norm_place_label(raw: &str) -> String {
+    let head = raw.split(',').next().unwrap_or(raw);
+    norm_text(head)
 }
 
 pub fn merge_place_results(
@@ -203,8 +224,11 @@ pub fn merge_place_results(
 ) -> Vec<PlaceSuggestion> {
     let mut combined: Vec<PlaceSuggestion> = Vec::new();
     let push_unique = |item: PlaceSuggestion, dest: &mut Vec<PlaceSuggestion>| {
+        let item_label = norm_text(&item.label);
+        let item_sublabel = norm_text(&item.sublabel);
         let dup = dest.iter().any(|x| {
-            (x.lat - item.lat).abs() < 0.0005 && (x.lon - item.lon).abs() < 0.0005
+            ((x.lat - item.lat).abs() < 0.0005 && (x.lon - item.lon).abs() < 0.0005)
+                || (norm_text(&x.label) == item_label && norm_text(&x.sublabel) == item_sublabel)
         });
         if !dup {
             dest.push(item);
@@ -417,7 +441,7 @@ impl GeocodeService {
             FROM places_fts f
             JOIN places p ON p.id = f.rowid
             WHERE places_fts MATCH ?1
-              AND NOT (p.source = 'overture_place' AND p.rank < 74)
+              AND p.source != 'overture_place'
             ORDER BY (
                 CASE
                     WHEN lower(p.name) = ?2 THEN 200.0
@@ -786,15 +810,9 @@ fn format_photon_feature(feat: PhotonFeature) -> Option<PlaceSuggestion> {
     })
 }
 
-fn is_relevant_photon_result(item: &PlaceSuggestion, expanded_query: &str) -> bool {
-    let clean = |s: &str| -> String {
-        s.to_lowercase()
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' })
-            .collect()
-    };
-    let haystack = clean(&format!("{} {}", item.label, item.sublabel));
-    let q_clean = clean(expanded_query);
+pub fn is_relevant_photon_result(item: &PlaceSuggestion, expanded_query: &str) -> bool {
+    let haystack = fold_latin_ascii(&format!("{} {}", item.label, item.sublabel));
+    let q_clean = fold_latin_ascii(expanded_query);
     let q_tokens: Vec<&str> = q_clean.split_whitespace().filter(|t| t.len() >= 2).collect();
     if q_tokens.is_empty() {
         return true;

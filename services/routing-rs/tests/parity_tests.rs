@@ -1702,6 +1702,40 @@ fn test_osm_verified_place_outranks_and_suppresses_misplaced_overture_pin() {
     assert_eq!(merged[0].source, "osm_address");
     assert!((merged[0].lat - (-6.3148492)).abs() < 1e-5);
 
+    // Identical (label, sublabel) pairs must also be deduplicated even when coordinates differ
+    let dup_label_a = PlaceSuggestion {
+        label: "Contoh Mall".into(),
+        sublabel: "Area Contoh, Jakarta Selatan".into(),
+        lat: -6.3061,
+        lon: 106.8403,
+        source: "osm_building".into(),
+        stop_id: None,
+    };
+    let dup_label_b = PlaceSuggestion {
+        label: "Contoh Mall".into(),
+        sublabel: "Area Contoh, Jakarta Selatan".into(),
+        lat: -6.2476,
+        lon: 106.9158,
+        source: "overture_address".into(),
+        stop_id: None,
+    };
+    let deduped = merge_place_results(vec![dup_label_a, dup_label_b], vec![], 12);
+    assert_eq!(deduped.len(), 1, "Identical (label, sublabel) pairs must be deduplicated");
+
+    // Unicode ligatures/diacritics such as ÆON Mall must match ASCII query "aeon tanjung barat"
+    let aeon_osm = PlaceSuggestion {
+        label: "ÆON Mall".into(),
+        sublabel: "Jalan Lenteng Agung Raya, Tanjung Barat, Jagakarsa, Jakarta Selatan (Alamat OSM)".into(),
+        lat: -6.3061495,
+        lon: 106.8403831,
+        source: "photon".into(),
+        stop_id: None,
+    };
+    assert!(
+        routing_rs::geocode::is_relevant_photon_result(&aeon_osm, "aeon tanjung barat"),
+        "Photon OSM result 'ÆON Mall' must match ASCII query 'aeon tanjung barat'"
+    );
+
     let idx = load_index();
     let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -1714,5 +1748,12 @@ fn test_osm_verified_place_outranks_and_suppresses_misplaced_overture_pin() {
         !hits.iter().any(|h| h.lat > -6.305 && h.lon < 106.730),
         "Low-confidence misplaced Ramayana Ciputat in Jombang must not appear, got: {:?}",
         hits
+    );
+
+    let aeon_hits = svc.search_places_db("hyundai aeon tanjung", &idx, 12);
+    assert!(
+        !aeon_hits.iter().any(|h| h.sublabel.contains("Jakarta Timur")),
+        "Misplaced Overture 'Hyundai AEON Tanjung Barat' in Jakarta Timur must not appear, got: {:?}",
+        aeon_hits
     );
 }

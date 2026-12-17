@@ -265,6 +265,7 @@ def extract_all_layers(
     *,
     refresh: bool = False,
     include_buildings: bool = False,
+    include_overture_places: bool = False,
     include_addresses: bool = False,
 ) -> dict[str, Path | None]:
     bbox_where = (
@@ -336,28 +337,30 @@ def extract_all_layers(
             refresh=refresh,
         )
 
-    plc_path = fetch_parquet_cached(
-        con,
-        f"s3://overturemaps-us-west-2/release/{release}/theme=places/type=place/*",
-        lambda glob, cols: f"""
-            SELECT
-                names.primary AS name,
-                {"taxonomy.primary" if "taxonomy" in cols else ("categories.primary" if "categories" in cols else "CAST(NULL AS VARCHAR)")} AS raw_category,
-                addresses[1].freeform AS addr_freeform,
-                addresses[1].locality AS locality,
-                addresses[1].region AS region,
-                confidence,
-                ST_Y(ST_Centroid(geometry)) AS lat,
-                ST_X(ST_Centroid(geometry)) AS lon
-            FROM read_parquet('{glob}', hive_partitioning=1)
-            WHERE {bbox_where}
-              AND names.primary IS NOT NULL
-              AND confidence >= 0.80
-        """,
-        PLACES_PARQUET,
-        "Overture Places",
-        refresh=refresh,
-    )
+    plc_path: Path | None = None
+    if include_overture_places:
+        plc_path = fetch_parquet_cached(
+            con,
+            f"s3://overturemaps-us-west-2/release/{release}/theme=places/type=place/*",
+            lambda glob, cols: f"""
+                SELECT
+                    names.primary AS name,
+                    {"taxonomy.primary" if "taxonomy" in cols else ("categories.primary" if "categories" in cols else "CAST(NULL AS VARCHAR)")} AS raw_category,
+                    addresses[1].freeform AS addr_freeform,
+                    addresses[1].locality AS locality,
+                    addresses[1].region AS region,
+                    confidence,
+                    ST_Y(ST_Centroid(geometry)) AS lat,
+                    ST_X(ST_Centroid(geometry)) AS lon
+                FROM read_parquet('{glob}', hive_partitioning=1)
+                WHERE {bbox_where}
+                  AND names.primary IS NOT NULL
+                  AND confidence >= 0.80
+            """,
+            PLACES_PARQUET,
+            "Overture Places",
+            refresh=refresh,
+        )
 
     addr_path: Path | None = (
         ADDR_PARQUET
@@ -706,6 +709,7 @@ def main() -> int:
     parser.add_argument("--refresh", action="store_true", help="Paksa query ulang semua layer dari S3")
     parser.add_argument("--rebuild-db-only", action="store_true", help="Bangun ulang DB dari cache parquet")
     parser.add_argument("--include-buildings", action="store_true", help="Ikut ekstrak theme=buildings (opsional, lebih lambat)")
+    parser.add_argument("--include-overture-places", action="store_true", help="Ikut ekstrak theme=places Overture (opsional, rawan pin Meta tidak akurat)")
     parser.add_argument("--include-addresses", action="store_true", help="Ikut ekstrak theme=addresses (opsional, lebih lambat)")
     args = parser.parse_args()
 
@@ -722,7 +726,7 @@ def main() -> int:
             "divisions": DIVISIONS_PARQUET if DIVISIONS_PARQUET.exists() else None,
             "streets": STREETS_PARQUET if STREETS_PARQUET.exists() else None,
             "buildings": BUILDINGS_PARQUET if BUILDINGS_PARQUET.exists() else None,
-            "places": PLACES_PARQUET if PLACES_PARQUET.exists() else None,
+            "places": PLACES_PARQUET if args.include_overture_places and PLACES_PARQUET.exists() else None,
             "addresses": ADDR_PARQUET if ADDR_PARQUET.exists() else None,
         }
     else:
@@ -733,6 +737,7 @@ def main() -> int:
             release,
             refresh=args.refresh,
             include_buildings=args.include_buildings,
+            include_overture_places=args.include_overture_places,
             include_addresses=args.include_addresses,
         )
 
