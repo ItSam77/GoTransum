@@ -27,6 +27,7 @@ impl StreetCacheService {
     pub fn new() -> Self {
         let client = reqwest::Client::builder()
             .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
+            .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
@@ -193,71 +194,71 @@ impl StreetCacheService {
             "sources=0"
         };
 
-        let providers = [
-            format!(
-                "https://router.project-osrm.org/table/v1/driving/{coords}?{dir_param}&annotations=distance"
-            ),
-            format!(
-                "https://routing.openstreetmap.de/routed-car/table/v1/driving/{coords}?{dir_param}&annotations=distance"
-            ),
-        ];
+        let url_osrm = format!(
+            "https://router.project-osrm.org/table/v1/driving/{coords}?{dir_param}&annotations=distance"
+        );
+        let url_osm_de = format!(
+            "https://routing.openstreetmap.de/routed-car/table/v1/driving/{coords}?{dir_param}&annotations=distance"
+        );
 
-        for url in providers {
-            if let Ok(resp) = self
-                .client
-                .get(&url)
-                .timeout(Duration::from_millis(3500))
-                .send()
-                .await
-            {
-                if !resp.status().is_success() {
-                    continue;
-                }
-                if let Ok(data) = resp.json::<OsrmTableResp>().await {
-                    let distances = match data.distances {
-                        Some(d) => d,
-                        None => continue,
-                    };
-                    let mut out = HashMap::new();
-                    for (i, (sid, slat, slon)) in valid_stops.iter().enumerate() {
-                        let d_opt = if norm_dir == "to_anchor" {
-                            distances.get(i + 1).and_then(|row| row.first()).copied().flatten()
-                        } else {
-                            distances.first().and_then(|row| row.get(i + 1)).copied().flatten()
-                        };
-                        if let Some(d) = d_opt {
-                            let straight_m =
-                                haversine_meters(anchor.lat, anchor.lon, *slat, *slon);
-                            if d.is_finite()
-                                && d > 0.0
-                                && d <= (straight_m * 6.0).max(3500.0)
-                            {
-                                out.insert(sid.clone(), d.round() as u32);
-                            }
-                        }
-                    }
-                    if !out.is_empty() {
-                        self.table_cache.insert(cache_key, out.clone()).await;
-                        return Some(out);
-                    }
-                }
-            }
+        let (res_a, res_b) = tokio::join!(
+            self.query_osrm_table(&url_osrm, anchor, &valid_stops, norm_dir),
+            self.query_osrm_table(&url_osm_de, anchor, &valid_stops, norm_dir)
+        );
+        if let Some(out) = res_a.or(res_b) {
+            self.table_cache.insert(cache_key, out.clone()).await;
+            return Some(out);
         }
         None
     }
 
-    async fn resolve_walk_segment(
+    async fn query_osrm_table(
+        &self,
+        url: &str,
+        anchor: &LatLon,
+        valid_stops: &[&(String, f64, f64)],
+        norm_dir: &str,
+    ) -> Option<HashMap<String, u32>> {
+        let resp = self
+            .client
+            .get(url)
+            .timeout(Duration::from_millis(1800))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let data: OsrmTableResp = resp.json().await.ok()?;
+        let distances = data.distances?;
+        let mut out = HashMap::new();
+        for (i, (sid, slat, slon)) in valid_stops.iter().enumerate() {
+            let d_opt = if norm_dir == "to_anchor" {
+                distances.get(i + 1).and_then(|row| row.first()).copied().flatten()
+            } else {
+                distances.first().and_then(|row| row.get(i + 1)).copied().flatten()
+            };
+            if let Some(d) = d_opt {
+                let straight_m = haversine_meters(anchor.lat, anchor.lon, *slat, *slon);
+                if d.is_finite() && d > 0.0 && d <= (straight_m * 6.0).max(3500.0) {
+                    out.insert(sid.clone(), d.round() as u32);
+                }
+            }
+        }
+        if out.is_empty() {
+            None
+        } else {
+            Some(out)
+        }
+    }
+
+    async fn resolve_foot_or_valhalla(
         &self,
         from: &LatLon,
         to: &LatLon,
         straight_m: f64,
+        is_transfer: bool,
     ) -> Option<CachedStreetSegment> {
-        if let Some(res) = self
-            .query_valhalla_pedestrian(from, to, straight_m, false)
-            .await
-        {
-            return Some(res);
-        }
         let osrm_url = format!(
             "https://routing.openstreetmap.de/routed-foot/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
             from.lon, from.lat, to.lon, to.lat
@@ -272,7 +273,23 @@ impl StreetCacheService {
             "https://router.project-osrm.org/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
             from.lon, from.lat, to.lon, to.lat
         );
-        self.query_osrm_route(&fb_url, "walk", straight_m, "osrm_fallback", from, to)
+        if let Some(res) = self
+            .query_osrm_route(&fb_url, "walk", straight_m, "osrm_fallback", from, to)
+            .await
+        {
+            return Some(res);
+        }
+        self.query_valhalla_pedestrian(from, to, straight_m, is_transfer)
+            .await
+    }
+
+    async fn resolve_walk_segment(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        straight_m: f64,
+    ) -> Option<CachedStreetSegment> {
+        self.resolve_foot_or_valhalla(from, to, straight_m, false)
             .await
     }
 
@@ -282,27 +299,8 @@ impl StreetCacheService {
         to: &LatLon,
         straight_m: f64,
     ) -> Option<CachedStreetSegment> {
-        let osrm_url = format!(
-            "https://routing.openstreetmap.de/routed-foot/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
-            from.lon, from.lat, to.lon, to.lat
-        );
-        let (val_res, osrm_res) = tokio::join!(
-            self.query_valhalla_pedestrian(from, to, straight_m, true),
-            self.query_osrm_route(&osrm_url, "walk", straight_m, "osrm_foot", from, to)
-        );
-        match (val_res, osrm_res) {
-            (Some(v), Some(o)) => Some(if v.distance_m <= o.distance_m { v } else { o }),
-            (Some(v), None) => Some(v),
-            (None, Some(o)) => Some(o),
-            (None, None) => {
-                let fb_url = format!(
-                    "https://router.project-osrm.org/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
-                    from.lon, from.lat, to.lon, to.lat
-                );
-                self.query_osrm_route(&fb_url, "walk", straight_m, "osrm_fallback", from, to)
-                    .await
-            }
-        }
+        self.resolve_foot_or_valhalla(from, to, straight_m, true)
+            .await
     }
 
     async fn resolve_ojol_segment(
@@ -377,7 +375,7 @@ impl StreetCacheService {
             .client
             .post("https://valhalla1.openstreetmap.de/route")
             .json(&payload)
-            .timeout(Duration::from_secs(10))
+            .timeout(Duration::from_millis(3500))
             .send()
             .await
             .ok()?;
@@ -392,7 +390,7 @@ impl StreetCacheService {
         if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
             return None;
         }
-        let snap_limit = if straight_m > 800.0 { 180.0 } else { 120.0 };
+        let snap_limit = if straight_m > 800.0 { 260.0 } else { 220.0 };
         if has_excessive_snap_jump(&raw_lat_lon, from, to, snap_limit) {
             return None;
         }
@@ -426,7 +424,7 @@ impl StreetCacheService {
         let resp = self
             .client
             .get(url)
-            .timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(6))
             .send()
             .await
             .ok()?;
@@ -452,7 +450,7 @@ impl StreetCacheService {
             return None;
         }
         if profile == "walk" {
-            let snap_limit = if straight_m > 800.0 { 180.0 } else { 90.0 };
+            let snap_limit = if straight_m > 800.0 { 260.0 } else { 220.0 };
             if has_excessive_snap_jump(&raw_lat_lon, from, to, snap_limit) {
                 return None;
             }

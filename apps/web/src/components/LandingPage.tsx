@@ -123,7 +123,7 @@ export function LandingPage() {
     if (alreadyVisited) {
       setShowPreloader(false);
     } else {
-      const timer = setTimeout(() => setShowPreloader(false), 750);
+      const timer = setTimeout(() => setShowPreloader(false), 350);
       return () => clearTimeout(timer);
     }
   }, []);

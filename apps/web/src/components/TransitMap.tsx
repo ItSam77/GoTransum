@@ -293,24 +293,18 @@ export default function TransitMap({
 
     const loadInitialStyle = async () => {
       try {
-        const raw = await fetchStyleJson("https://tiles.openfreemap.org/styles/positron", 5000);
+        if (useOsmBasemap) {
+          const lib = await fetchStyleJson("https://tiles.openfreemap.org/styles/liberty", 3000);
+          if (cancelled) return;
+          osmDetailStyleRef.current = lib;
+          rasterFallbackActiveRef.current = false;
+          mountMap(lib as maplibregl.StyleSpecification);
+          return;
+        }
+        const raw = await fetchStyleJson("https://tiles.openfreemap.org/styles/positron", 3000);
         if (cancelled) return;
         const tuned = buildCleanVectorStyle(raw);
         cleanStyleRef.current = tuned;
-        if (useOsmBasemap) {
-          try {
-            const lib = await fetchStyleJson("https://tiles.openfreemap.org/styles/liberty", 5000);
-            if (cancelled) return;
-            osmDetailStyleRef.current = lib;
-            rasterFallbackActiveRef.current = false;
-            mountMap(lib as maplibregl.StyleSpecification);
-            return;
-          } catch {
-            rasterFallbackActiveRef.current = true;
-            mountMap(buildCartoVoyagerRasterStyle() as maplibregl.StyleSpecification);
-            return;
-          }
-        }
         rasterFallbackActiveRef.current = false;
         mountMap(tuned as maplibregl.StyleSpecification);
       } catch {

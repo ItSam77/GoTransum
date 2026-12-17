@@ -120,8 +120,8 @@ export function TransitWorkspace() {
       return;
     }
 
-    const minTimer = setTimeout(() => setMinSplashElapsed(true), 750);
-    const safetyTimer = setTimeout(() => setMapReady(true), 1800);
+    const minTimer = setTimeout(() => setMinSplashElapsed(true), 350);
+    const safetyTimer = setTimeout(() => setMapReady(true), 1200);
     return () => {
       clearTimeout(minTimer);
       clearTimeout(safetyTimer);

@@ -314,6 +314,7 @@ impl GeocodeService {
     fn new_without_db() -> Self {
         let client = reqwest::Client::builder()
             .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
+            .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 

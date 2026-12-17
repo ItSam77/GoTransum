@@ -17,7 +17,8 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
-    HOSTNAME=0.0.0.0
+    HOSTNAME=0.0.0.0 \
+    NODE_OPTIONS="--dns-result-order=ipv4first"
 
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 
