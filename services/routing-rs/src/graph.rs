@@ -34,6 +34,7 @@ pub struct CompactEdge {
     pub orig_edge_idx: u32,
     pub line_idx: Option<usize>,
     pub dir: i32,
+    pub seq: u16,
     pub is_transfer: bool,
     pub is_estimated: bool,
     pub min: f64,
@@ -118,14 +119,23 @@ impl TransitIndex {
         let mut all_edges: Vec<Edge> = Vec::with_capacity(graph_file.edges.len());
         let mut compact_adj: Vec<Vec<CompactEdge>> = vec![Vec::new(); graph_file.stops.len()];
         let mut ride_by_line_dir: HashMap<String, Vec<Edge>> = HashMap::new();
+        let mut seq_by_ld: HashMap<String, u16> = HashMap::new();
         for e in graph_file.edges {
             adj.entry(e.u.clone()).or_default().push(e.clone());
-            if e.kind == "ride" {
+            let edge_seq = if e.kind == "ride" {
                 if let Some(ref lid) = e.line_id {
                     let ld_key = format!("{}|{}", lid, e.dir.unwrap_or(0));
-                    ride_by_line_dir.entry(ld_key).or_default().push(e.clone());
+                    ride_by_line_dir.entry(ld_key.clone()).or_default().push(e.clone());
+                    let seq_ref = seq_by_ld.entry(ld_key).or_insert(0);
+                    let cur_seq = *seq_ref;
+                    *seq_ref = cur_seq.saturating_add(1);
+                    cur_seq
+                } else {
+                    u16::MAX
                 }
-            }
+            } else {
+                u16::MAX
+            };
             if let (Some(&u_idx), Some(&v_idx)) = (stop_by_id.get(&e.u), stop_by_id.get(&e.v)) {
                 let orig_edge_idx = all_edges.len() as u32;
                 let line_idx = e.line_id.as_deref().and_then(|lid| line_by_id.get(lid).copied());
@@ -134,6 +144,7 @@ impl TransitIndex {
                     orig_edge_idx,
                     line_idx,
                     dir: e.dir.unwrap_or(0),
+                    seq: edge_seq,
                     is_transfer: e.kind == "transfer",
                     is_estimated: e.conf == "estimated",
                     min: e.min,

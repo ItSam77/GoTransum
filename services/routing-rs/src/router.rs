@@ -454,6 +454,7 @@ impl PartialOrd for HeapItem {
 struct CompactNode {
     stop_idx: usize,
     line_dir_slot: usize,
+    last_seq: u16,
     used_lines: [u128; 4],
     ride_min: f64,
     wait_low: f64,
@@ -484,8 +485,8 @@ fn bit_set(mask: &mut [u128; 4], idx: usize) {
 }
 
 #[inline]
-fn pack_state_key(stop_idx: usize, line_dir_slot: usize) -> u64 {
-    ((stop_idx as u64) << 16) | (line_dir_slot as u64)
+fn pack_state_key(stop_idx: usize, line_dir_slot: usize, seq_key: u16) -> u64 {
+    ((stop_idx as u64) << 32) | ((line_dir_slot as u64) << 16) | (seq_key as u64)
 }
 
 #[derive(Default)]
@@ -837,13 +838,14 @@ fn run_transit_dijkstra(
     let mut heap = BinaryHeap::with_capacity(512);
 
     for &(stop_idx, init_cost, entry_idx) in seeds {
-        let start_key = pack_state_key(stop_idx, 0);
+        let start_key = pack_state_key(stop_idx, 0, 0);
         let prev_best = dist.get(&start_key).map_or(f64::INFINITY, |x| x.0);
         if init_cost < prev_best {
             let new_idx = nodes.len() as u32;
             nodes.push(CompactNode {
                 stop_idx,
                 line_dir_slot: 0,
+                last_seq: u16::MAX,
                 used_lines: [0u128; 4],
                 ride_min: 0.0,
                 wait_low: 0.0,
@@ -904,7 +906,7 @@ fn run_transit_dijkstra(
                 if !cur.has_boarded && disallow_initial_transfer {
                     continue;
                 }
-                let next_key = pack_state_key(ce.v_idx, 0);
+                let next_key = pack_state_key(ce.v_idx, 0, 0);
                 let next_cost = cost + ce.min;
                 let prev_dist = dist.get(&next_key).map_or(f64::INFINITY, |x| x.0);
                 if next_cost < prev_dist {
@@ -912,6 +914,7 @@ fn run_transit_dijkstra(
                     nodes.push(CompactNode {
                         stop_idx: ce.v_idx,
                         line_dir_slot: 0,
+                        last_seq: u16::MAX,
                         used_lines: cur.used_lines,
                         ride_min: cur.ride_min + ce.min,
                         wait_low: cur.wait_low,
@@ -945,7 +948,10 @@ fn run_transit_dijkstra(
             };
             let dir_slot = (ce.dir.clamp(0, 3)) as usize;
             let edge_line_slot = (line_idx + 1) * 4 + dir_slot;
-            let is_new_boarding = cur.line_dir_slot != edge_line_slot;
+            let is_same_vehicle = cur.line_dir_slot == edge_line_slot
+                && cur.last_seq != u16::MAX
+                && ce.seq == cur.last_seq.saturating_add(1);
+            let is_new_boarding = !is_same_vehicle;
 
             let mut add_wait_low = 0.0;
             let mut add_wait_high = 0.0;
@@ -988,7 +994,7 @@ fn run_transit_dijkstra(
             let add_wait_mid = ((add_wait_low + add_wait_high) / 2.0) * mode_mult;
             let next_cost =
                 cost + ce.min * mode_mult + add_wait_mid + (add_transfer as f64) * transfer_penalty;
-            let next_key = pack_state_key(ce.v_idx, edge_line_slot);
+            let next_key = pack_state_key(ce.v_idx, edge_line_slot, ce.seq.saturating_add(1));
             let prev_dist = dist.get(&next_key).map_or(f64::INFINITY, |x| x.0);
 
             if next_cost < prev_dist {
@@ -1000,6 +1006,7 @@ fn run_transit_dijkstra(
                 nodes.push(CompactNode {
                     stop_idx: ce.v_idx,
                     line_dir_slot: edge_line_slot,
+                    last_seq: ce.seq,
                     used_lines: next_used,
                     ride_min: cur.ride_min + ce.min,
                     wait_low: cur.wait_low + add_wait_low,

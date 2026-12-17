@@ -58,8 +58,105 @@ struct ShapeMatch {
     proj: [f64; 2],
 }
 
-/// Exact port of `sliceShapeForLeg` from `web/src/map.js`.
-/// Returns `[lat, lon]` slice coordinates.
+fn find_match_runs(shape: &[[f64; 2]], pt: [f64; 2], max_dist: f64) -> Vec<ShapeMatch> {
+    let mut runs = Vec::new();
+    let mut active_run: Option<ShapeMatch> = None;
+
+    for k in 0..(shape.len() - 1) {
+        let res = project_onto_segment(pt, shape[k], shape[k + 1], 0.0);
+        let entry = ShapeMatch {
+            pos: k as f64 + res.t,
+            dist: res.dist,
+            proj: res.proj,
+        };
+        if entry.dist <= max_dist {
+            if active_run.map_or(true, |a| entry.dist < a.dist) {
+                active_run = Some(entry);
+            }
+        } else if let Some(run) = active_run.take() {
+            runs.push(run);
+        }
+    }
+    if let Some(run) = active_run {
+        runs.push(run);
+    }
+    runs
+}
+
+fn find_forward_match(
+    shape: &[[f64; 2]],
+    start_pos: f64,
+    target: [f64; 2],
+    max_dist: f64,
+) -> Option<ShapeMatch> {
+    if shape.len() < 2 {
+        return None;
+    }
+    let start_seg = (start_pos.floor() as usize).min(shape.len() - 2);
+    let mut best_within: Option<ShapeMatch> = None;
+
+    for k in start_seg..(shape.len() - 1) {
+        let min_t = if k == start_seg {
+            (start_pos - k as f64).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let res = project_onto_segment(target, shape[k], shape[k + 1], min_t);
+        let cand = ShapeMatch {
+            pos: k as f64 + res.t,
+            dist: res.dist,
+            proj: res.proj,
+        };
+        if cand.pos > start_pos + 1e-6 && cand.dist <= max_dist {
+            if best_within.map_or(true, |b| cand.dist < b.dist) {
+                best_within = Some(cand);
+            }
+        } else if best_within.is_some() {
+            break;
+        }
+    }
+
+    best_within
+}
+
+fn extract_arc(shape: &[[f64; 2]], from: ShapeMatch, to: ShapeMatch) -> Vec<[f64; 2]> {
+    if to.pos <= from.pos + 1e-6 {
+        return Vec::new();
+    }
+    let mut arc = vec![from.proj];
+    let first_inner = from.pos.floor() as isize + 1;
+    let last_inner = to.pos.ceil() as isize - 1;
+    if first_inner <= last_inner {
+        for idx in first_inner..=last_inner {
+            if idx >= 0 && (idx as usize) < shape.len() {
+                let prev = *arc.last().unwrap();
+                let pt = shape[idx as usize];
+                if approx_meters(prev[0], prev[1], pt[0], pt[1]) > 1.0 {
+                    arc.push(pt);
+                }
+            }
+        }
+    }
+    let tail = *arc.last().unwrap();
+    if approx_meters(tail[0], tail[1], to.proj[0], to.proj[1]) > 1.0 {
+        arc.push(to.proj);
+    }
+    arc
+}
+
+fn push_dedup_points(out: &mut Vec<[f64; 2]>, pts: &[[f64; 2]]) {
+    for &pt in pts {
+        let should_push = match out.last() {
+            Some(prev) => approx_meters(prev[0], prev[1], pt[0], pt[1]) > 1.0,
+            None => true,
+        };
+        if should_push {
+            out.push(pt);
+        }
+    }
+}
+
+/// Slice `[lat, lon]` track polyline along consecutive stops, supporting loop wrap-arounds.
 pub fn slice_shape_coords(
     line_id: &str,
     dir: Option<i32>,
@@ -80,164 +177,77 @@ pub fn slice_shape_coords(
         _ => return stop_coords.to_vec(),
     };
 
-    let start_stop = stop_coords[0];
-    let next_stop = stop_coords[1];
-    let end_stop = stop_coords[stop_coords.len() - 1];
+    const MATCH_MAX_M: f64 = 300.0;
+    let mut out: Vec<[f64; 2]> = Vec::new();
+    let mut cursor_match: Option<ShapeMatch> = None;
 
-    let mut start_cands: Vec<ShapeMatch> = Vec::new();
-    let mut active_run: Option<ShapeMatch> = None;
-    let mut global_best_start: Option<ShapeMatch> = None;
+    for pair in stop_coords.windows(2) {
+        let a = pair[0];
+        let b = pair[1];
+        let direct_m = approx_meters(a[0], a[1], b[0], b[1]);
+        let max_arc_m = (direct_m * 2.5 + 450.0).max(500.0);
 
-    for k in 0..(shape.len() - 1) {
-        let res = project_onto_segment(start_stop, shape[k], shape[k + 1], 0.0);
-        let entry = ShapeMatch {
-            pos: k as f64 + res.t,
-            dist: res.dist,
-            proj: res.proj,
-        };
-        if global_best_start.map_or(true, |b| entry.dist < b.dist) {
-            global_best_start = Some(entry);
-        }
-        if entry.dist <= 250.0 {
-            if active_run.map_or(true, |a| entry.dist < a.dist) {
-                active_run = Some(entry);
-            }
-        } else if let Some(run) = active_run.take() {
-            start_cands.push(run);
-        }
-    }
-    if let Some(run) = active_run.take() {
-        start_cands.push(run);
-    }
+        let mut chosen: Option<(ShapeMatch, Vec<[f64; 2]>)> = None;
 
-    let mut start_match = global_best_start;
-    if start_cands.len() == 1 {
-        start_match = Some(start_cands[0]);
-    } else if start_cands.len() > 1 {
-        let mut best_score = f64::INFINITY;
-        for c in &start_cands {
-            let mut best_within_next: Option<ShapeMatch> = None;
-            let mut best_any_next: Option<ShapeMatch> = None;
-            let start_seg = c.pos.floor() as usize;
-
-            for k in start_seg..(shape.len() - 1) {
-                let min_t = if k == start_seg { c.pos - k as f64 } else { 0.0 };
-                let res = project_onto_segment(next_stop, shape[k], shape[k + 1], min_t);
-                let cand_next = ShapeMatch {
-                    pos: k as f64 + res.t,
-                    dist: res.dist,
-                    proj: res.proj,
-                };
-                if best_any_next.map_or(true, |b| cand_next.dist < b.dist) {
-                    best_any_next = Some(cand_next);
-                }
-                if cand_next.dist <= 300.0 {
-                    if best_within_next.map_or(true, |b| cand_next.dist < b.dist) {
-                        best_within_next = Some(cand_next);
+        if let Some(cm) = cursor_match {
+            if approx_meters(cm.proj[0], cm.proj[1], a[0], a[1]) <= MATCH_MAX_M {
+                if let Some(end_m) = find_forward_match(shape, cm.pos, b, MATCH_MAX_M) {
+                    let arc = extract_arc(shape, cm, end_m);
+                    if arc.len() >= 2 && polyline_length_meters(&arc) <= max_arc_m {
+                        chosen = Some((end_m, arc));
                     }
-                } else if best_within_next.is_some() {
-                    break;
                 }
             }
+        }
 
-            let chosen_next = best_within_next.or(best_any_next);
-            let min_next_dist = chosen_next.map_or(f64::INFINITY, |n| n.dist);
-            let best_next_pos = chosen_next.map_or(c.pos, |n| n.pos);
-            let score = (if min_next_dist <= 300.0 { 0.0 } else { 10_000.0 })
-                + (best_next_pos - c.pos)
-                + c.dist * 0.1;
-            if score < best_score {
-                best_score = score;
-                start_match = Some(*c);
+        if chosen.is_none() {
+            let start_runs = find_match_runs(shape, a, MATCH_MAX_M);
+            let mut best_score = f64::INFINITY;
+            for c in start_runs {
+                if let Some(end_m) = find_forward_match(shape, c.pos, b, MATCH_MAX_M) {
+                    let arc = extract_arc(shape, c, end_m);
+                    if arc.len() < 2 {
+                        continue;
+                    }
+                    let arc_len = polyline_length_meters(&arc);
+                    if arc_len > max_arc_m {
+                        continue;
+                    }
+                    let score = arc_len + c.dist * 0.5 + end_m.dist * 0.5;
+                    if score < best_score {
+                        best_score = score;
+                        chosen = Some((end_m, arc));
+                    }
+                }
             }
+        }
+
+        if let Some((end_m, arc)) = chosen {
+            push_dedup_points(&mut out, &arc);
+            cursor_match = Some(end_m);
+        } else {
+            push_dedup_points(&mut out, &[a, b]);
+            cursor_match = None;
         }
     }
 
-    let start_match = match start_match {
-        Some(m) => m,
-        None => return stop_coords.to_vec(),
-    };
-
-    let mut cursor_pos = start_match.pos;
-    let mut end_match = start_match;
-    for &pt in stop_coords.iter().skip(1) {
-        let mut best_within: Option<ShapeMatch> = None;
-        let mut best_any: Option<ShapeMatch> = None;
-        let start_seg = cursor_pos.floor() as usize;
-
-        for k in start_seg..(shape.len() - 1) {
-            let min_t = if k == start_seg {
-                cursor_pos - k as f64
-            } else {
-                0.0
-            };
-            let res = project_onto_segment(pt, shape[k], shape[k + 1], min_t);
-            let cand = ShapeMatch {
-                pos: k as f64 + res.t,
-                dist: res.dist,
-                proj: res.proj,
-            };
-            if best_any.map_or(true, |b| cand.dist < b.dist) {
-                best_any = Some(cand);
-            }
-            if cand.dist <= 300.0 {
-                if best_within.map_or(true, |b| cand.dist < b.dist) {
-                    best_within = Some(cand);
-                }
-            } else if best_within.is_some() {
-                break;
-            }
-        }
-
-        if let Some(chosen) = best_within.or(best_any) {
-            cursor_pos = chosen.pos;
-            end_match = chosen;
-        }
-    }
-
-    if end_match.pos <= start_match.pos + 1e-6 {
+    if out.len() < 2 {
         return stop_coords.to_vec();
     }
 
-    let mut sliced = vec![start_match.proj];
-    let first_inner = start_match.pos.floor() as isize + 1;
-    let last_inner = end_match.pos.ceil() as isize - 1;
-    if first_inner <= last_inner {
-        for idx in first_inner..=last_inner {
-            if idx >= 0 && (idx as usize) < shape.len() {
-                let prev = *sliced.last().unwrap();
-                let pt = shape[idx as usize];
-                if approx_meters(prev[0], prev[1], pt[0], pt[1]) > 1.0 {
-                    sliced.push(pt);
-                }
-            }
-        }
+    let first_stop = stop_coords[0];
+    let last_stop = stop_coords[stop_coords.len() - 1];
+    let first_gap = approx_meters(first_stop[0], first_stop[1], out[0][0], out[0][1]);
+    if first_gap > 15.0 && first_gap <= 350.0 {
+        out.insert(0, first_stop);
     }
-    let last_inner_pt = *sliced.last().unwrap();
-    if approx_meters(
-        last_inner_pt[0],
-        last_inner_pt[1],
-        end_match.proj[0],
-        end_match.proj[1],
-    ) > 1.0
-    {
-        sliced.push(end_match.proj);
+    let tail = *out.last().unwrap();
+    let last_gap = approx_meters(last_stop[0], last_stop[1], tail[0], tail[1]);
+    if last_gap > 15.0 && last_gap <= 350.0 {
+        out.push(last_stop);
     }
 
-    if approx_meters(start_stop[0], start_stop[1], sliced[0][0], sliced[0][1]) > 15.0 {
-        sliced.insert(0, start_stop);
-    }
-    let last_pt = *sliced.last().unwrap();
-    if approx_meters(end_stop[0], end_stop[1], last_pt[0], last_pt[1]) > 15.0 {
-        sliced.push(end_stop);
-    }
-
-    let raw_len = polyline_length_meters(stop_coords);
-    let sliced_len = polyline_length_meters(&sliced);
-    if sliced.len() < 2 || sliced_len > raw_len * 2.5 + 800.0 {
-        return stop_coords.to_vec();
-    }
-    sliced
+    out
 }
 
 /// Convert `[lat, lon]` slice to GeoJSON `[lon, lat]` coordinates for MapLibre GL.

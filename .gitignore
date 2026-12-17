@@ -21,6 +21,9 @@ data/build/*.db-shm
 .env*.local
 *.log
 
+# Local E2E & load test suite
+/tests/
+
 # Local AI/editor tooling
 .agent/
 .impeccable/

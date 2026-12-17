@@ -1556,3 +1556,121 @@ fn test_cawang_sentral_to_depok_baru_includes_d11() {
         "Expected Termurah tag on routes[0]"
     );
 }
+
+#[test]
+fn test_krl_cikarang_loop_wrap_geometry_no_straight_chord() {
+    let idx = load_index();
+    let station_names = [
+        "Kramat",
+        "Pondok Jati",
+        "Jatinegara",
+        "Matraman",
+        "Manggarai",
+        "Sudirman",
+        "BNI City",
+        "Tanah Abang",
+    ];
+    let stop_coords: Vec<[f64; 2]> = station_names
+        .iter()
+        .map(|name| {
+            let s = idx
+                .stops
+                .iter()
+                .find(|s| s.mode == "krl" && s.name.eq_ignore_ascii_case(name))
+                .unwrap_or_else(|| panic!("Missing KRL station {name}"));
+            [s.lat, s.lon]
+        })
+        .collect();
+
+    let sliced = routing_rs::shapes::slice_shape_coords("KRL_C", Some(1), &stop_coords, &idx.shapes_map);
+    assert!(
+        sliced.len() > stop_coords.len(),
+        "Expected detailed track geometry for KRL_C loop slice, got {} points",
+        sliced.len()
+    );
+
+    let approx_m = |a: [f64; 2], b: [f64; 2]| -> f64 {
+        let cos_lat = (((a[0] + b[0]) / 2.0) * std::f64::consts::PI / 180.0).cos();
+        let dlat = (b[0] - a[0]) * 111_320.0;
+        let dlon = (b[1] - a[1]) * 111_320.0 * cos_lat;
+        dlat.hypot(dlon)
+    };
+
+    for w in sliced.windows(2) {
+        let jump = approx_m(w[0], w[1]);
+        assert!(
+            jump <= 2000.0,
+            "Unexpected straight chord jump of {jump:.1}m between {:?} and {:?}",
+            w[0],
+            w[1]
+        );
+    }
+}
+
+#[test]
+fn test_krl_kramat_to_tanah_abang_goes_via_kampung_bandan_not_jatinegara_teleport() {
+    let idx = load_index();
+    let kramat = idx
+        .stops
+        .iter()
+        .find(|s| s.mode == "krl" && s.name.eq_ignore_ascii_case("Kramat"))
+        .expect("Missing KRL Kramat");
+    let thb = idx
+        .stops
+        .iter()
+        .find(|s| s.mode == "krl" && s.name.eq_ignore_ascii_case("Tanah Abang"))
+        .expect("Missing KRL Tanah Abang");
+
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Kramat".into()),
+            lat: kramat.lat,
+            lon: kramat.lon,
+            stop_id: Some(kramat.id.clone()),
+        },
+        &GeoPointInput {
+            label: Some("Tanah Abang".into()),
+            lat: thb.lat,
+            lon: thb.lon,
+            stop_id: Some(thb.id.clone()),
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+
+    let direct_krl = out
+        .routes
+        .iter()
+        .find(|r| {
+            r.transit_route.transfers == 0
+                && r.transit_route.lines_used == vec!["KRL_C".to_string()]
+        })
+        .expect("Expected direct KRL_C route from Kramat to Tanah Abang via Kampung Bandan");
+
+    let leg = direct_krl
+        .transit_route
+        .legs
+        .iter()
+        .find(|l| l.kind == "ride")
+        .expect("Expected ride leg");
+    assert_eq!(
+        leg.dir,
+        Some(0),
+        "Direct Kramat -> Tanah Abang must use KRL_C dir 0 (north loop via Kampung Bandan), not dir 1 teleport"
+    );
+    assert_eq!(
+        leg.stops_count, 8,
+        "Expected 8 segments (Kramat -> Gang Sentiong -> Pasar Senen -> Kemayoran -> Rajawali -> Kampung Bandan -> Angke -> Duri -> Tanah Abang)"
+    );
+    assert!(
+        leg.coords.iter().any(|c| c[0] > -6.15),
+        "Expected KRL_C dir 0 stops to pass north through Kampung Bandan (lat > -6.15)"
+    );
+}
