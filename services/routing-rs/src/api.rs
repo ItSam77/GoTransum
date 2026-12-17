@@ -1,10 +1,8 @@
 use crate::geocode::GeocodeService;
 use crate::graph::TransitIndex;
 use crate::models::{
-    GeocodeResponse, LatLon, RecommendRequest, RecommendResponse, RouteRequest, RouteResponse,
-    StreetBatchRequest, StreetBatchResponse,
+    GeocodeResponse, LatLon, RouteRequest, RouteResponse, StreetBatchRequest, StreetBatchResponse,
 };
-use crate::recommend::compute_recommendations;
 use crate::router::{
     check_service_coverage, collect_ojol_table_stops, compute_point_to_point_alternatives,
     infer_period_for_day, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M,
@@ -20,7 +18,7 @@ use futures::future::join_all;
 use serde::Deserialize;
 use serde_json::json;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::KeyExtractor;
@@ -34,6 +32,19 @@ pub struct AppState {
     pub geocode: GeocodeService,
 }
 
+fn trust_proxy() -> bool {
+    static TRUST: OnceLock<bool> = OnceLock::new();
+    *TRUST.get_or_init(|| {
+        std::env::var("TRUST_PROXY")
+            .ok()
+            .map(|v| {
+                let low = v.trim().to_ascii_lowercase();
+                low == "1" || low == "true" || low == "yes"
+            })
+            .unwrap_or(false)
+    })
+}
+
 #[derive(Clone, Debug)]
 pub struct SafeIpKeyExtractor;
 
@@ -41,15 +52,18 @@ impl KeyExtractor for SafeIpKeyExtractor {
     type Key = String;
 
     fn extract<T>(&self, req: &Request<T>) -> Result<Self::Key, GovernorError> {
-        if let Some(xff) = req.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            if let Some(first) = xff.split(',').next().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-                return Ok(first.to_string());
+        if trust_proxy() {
+            if let Some(xri) = req.headers().get("x-real-ip").and_then(|v| v.to_str().ok()) {
+                let trimmed = xri.trim();
+                if !trimmed.is_empty() {
+                    return Ok(trimmed.to_string());
+                }
             }
-        }
-        if let Some(xri) = req.headers().get("x-real-ip").and_then(|v| v.to_str().ok()) {
-            let trimmed = xri.trim();
-            if !trimmed.is_empty() {
-                return Ok(trimmed.to_string());
+            if let Some(xff) = req.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+                // Take the rightmost proxy-appended IP, never the client-spoofable leftmost value.
+                if let Some(last) = xff.split(',').rev().map(|s| s.trim()).find(|s| !s.is_empty()) {
+                    return Ok(last.to_string());
+                }
             }
         }
         if let Some(ci) = req.extensions().get::<ConnectInfo<SocketAddr>>() {
@@ -123,11 +137,10 @@ async fn get_network(
         Some("non_brt") => state.index.network_geojson.non_brt.as_str(),
         Some("mikrotrans") => state.index.network_geojson.mikrotrans.as_str(),
         Some("stops") => state.index.network_geojson.stops.as_str(),
-        Some("pois") => state.index.network_geojson.pois.as_str(),
         _ => {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(json!({ "error": "Parameter layer harus salah satu: rail, brt, non_brt, mikrotrans, stops, pois" })),
+                Json(json!({ "error": "Parameter layer harus salah satu: rail, brt, non_brt, mikrotrans, stops" })),
             )
                 .into_response();
         }
@@ -308,22 +321,11 @@ async fn post_street_batch(
     }))
 }
 
-async fn post_recommendations(
-    State(state): State<Arc<AppState>>,
-    Json(req): Json<RecommendRequest>,
-) -> Result<Json<RecommendResponse>, (StatusCode, Json<serde_json::Value>)> {
-    validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
-    let t0 = Instant::now();
-    let mut resp = compute_recommendations(&state.index, &req);
-    resp.latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
-    Ok(Json(resp))
-}
-
 pub fn build_app(state: Arc<AppState>) -> Router {
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
-            .per_millisecond(33)
-            .burst_size(120)
+            .per_millisecond(125)
+            .burst_size(35)
             .key_extractor(SafeIpKeyExtractor)
             .finish()
             .expect("valid governor config"),
@@ -337,7 +339,6 @@ pub fn build_app(state: Arc<AppState>) -> Router {
         .route("/api/reverse", get(get_reverse))
         .route("/api/route", post(post_route))
         .route("/api/street/batch", post(post_street_batch))
-        .route("/api/recommendations", post(post_recommendations))
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(CompressionLayer::new())
         .layer(GovernorLayer::new(governor_conf))
