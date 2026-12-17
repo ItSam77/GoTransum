@@ -1,20 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Chakra_Petch, M_PLUS_1p } from "next/font/google";
 import "./globals.css";
-
-const mPlus = M_PLUS_1p({
-  subsets: ["latin"],
-  weight: ["400", "500", "700", "800"],
-  variable: "--font-mplus",
-  display: "swap",
-});
-
-const chakra = Chakra_Petch({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-chakra",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "GoTransit — Navigasi Transportasi Umum Jabodetabek",
@@ -34,7 +19,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${mPlus.variable} ${chakra.variable}`}>
+    <html lang="id">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=M+PLUS+1p:wght@400;500;700;800&display=swap"
+        />
+      </head>
       <body className="antialiased">{children}</body>
     </html>
   );

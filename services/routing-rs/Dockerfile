@@ -2,8 +2,11 @@ FROM rust:1-bookworm AS builder
 
 WORKDIR /app
 COPY services/routing-rs/Cargo.toml services/routing-rs/Cargo.lock* ./
+RUN mkdir src && printf 'fn main() {}\n' > src/main.rs && touch src/lib.rs \
+  && cargo build --release \
+  && rm -rf src
 COPY services/routing-rs/src ./src
-RUN cargo build --release
+RUN touch src/main.rs src/lib.rs && cargo build --release
 
 FROM debian:bookworm-slim
 

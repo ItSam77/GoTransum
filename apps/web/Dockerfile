@@ -1,10 +1,12 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
+ENV NODE_OPTIONS="--dns-result-order=ipv4first"
 COPY apps/web/package.json apps/web/package-lock.json* ./
 RUN npm install
 
 FROM node:22-alpine AS builder
 WORKDIR /app
+ENV NODE_OPTIONS="--dns-result-order=ipv4first"
 COPY --from=deps /app/node_modules ./node_modules
 COPY apps/web ./
 ARG ROUTING_API_URL=http://routing-rs:8080
