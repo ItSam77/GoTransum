@@ -22,6 +22,7 @@ import {
 } from "@/data/news";
 import { LocationInput } from "./LocationInput";
 import { FareCalculator } from "./FareCalculator";
+import { CardGuideSection } from "./CardGuideSection";
 import { GoTransitMark, PreloaderOverlay } from "./WelcomeFlow";
 
 const QUICK_DESTINATIONS: GeoPoint[] = [
@@ -193,6 +194,9 @@ export function LandingPage() {
             <a href="#kalkulator" className="hover:text-hud-navy transition-colors">
               Kalkulator Tarif
             </a>
+            <a href="#kartu" className="hover:text-hud-navy transition-colors">
+              Panduan Kartu
+            </a>
             <a href="#berita" className="hover:text-hud-navy transition-colors">
               Berita &amp; Info
             </a>
@@ -218,6 +222,9 @@ export function LandingPage() {
         >
           <a href="#kalkulator" className="shrink-0 hover:text-hud-navy transition-colors">
             Kalkulator Tarif
+          </a>
+          <a href="#kartu" className="shrink-0 hover:text-hud-navy transition-colors">
+            Panduan Kartu
           </a>
           <a href="#berita" className="shrink-0 hover:text-hud-navy transition-colors">
             Berita &amp; Info
@@ -373,6 +380,9 @@ export function LandingPage() {
 
         {/* Stop-to-Stop Fare & Card Comparison Calculator */}
         <FareCalculator />
+
+        {/* Supported Transit Cards & Payment Guide */}
+        <CardGuideSection />
 
         {/* News & Service Announcements */}
         <section id="berita" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">

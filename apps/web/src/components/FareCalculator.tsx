@@ -684,21 +684,31 @@ export function FareCalculator() {
               </div>
             </div>
 
-            {/* Collapsible Details Toggle */}
+            {/* Collapsible Details Toggle + Link to Card Guide */}
             <div className="space-y-2">
-              <button
-                type="button"
-                aria-expanded={showDetails}
-                onClick={() => setShowDetails((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-hud-muted hover:text-hud-cyan-deep cursor-pointer transition-colors"
-              >
-                <span>{showDetails ? "Tutup rincian" : "Lihat rincian"}</span>
-                {showDetails ? (
-                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-expanded={showDetails}
+                  onClick={() => setShowDetails((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-hud-muted hover:text-hud-cyan-deep cursor-pointer transition-colors"
+                >
+                  <span>{showDetails ? "Tutup rincian" : "Lihat rincian"}</span>
+                  {showDetails ? (
+                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+
+                <a
+                  href="#kartu"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-hud-cyan-deep hover:underline"
+                >
+                  <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Kartu apa saja yang bisa dipakai?</span>
+                </a>
+              </div>
 
               {showDetails && (
                 <div className="rounded-xl bg-hud-inset border border-hud-border p-3.5 space-y-2 text-xs">

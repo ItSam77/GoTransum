@@ -9,11 +9,13 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  CreditCard,
   ExternalLink,
   Footprints,
   Info,
   X,
 } from "lucide-react";
+import { evaluateRouteCards } from "@/data/cards";
 import {
   formatDistance,
   formatModeLabel,
@@ -261,6 +263,7 @@ export function RouteDetailSheet({
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const option = routes[selectedIdx] ?? routes[0];
   const { fare, return_check: retCheck } = option;
+  const cardRec = useMemo(() => evaluateRouteCards(option), [option]);
 
   const timeSegments = useMemo<TimeSegment[]>(() => {
     if (option.direct_walk_only) {
@@ -980,6 +983,66 @@ export function RouteDetailSheet({
             </div>
           ) : null}
         </div>
+
+        {/* 5. Route-Specific Card & Payment Compatibility */}
+        {cardRec && (
+          <div className="rounded-xl bg-white border border-hud-border p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-hud-navy">
+                <CreditCard className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
+                <span>Kartu yang Bisa Dipakai</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink tabular-nums">
+                {cardRec.mikrotransOnlyFree
+                  ? "Wajib tap kartu (Rp0)"
+                  : `Saldo aman ≥ ${formatRupiah(cardRec.safeBalanceIdr)}`}
+              </span>
+            </div>
+
+            {cardRec.recommendedCards.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {cardRec.recommendedCards.map((c) => (
+                  <span
+                    key={c.id}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+                      c.highlightIntegration
+                        ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                        : "bg-hud-inset border-hud-border text-hud-ink"
+                    }`}
+                  >
+                    <span>{c.shortName}</span>
+                    {c.note && <span className="opacity-80">({c.note})</span>}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {cardRec.integrationNeedsSpecificCard && (
+              <p className="text-xs text-hud-cyan-deep font-medium leading-snug">
+                Untuk Tarif Integrasi, pakai Kartu JakLingko, e-Money Bank (aktivasi BCT), atau Aplikasi JakLingko.
+              </p>
+            )}
+
+            {cardRec.partialCards.length > 0 && (
+              <p className="text-xs text-hud-muted leading-snug">
+                Dukungan terbatas:{" "}
+                {cardRec.partialCards.map((c) => `${c.shortName} (${c.reason})`).join(" · ")}
+              </p>
+            )}
+
+            {cardRec.unsupportedCards.length > 0 && (
+              <div className="inline-flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-dashed border-amber-400 text-xs font-semibold text-amber-950 w-full">
+                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="leading-snug">
+                  Tidak bisa di rute ini:{" "}
+                  {cardRec.unsupportedCards
+                    .map((c) => `${c.shortName} (${c.blockedModes.join(", ")})`)
+                    .join(" · ")}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );
