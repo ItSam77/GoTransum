@@ -1757,3 +1757,67 @@ fn test_osm_verified_place_outranks_and_suppresses_misplaced_overture_pin() {
         aeon_hits
     );
 }
+
+#[tokio::test]
+async fn test_instant_stop_intent_search_skips_random_addresses() {
+    use routing_rs::geocode::{is_stop_intent_query, SearchMode};
+
+    assert!(is_stop_intent_query("halte blok m"));
+    assert!(is_stop_intent_query("stasiun sudirman"));
+    assert!(is_stop_intent_query("st sudirman"));
+    assert!(is_stop_intent_query("mrt lebak bulus"));
+    assert!(is_stop_intent_query("tj cawang"));
+    assert!(!is_stop_intent_query("aeon tj barat"));
+    assert!(!is_stop_intent_query("tj priok"));
+    assert!(!is_stop_intent_query("rs st carolus"));
+    assert!(!is_stop_intent_query("jalan sudirman"));
+
+    let idx = load_index();
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("data")
+        .join("build");
+    let svc = GeocodeService::new_with_data_dir(&data_dir);
+
+    let (halte_hits, _) = svc.search_places("halte blok m", &idx, false).await;
+    assert!(!halte_hits.is_empty());
+    assert!(
+        halte_hits.iter().all(|h| h.source == "stop"),
+        "Stop-intent query 'halte blok m' must return stops only, got: {:?}",
+        halte_hits
+    );
+    assert!(halte_hits
+        .iter()
+        .any(|h| h.label.to_lowercase().contains("blok m")));
+
+    let (st_hits, _) = svc.search_places("stasiun sudirman", &idx, false).await;
+    assert!(!st_hits.is_empty());
+    assert!(st_hits.iter().all(|h| h.source == "stop"));
+    assert!(st_hits
+        .iter()
+        .any(|h| h.label.to_lowercase().contains("sudirman")));
+
+    let (mrt_hits, _) = svc.search_places("mrt lebak bulus", &idx, false).await;
+    assert!(!mrt_hits.is_empty());
+    assert!(mrt_hits.iter().all(|h| h.source == "stop"));
+    assert!(mrt_hits
+        .iter()
+        .any(|h| h.sublabel.contains("MRT") && h.label.to_lowercase().contains("lebak bulus")));
+
+    let (bare_halte, _) = svc.search_places("halte", &idx, true).await;
+    assert!(!bare_halte.is_empty());
+    assert!(bare_halte.iter().all(|h| h.source == "stop"));
+
+    let (lebak_stops, _) = svc
+        .search_places_with_mode("lebak bulus", &idx, SearchMode::Stops)
+        .await;
+    assert!(!lebak_stops.is_empty());
+    assert!(lebak_stops.iter().all(|h| h.source == "stop"));
+    assert!(
+        lebak_stops.iter().any(|h| h.sublabel.contains("MRT"))
+            && lebak_stops.iter().any(|h| h.sublabel.contains("TJ BRT")),
+        "SearchMode::Stops for 'lebak bulus' must keep both MRT and TJ BRT stops distinct, got: {:?}",
+        lebak_stops
+    );
+}

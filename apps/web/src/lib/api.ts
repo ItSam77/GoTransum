@@ -29,7 +29,7 @@ export async function fetchMeta(signal?: AbortSignal): Promise<MetaResponse> {
 
 export async function fetchGeocode(
   q: string,
-  mode: "local" | "full" = "full",
+  mode: "local" | "full" | "stops" = "full",
   signal?: AbortSignal
 ): Promise<GeocodeResponse> {
   const params = new URLSearchParams({ q, mode });

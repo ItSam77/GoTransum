@@ -5,6 +5,46 @@ import { MapPin, Search, X, Crosshair } from "lucide-react";
 import { fetchGeocode, fetchReverse } from "@/lib/api";
 import type { GeoPoint, PlaceSuggestion } from "@/lib/types";
 
+const STOP_INTENT_WORDS = new Set([
+  "halte",
+  "hlt",
+  "stasiun",
+  "sta",
+  "mrt",
+  "krl",
+  "lrt",
+  "transjakarta",
+  "busway",
+  "jaklingko",
+  "mikrotrans",
+]);
+
+const TJ_PLACE_NEXT_WORDS = new Set([
+  "barat",
+  "priok",
+  "duren",
+  "gedong",
+  "karang",
+  "rejo",
+]);
+
+function isStopIntentQuery(raw: string): boolean {
+  const tokens = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return false;
+  if (tokens.some((t) => STOP_INTENT_WORDS.has(t))) return true;
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (tokens[i] === "bus" && tokens[i + 1] === "stop") return true;
+  }
+  if (tokens[0] === "st") return true;
+  if (tokens[0] === "tj" && !TJ_PLACE_NEXT_WORDS.has(tokens[1] ?? "")) return true;
+  return false;
+}
+
 interface LocationInputProps {
   roleType: "origin" | "dest";
   value: GeoPoint | null;
@@ -97,6 +137,25 @@ export function LocationInput({
     setSearchError(null);
     setOfflineFallback(false);
 
+    if (isStopIntentQuery(q)) {
+      try {
+        const stopsRes = await fetchGeocode(q, "stops", controller.signal);
+        if (controller.signal.aborted) return;
+        if (stopsRes.results.length > 0) {
+          setSuggestions(stopsRes.results);
+          setLoadingRemote(false);
+          return;
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
+        setSuggestions([]);
+        setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+        setLoadingRemote(false);
+        return;
+      }
+    }
+
     let localHits = 0;
     try {
       const localRes = await fetchGeocode(q, "local", controller.signal);
@@ -145,7 +204,7 @@ export function LocationInput({
     }
     debounceRef.current = setTimeout(() => {
       runSearch(val);
-    }, 200);
+    }, isStopIntentQuery(val) ? 100 : 200);
   };
 
   const handlePickSuggestion = (item: PlaceSuggestion) => {
@@ -313,8 +372,15 @@ export function LocationInput({
                 idx === activeIndex ? "bg-hud-cyan-tint" : "hover:bg-hud-inset"
               }`}
             >
-              <span className="text-[0.8125rem] font-bold text-hud-ink leading-snug">
-                {item.label}
+              <span className="flex items-center justify-between gap-2 w-full">
+                <span className="text-[0.8125rem] font-bold text-hud-ink leading-snug truncate">
+                  {item.label}
+                </span>
+                {item.source === "stop" && (
+                  <span className="px-1.5 py-0.5 rounded bg-hud-cyan-tint text-hud-cyan-deep text-xs font-bold shrink-0">
+                    Halte/Stasiun
+                  </span>
+                )}
               </span>
               <span className="text-xs text-hud-muted leading-snug">{item.sublabel}</span>
             </button>

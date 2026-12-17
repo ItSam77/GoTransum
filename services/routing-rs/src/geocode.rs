@@ -98,18 +98,275 @@ fn score_local_name(name_lower: &str, query_variants: &[String]) -> i32 {
     best
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchMode {
+    Stops,
+    Local,
+    Full,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StopModeFilter {
+    Any,
+    Rail,
+    Krl,
+    Mrt,
+    LrtAny,
+    LrtJakarta,
+    LrtJabodebek,
+    TransJakarta,
+    TjBrt,
+    TjNonBrt,
+    Mikrotrans,
+}
+
+fn upgrade_stop_filter(cur: StopModeFilter, next: StopModeFilter) -> StopModeFilter {
+    match (cur, next) {
+        (StopModeFilter::Any, x) => x,
+        (StopModeFilter::Rail | StopModeFilter::TransJakarta, x) if x != StopModeFilter::Any => x,
+        (StopModeFilter::LrtAny, StopModeFilter::LrtJakarta | StopModeFilter::LrtJabodebek) => next,
+        _ => cur,
+    }
+}
+
+fn parse_stop_intent(raw: &str) -> (bool, StopModeFilter, String) {
+    let cleaned = fold_latin_ascii(raw);
+    let tokens: Vec<&str> = cleaned.split_whitespace().collect();
+    if tokens.is_empty() {
+        return (false, StopModeFilter::Any, String::new());
+    }
+
+    let mut matched = false;
+    let mut filter = StopModeFilter::Any;
+    let mut keep: Vec<&str> = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+
+    while i < tokens.len() {
+        let t0 = tokens[i];
+        let t1 = tokens.get(i + 1).copied();
+        let t2 = tokens.get(i + 2).copied();
+
+        if t0 == "halte" && t1 == Some("non") && t2 == Some("brt") {
+            matched = true;
+            filter = upgrade_stop_filter(filter, StopModeFilter::TjNonBrt);
+            i += 3;
+            continue;
+        }
+        if let Some((phrase_len, phrase_filter)) = match (t0, t1) {
+            ("halte", Some("brt" | "busway")) => Some((2, StopModeFilter::TjBrt)),
+            ("halte", Some("tj" | "transjakarta")) => Some((2, StopModeFilter::TransJakarta)),
+            ("halte", Some("jaklingko" | "mikrotrans")) => Some((2, StopModeFilter::Mikrotrans)),
+            ("halte", Some("mrt")) => Some((2, StopModeFilter::Mrt)),
+            ("halte", Some("krl")) => Some((2, StopModeFilter::Krl)),
+            ("halte", Some("lrt")) => Some((2, StopModeFilter::LrtAny)),
+            ("bus", Some("stop")) => Some((2, StopModeFilter::TjNonBrt)),
+            ("lrt", Some("jakarta" | "jkt")) => Some((2, StopModeFilter::LrtJakarta)),
+            ("lrt", Some("jabodebek" | "jb")) => Some((2, StopModeFilter::LrtJabodebek)),
+            ("stasiun", Some("krl")) | ("krl", Some("commuter")) => Some((2, StopModeFilter::Krl)),
+            ("stasiun", Some("mrt")) => Some((2, StopModeFilter::Mrt)),
+            ("stasiun", Some("lrt")) => Some((2, StopModeFilter::LrtAny)),
+            _ => None,
+        } {
+            matched = true;
+            filter = upgrade_stop_filter(filter, phrase_filter);
+            i += phrase_len;
+            continue;
+        }
+
+        let single_filter = match t0 {
+            "halte" | "hlt" | "transjakarta" | "busway" => Some(StopModeFilter::TransJakarta),
+            "stasiun" | "sta" => Some(StopModeFilter::Rail),
+            "st" if i == 0 => Some(StopModeFilter::Rail),
+            "mrt" => Some(StopModeFilter::Mrt),
+            "krl" => Some(StopModeFilter::Krl),
+            "lrt" => Some(StopModeFilter::LrtAny),
+            "jaklingko" | "mikrotrans" => Some(StopModeFilter::Mikrotrans),
+            "tj" if i == 0
+                && !matches!(
+                    t1,
+                    Some("barat" | "priok" | "duren" | "gedong" | "karang" | "rejo")
+                ) =>
+            {
+                Some(StopModeFilter::TransJakarta)
+            }
+            _ => None,
+        };
+
+        if let Some(sf) = single_filter {
+            matched = true;
+            filter = upgrade_stop_filter(filter, sf);
+            i += 1;
+            continue;
+        }
+
+        keep.push(t0);
+        i += 1;
+    }
+
+    (matched, filter, keep.join(" "))
+}
+
+pub fn is_stop_intent_query(raw: &str) -> bool {
+    parse_stop_intent(raw).0
+}
+
+fn matches_stop_filter(s: &crate::models::Stop, filter: StopModeFilter) -> bool {
+    let st = s.stop_type.as_deref();
+    match filter {
+        StopModeFilter::Any => true,
+        StopModeFilter::Rail => matches!(s.mode.as_str(), "krl" | "mrt" | "lrt_jakarta" | "lrt_jabodebek"),
+        StopModeFilter::Krl => s.mode == "krl",
+        StopModeFilter::Mrt => s.mode == "mrt",
+        StopModeFilter::LrtAny => matches!(s.mode.as_str(), "lrt_jakarta" | "lrt_jabodebek"),
+        StopModeFilter::LrtJakarta => s.mode == "lrt_jakarta",
+        StopModeFilter::LrtJabodebek => s.mode == "lrt_jabodebek",
+        StopModeFilter::TransJakarta => matches!(s.mode.as_str(), "tj" | "tj_non_brt"),
+        StopModeFilter::TjBrt => s.mode == "tj" && st != Some("non_brt"),
+        StopModeFilter::TjNonBrt => s.mode == "tj_non_brt" || st == Some("non_brt"),
+        StopModeFilter::Mikrotrans => s.mode == "mikrotrans",
+    }
+}
+
+fn stop_to_suggestion(s: &crate::models::Stop) -> PlaceSuggestion {
+    let st_label = match s.stop_type.as_deref() {
+        Some("rail") => "Stasiun Rel",
+        Some("non_brt") => "Bus Stop Non-BRT",
+        Some("mikrotrans") => "Pemberhentian JakLingko",
+        _ => "Halte BRT",
+    };
+    PlaceSuggestion {
+        label: s.name.clone(),
+        sublabel: format!("{} · {st_label}", format_mode_label(&s.mode)),
+        lat: s.lat,
+        lon: s.lon,
+        source: "stop".to_string(),
+        stop_id: Some(s.id.clone()),
+    }
+}
+
+fn stop_tier_boost(s: &crate::models::Stop, index: &TransitIndex) -> i32 {
+    let type_boost = match s.stop_type.as_deref() {
+        Some("rail") => 14,
+        Some("non_brt") => 6,
+        Some("mikrotrans") => 2,
+        _ => 12, // BRT
+    };
+    let line_count = index
+        .stop_to_line_dirs
+        .get(&s.id)
+        .map(|set| set.len() as i32)
+        .unwrap_or(0);
+    type_boost + line_count.min(8)
+}
+
+pub fn search_stops_only(
+    query: &str,
+    index: &TransitIndex,
+    limit: usize,
+) -> Vec<PlaceSuggestion> {
+    let raw_trimmed = query.trim();
+    if raw_trimmed.is_empty() {
+        return vec![];
+    }
+
+    let (is_intent, mode_filter, remainder) = parse_stop_intent(raw_trimmed);
+    let effective = if is_intent {
+        remainder.as_str()
+    } else {
+        raw_trimmed
+    };
+
+    let effective_clean = fold_latin_ascii(effective)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    if !is_intent && effective_clean.len() < 2 {
+        return vec![];
+    }
+
+    let variants: Vec<String> = if effective_clean.is_empty() {
+        vec![]
+    } else {
+        let expanded = fold_latin_ascii(&expand_indonesian_query(&effective_clean))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !expanded.is_empty() && expanded != effective_clean {
+            vec![expanded, effective_clean]
+        } else {
+            vec![effective_clean]
+        }
+    };
+
+    let mut primary: Vec<(i32, PlaceSuggestion)> = Vec::new();
+    let mut fallback: Vec<(i32, PlaceSuggestion)> = Vec::new();
+
+    for s in &index.stops {
+        let matches_mode = matches_stop_filter(s, mode_filter);
+        let boost = stop_tier_boost(s, index);
+
+        if variants.is_empty() {
+            if matches_mode {
+                primary.push((boost, stop_to_suggestion(s)));
+            }
+            continue;
+        }
+
+        let norm_name = fold_latin_ascii(&s.name)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let sc = score_local_name(&norm_name, &variants);
+        if sc <= 0 {
+            continue;
+        }
+        let suggestion = stop_to_suggestion(s);
+        if matches_mode {
+            primary.push((sc + boost, suggestion));
+        } else if mode_filter != StopModeFilter::Any {
+            fallback.push((sc + boost, suggestion));
+        }
+    }
+
+    primary.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.label.cmp(&b.1.label)));
+    fallback.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.label.cmp(&b.1.label)));
+
+    let chosen = if !primary.is_empty() { primary } else { fallback };
+    let mut out: Vec<PlaceSuggestion> = Vec::new();
+    for (_, item) in chosen {
+        let item_label = norm_text(&item.label);
+        let item_sub = norm_text(&item.sublabel);
+        let dup = out.iter().any(|x| {
+            let same_meta = norm_text(&x.label) == item_label && norm_text(&x.sublabel) == item_sub;
+            let same_spot_same_mode = (x.lat - item.lat).abs() < 0.0004
+                && (x.lon - item.lon).abs() < 0.0004
+                && norm_text(&x.sublabel) == item_sub;
+            same_meta || same_spot_same_mode
+        });
+        if !dup {
+            out.push(item);
+            if out.len() >= limit {
+                break;
+            }
+        }
+    }
+    out
+}
+
 pub fn search_local_places(
     query: &str,
     index: &TransitIndex,
     limit: usize,
 ) -> Vec<PlaceSuggestion> {
-    let raw_lower = query
-        .trim()
-        .to_lowercase()
+    let raw_lower = fold_latin_ascii(query)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    let expanded_lower = expand_indonesian_query(query).to_lowercase();
+    let expanded_lower = fold_latin_ascii(&expand_indonesian_query(query))
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     if raw_lower.is_empty() || (raw_lower.len() < 2 && expanded_lower.len() < 2) {
         return vec![];
     }
@@ -122,36 +379,28 @@ pub fn search_local_places(
 
     let mut scored: Vec<(i32, PlaceSuggestion)> = Vec::new();
     for s in &index.stops {
-        let sc = score_local_name(&s.name.to_lowercase(), &variants);
+        let norm_name = fold_latin_ascii(&s.name)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let sc = score_local_name(&norm_name, &variants);
         if sc <= 0 {
             continue;
         }
-        let st_label = match s.stop_type.as_deref() {
-            Some("rail") => "Stasiun Rel",
-            Some("non_brt") => "Bus Stop Non-BRT",
-            Some("mikrotrans") => "Pemberhentian JakLingko",
-            _ => "Halte BRT",
-        };
         let boost = if s.stop_type.as_deref() == Some("mikrotrans") {
             4
         } else {
             6
         };
-        scored.push((
-            sc + boost,
-            PlaceSuggestion {
-                label: s.name.clone(),
-                sublabel: format!("{} · {st_label}", format_mode_label(&s.mode)),
-                lat: s.lat,
-                lon: s.lon,
-                source: "stop".to_string(),
-                stop_id: Some(s.id.clone()),
-            },
-        ));
+        scored.push((sc + boost, stop_to_suggestion(s)));
     }
 
     for p in &index.pois {
-        let sc = score_local_name(&p.poi.name.to_lowercase(), &variants);
+        let norm_name = fold_latin_ascii(&p.poi.name)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let sc = score_local_name(&norm_name, &variants);
         if sc <= 0 {
             continue;
         }
@@ -173,7 +422,9 @@ pub fn search_local_places(
     let mut out: Vec<PlaceSuggestion> = Vec::new();
     for (_, item) in scored {
         let dup = out.iter().any(|x| {
-            (x.lat - item.lat).abs() < 0.0004 && (x.lon - item.lon).abs() < 0.0004
+            (x.lat - item.lat).abs() < 0.0004
+                && (x.lon - item.lon).abs() < 0.0004
+                && x.sublabel == item.sublabel
         });
         if !dup {
             out.push(item);
@@ -516,10 +767,37 @@ impl GeocodeService {
         index: &TransitIndex,
         local_only: bool,
     ) -> (Vec<PlaceSuggestion>, bool) {
+        let mode = if local_only {
+            SearchMode::Local
+        } else {
+            SearchMode::Full
+        };
+        self.search_places_with_mode(query, index, mode).await
+    }
+
+    pub async fn search_places_with_mode(
+        &self,
+        query: &str,
+        index: &TransitIndex,
+        mode: SearchMode,
+    ) -> (Vec<PlaceSuggestion>, bool) {
         let q = query.trim();
         if q.is_empty() {
             return (vec![], false);
         }
+
+        if mode == SearchMode::Stops {
+            return (search_stops_only(q, index, 12), false);
+        }
+
+        if is_stop_intent_query(q) {
+            let stop_hits = search_stops_only(q, index, 12);
+            if !stop_hits.is_empty() {
+                return (stop_hits, false);
+            }
+        }
+
+        let local_only = mode == SearchMode::Local;
         let curated_local = search_local_places(q, index, 6);
         let fts_hits = self.search_places_db(q, index, 12);
 

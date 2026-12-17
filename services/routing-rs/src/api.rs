@@ -1,4 +1,4 @@
-use crate::geocode::GeocodeService;
+use crate::geocode::{GeocodeService, SearchMode};
 use crate::graph::TransitIndex;
 use crate::models::{
     GeocodeResponse, LatLon, RouteRequest, RouteResponse, StreetBatchRequest, StreetBatchResponse,
@@ -175,10 +175,14 @@ async fn get_geocode(
 ) -> Json<GeocodeResponse> {
     let t0 = Instant::now();
     let q = params.q.unwrap_or_default();
-    let local_only = params.mode.as_deref() == Some("local");
+    let search_mode = match params.mode.as_deref() {
+        Some("stops") => SearchMode::Stops,
+        Some("local") => SearchMode::Local,
+        _ => SearchMode::Full,
+    };
     let (results, offline_fallback) = state
         .geocode
-        .search_places(&q, &state.index, local_only)
+        .search_places_with_mode(&q, &state.index, search_mode)
         .await;
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
     Json(GeocodeResponse {

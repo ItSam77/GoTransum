@@ -140,7 +140,7 @@ function StopOnlyInput({
     setSearchError(null);
     setLoading(true);
     try {
-      const res = await fetchGeocode(q, "local", controller.signal);
+      const res = await fetchGeocode(q, "stops", controller.signal);
       if (controller.signal.aborted) return;
       const stopOnly = res.results.filter(
         (item) => item.source === "stop" && Boolean(item.stop_id)
@@ -191,7 +191,7 @@ function StopOnlyInput({
               setOpen(false);
               return;
             }
-            debounceRef.current = setTimeout(() => runStopSearch(val), 180);
+            debounceRef.current = setTimeout(() => runStopSearch(val), 120);
           }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown" && suggestions.length > 0) {
