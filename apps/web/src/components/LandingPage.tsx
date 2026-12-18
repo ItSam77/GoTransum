@@ -74,36 +74,66 @@ const WAYFINDING_STEPS = [
   },
 ];
 
-const DID_YOU_KNOW_FACTS = [
+const TRANSIT_FACTS = [
   {
-    letter: "a.",
-    lead: "Dukuh Atas",
-    body: "menjadi titik temu 5 moda sekaligus: KRL, MRT, LRT Jabodebek, TransJakarta, dan KA Bandara.",
+    category: "Sejarah Rute",
+    lead: "Koridor 1 TransJakarta (Blok M–Kota)",
+    body: "resmi beroperasi sejak 15 Januari 2004, menjadikannya sistem Bus Rapid Transit (BRT) pertama di Asia Tenggara.",
   },
   {
-    letter: "b.",
-    lead: "Tarif pagi Rp2.000",
-    body: "berlaku di TransJakarta pukul 05.00–07.00 WIB sebelum kembali ke tarif normal Rp3.500.",
+    category: "Sejarah Rute",
+    lead: "MRT Jakarta Fase 1 (Lebak Bulus–Bundaran HI)",
+    body: "mulai melayani penumpang secara komersial pada 24 Maret 2019 sebagai kereta bawah tanah pertama di Indonesia.",
   },
   {
-    letter: "c.",
-    lead: "Layanan AMARI",
-    body: "membuat koridor utama TransJakarta tetap beroperasi 24 jam penuh hingga dini hari.",
+    category: "Fakta Stasiun",
+    lead: "Stasiun Jakarta Kota",
+    body: "yang dibangun pada 1929 (dikenal juga sebagai Beos) masih beroperasi aktif sebagai cagar budaya sekaligus ujung jalur KRL Bogor dan Tanjung Priok.",
   },
   {
-    letter: "d.",
-    lead: "Pindah koridor BRT",
-    body: "di dalam halte transit TransJakarta gratis tanpa potong saldo selama tidak tap out.",
+    category: "Fakta Stasiun",
+    lead: "Stasiun Manggarai",
+    body: "menjadi simpul KRL tersibuk di Jabodetabek dengan struktur bertingkat yang memisahkan jalur Bogor di lantai atas dan jalur Cikarang di lantai bawah.",
   },
   {
-    letter: "e.",
-    lead: "Satu kartu e-money",
-    body: "(Mandiri, Flazz, TapCash, atau BRIZZI) berlaku lintas KRL, MRT, LRT, dan TransJakarta.",
+    category: "Fakta Stasiun",
+    lead: "Stasiun Gambir",
+    body: "tidak melayani naik-turun penumpang KRL sejak 2012—untuk ke kawasan Monas naik KRL, penumpang turun di Stasiun Juanda atau Gondangdia.",
   },
   {
-    letter: "f.",
-    lead: "Mikrotrans JakLingko",
-    body: "menjangkau jalan lingkungan secara gratis (Rp0), cukup tap kartu saat naik dan turun.",
+    category: "Fakta Stasiun",
+    lead: "Kawasan Dukuh Atas",
+    body: "menjadi titik temu lima moda angkutan umum sekaligus: KRL, MRT, LRT Jabodebek, TransJakarta, dan KA Bandara Soekarno-Hatta.",
+  },
+  {
+    category: "Fakta Stasiun",
+    lead: "Stasiun MRT Bundaran HI",
+    body: "berada sekitar 17 meter di bawah Jalan M.H. Thamrin, menjadikannya salah satu stasiun bawah tanah terdalam pada jaringan MRT Fase 1.",
+  },
+  {
+    category: "Rekor Jaringan",
+    lead: "Jaringan TransJakarta",
+    body: "tercatat sebagai salah satu sistem BRT terpanjang di dunia dengan panjang lintasan lebih dari 250 km lintas koridor utama dan pengumpan.",
+  },
+  {
+    category: "Rekor Jaringan",
+    lead: "KRL Commuter Line Jabodetabek",
+    body: "melayani sekitar 1 juta penumpang pada hari kerja puncak, menjadikannya tulang punggung komuter harian terbesar di Indonesia.",
+  },
+  {
+    category: "Sejarah Rute",
+    lead: "LRT Jabodebek",
+    body: "mulai beroperasi pada Agustus 2023 menggunakan sistem kendali kereta otomatis tanpa masinis (Grade of Automation 3 / GoA 3).",
+  },
+  {
+    category: "Fakta Rute",
+    lead: "Layanan AMARI (Angkutan Malam Hari)",
+    body: "membuat koridor utama TransJakarta tetap beroperasi 24 jam penuh sehingga perjalanan tetap tersedia hingga dini hari.",
+  },
+  {
+    category: "Fakta Rute",
+    lead: "Rangkasbitung hingga Cikarang",
+    body: "menjadi dua ujung terjauh jaringan KRL Jabodetabek yang tetap bisa ditempuh lintas provinsi dengan satu kartu uang elektronik.",
   },
 ];
 
@@ -123,6 +153,45 @@ export function LandingPage() {
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [showPreloader, setShowPreloader] = useState(true);
   const [selectedDest, setSelectedDest] = useState<GeoPoint | null>(null);
+  const [factIndex, setFactIndex] = useState(0);
+  const [isFactVisible, setIsFactVisible] = useState(true);
+
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem("gotransit_fact_idx");
+      const prev = stored !== null ? Number(stored) : -1;
+      let next = Math.floor(Math.random() * TRANSIT_FACTS.length);
+      if (TRANSIT_FACTS.length > 1 && next === prev) {
+        next = (next + 1) % TRANSIT_FACTS.length;
+      }
+      sessionStorage.setItem("gotransit_fact_idx", String(next));
+      setFactIndex(next);
+    } catch {
+      setFactIndex(Math.floor(Math.random() * TRANSIT_FACTS.length));
+    }
+
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    const interval = setInterval(() => {
+      setIsFactVisible(false);
+      fadeTimer = setTimeout(() => {
+        setFactIndex((prev) => {
+          const next = (prev + 1) % TRANSIT_FACTS.length;
+          try {
+            sessionStorage.setItem("gotransit_fact_idx", String(next));
+          } catch {
+            // ignore storage failure
+          }
+          return next;
+        });
+        setIsFactVisible(true);
+      }, 280);
+    }, 4500);
+
+    return () => {
+      clearInterval(interval);
+      if (fadeTimer) clearTimeout(fadeTimer);
+    };
+  }, []);
 
   useEffect(() => {
     let alreadyVisited = false;
@@ -155,6 +224,7 @@ export function LandingPage() {
   const stopsCount = meta?.stops_count ?? 7462;
   const linesCount = meta?.lines_count ?? 222;
   const mapHref = buildMapHref(selectedDest);
+  const currentFact = TRANSIT_FACTS[factIndex] ?? TRANSIT_FACTS[0];
 
   return (
     <>
@@ -235,54 +305,62 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Right: Editorial "Tahukah kamu?" Transit Facts Board */}
+            {/* Right: Live-Feeling Transit Pulse (Stats + Rotating Fact + Official Operator Channels) */}
             <aside
               aria-label="Fakta jaringan transit GoTransit"
-              className="lg:col-span-5 rounded-2xl bg-white border border-[#dce6f2] shadow-[0_14px_34px_-16px_rgba(17,28,51,0.12)] p-5 sm:p-6 space-y-4"
+              className="lg:col-span-5 rounded-2xl bg-white border border-[#dce6f2] shadow-[0_14px_34px_-16px_rgba(17,28,51,0.12)] p-5 sm:p-6 space-y-5"
             >
-              <div className="space-y-3">
-                <h2 className="font-display text-lg font-bold text-[#111c33]">
-                  Tahukah kamu?
-                </h2>
-                <div className="grid grid-cols-2 gap-4 pt-1 pb-2 divide-x divide-[#e5edf6]">
-                  <div>
-                    <strong className="block font-display text-4xl sm:text-[2.75rem] font-bold tracking-[-0.03em] text-[#0369a1] tabular-nums leading-none">
-                      {stopsCount.toLocaleString("id-ID")}
-                    </strong>
-                    <span className="mt-1.5 block text-xs text-[#42546e] leading-snug">
-                      Halte &amp; stasiun aktif di Jabodetabek
-                    </span>
-                  </div>
-                  <div className="pl-4">
-                    <strong className="block font-display text-4xl sm:text-[2.75rem] font-bold tracking-[-0.03em] text-[#111c33] tabular-nums leading-none">
-                      {linesCount.toLocaleString("id-ID")}
-                    </strong>
-                    <span className="mt-1.5 block text-xs text-[#42546e] leading-snug">
-                      Koridor dari Rangkasbitung{" "}
-                      <span className="whitespace-nowrap">hingga Cikarang</span>
-                    </span>
-                  </div>
+              {/* Network Scale Numbers */}
+              <div className="grid grid-cols-2 gap-4 divide-x divide-[#e5edf6]">
+                <div>
+                  <strong className="block font-display text-4xl sm:text-[2.5rem] font-bold tracking-[-0.03em] text-[#0369a1] tabular-nums leading-none">
+                    {stopsCount.toLocaleString("id-ID")}
+                  </strong>
+                  <span className="mt-1.5 block text-xs text-[#42546e] leading-snug">
+                    Halte &amp; stasiun aktif di Jabodetabek
+                  </span>
+                </div>
+                <div className="pl-4">
+                  <strong className="block font-display text-4xl sm:text-[2.5rem] font-bold tracking-[-0.03em] text-[#111c33] tabular-nums leading-none">
+                    {linesCount.toLocaleString("id-ID")}
+                  </strong>
+                  <span className="mt-1.5 block text-xs text-[#42546e] leading-snug">
+                    Koridor dari Rangkasbitung{" "}
+                    <span className="whitespace-nowrap">hingga Cikarang</span>
+                  </span>
                 </div>
               </div>
 
-              <ol className="border-t border-[#e5edf6] divide-y divide-[#e8eff7]">
-                {DID_YOU_KNOW_FACTS.map((fact) => (
-                  <li
-                    key={fact.letter}
-                    className="py-2.5 first:pt-3 last:pb-0 flex items-baseline gap-2.5"
+              {/* Rotating "Tahukah kamu?" Fact (auto-cycles every 4.5s with fade) */}
+              <div className="border-t border-[#e5edf6] pt-4 space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-display text-base font-bold text-[#111c33]">
+                    Tahukah kamu?
+                  </h2>
+                  <span
+                    className={`text-xs font-semibold text-[#0369a1] truncate transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+                      isFactVisible
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 translate-y-0.5"
+                    }`}
                   >
-                    <span className="font-display text-xs sm:text-[0.8125rem] font-bold text-[#0369a1] w-5 shrink-0">
-                      {fact.letter}
-                    </span>
-                    <p className="text-xs text-[#42546e] leading-relaxed text-pretty">
-                      <strong className="font-semibold text-[#111c33]">
-                        {fact.lead}
-                      </strong>{" "}
-                      {fact.body}
-                    </p>
-                  </li>
-                ))}
-              </ol>
+                    {currentFact.category}
+                  </span>
+                </div>
+                <p
+                  aria-live="polite"
+                  className={`min-h-[4.25rem] text-xs sm:text-[0.8125rem] text-[#42546e] leading-relaxed text-pretty transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+                    isFactVisible
+                      ? "opacity-100 translate-y-0"
+                      : "opacity-0 translate-y-1"
+                  }`}
+                >
+                  <strong className="font-semibold text-[#111c33]">
+                    {currentFact.lead}
+                  </strong>{" "}
+                  {currentFact.body}
+                </p>
+              </div>
             </aside>
           </div>
         </section>
