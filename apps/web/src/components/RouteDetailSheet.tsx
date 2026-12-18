@@ -1,21 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Bike,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
-  CreditCard,
   ExternalLink,
   Footprints,
   Info,
   X,
 } from "lucide-react";
-import { evaluateRouteCards } from "@/data/cards";
 import {
   formatDistance,
   formatModeLabel,
@@ -41,7 +37,7 @@ interface RouteDetailSheetProps {
   streetBySlot: Record<string, StreetSegmentResult | null>;
   focusedSegmentId?: string | null;
   onFocusSegment?: (seg: MapFocusSegment | null) => void;
-  onSelectOption: (idx: number) => void;
+  onSelectOption?: (idx: number) => void;
   onClose: () => void;
 }
 
@@ -75,6 +71,12 @@ const MODE_DOT_COLOR: Record<string, string> = {
   mikrotrans: "#00609C",
   ojol: "#16a34a",
 };
+
+const COLLAPSED_RATIO = 0.50;
+const EXPANDED_RATIO = 0.88;
+const SNAP_MID_RATIO = (COLLAPSED_RATIO + EXPANDED_RATIO) / 2;
+const MIN_DRAG_RATIO = 0.36;
+const MAX_DRAG_RATIO = 0.92;
 
 function shortSegmentLabel(leg: RouteLeg): string {
   const mode = leg.mode || "";
@@ -257,13 +259,178 @@ export function RouteDetailSheet({
   streetBySlot,
   focusedSegmentId = null,
   onFocusSegment,
-  onSelectOption,
+  onSelectOption: _onSelectOption,
   onClose,
 }: RouteDetailSheetProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
+  const mobileExpandedRef = useRef(mobileExpanded);
+  mobileExpandedRef.current = mobileExpanded;
+
+  const sheetRef = useRef<HTMLElement>(null);
+  const headerDragRef = useRef<HTMLDivElement>(null);
+  const pillHandleRef = useRef<HTMLButtonElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  const suppressPillClickRef = useRef(false);
+  const dragStateRef = useRef({
+    active: false,
+    decided: false,
+    mode: "none" as "none" | "sheet" | "scroll",
+    startY: 0,
+    startHeight: 0,
+    startScrollTop: 0,
+    fromHeader: false,
+    lastY: 0,
+    lastTime: 0,
+    velocityY: 0,
+    latestHeight: 0,
+    didMove: false,
+  });
+
+  const beginSheetDrag = useCallback((clientY: number, fromHeader: boolean, immediate: boolean) => {
+    const sheet = sheetRef.current;
+    if (!sheet || typeof window === "undefined" || window.innerWidth >= 768) return;
+    const rect = sheet.getBoundingClientRect();
+    const now = performance.now();
+    dragStateRef.current = {
+      active: true,
+      decided: immediate,
+      mode: immediate ? "sheet" : "none",
+      startY: clientY,
+      startHeight: rect.height,
+      startScrollTop: bodyScrollRef.current?.scrollTop ?? 0,
+      fromHeader,
+      lastY: clientY,
+      lastTime: now,
+      velocityY: 0,
+      latestHeight: rect.height,
+      didMove: false,
+    };
+  }, []);
+
+  const moveSheetDrag = useCallback((clientY: number): boolean => {
+    const st = dragStateRef.current;
+    if (!st.active) return false;
+    const deltaY = clientY - st.startY;
+    if (Math.abs(deltaY) > 4) st.didMove = true;
+
+    if (!st.decided) {
+      if (Math.abs(deltaY) < 5) return false;
+      st.decided = true;
+      if (st.fromHeader) {
+        st.mode = "sheet";
+      } else {
+        const scrollTop = bodyScrollRef.current?.scrollTop ?? st.startScrollTop;
+        if (!mobileExpandedRef.current && deltaY < 0) {
+          st.mode = "sheet";
+        } else if (
+          mobileExpandedRef.current &&
+          st.startScrollTop <= 2 &&
+          scrollTop <= 2 &&
+          deltaY > 0
+        ) {
+          st.mode = "sheet";
+        } else {
+          st.mode = "scroll";
+        }
+      }
+    }
+
+    if (st.mode !== "sheet") return false;
+
+    const vh = window.innerHeight || 800;
+    const rawH = st.startHeight - deltaY;
+    const clamped = Math.max(vh * MIN_DRAG_RATIO, Math.min(vh * MAX_DRAG_RATIO, rawH));
+
+    const now = performance.now();
+    const dt = Math.max(1, now - st.lastTime);
+    st.velocityY = (clientY - st.lastY) / dt;
+    st.lastY = clientY;
+    st.lastTime = now;
+    st.latestHeight = clamped;
+
+    setDragHeightPx(Math.round(clamped));
+    return true;
+  }, []);
+
+  const finishSheetDrag = useCallback(() => {
+    const st = dragStateRef.current;
+    if (!st.active) return;
+    const wasSheet = st.mode === "sheet" && st.didMove;
+    const latestHeight = st.latestHeight;
+    const velocityY = st.velocityY;
+    st.active = false;
+    st.mode = "none";
+
+    if (wasSheet && latestHeight > 0 && typeof window !== "undefined") {
+      suppressPillClickRef.current = true;
+      setTimeout(() => {
+        suppressPillClickRef.current = false;
+      }, 150);
+      const vh = window.innerHeight || 800;
+      if (velocityY < -0.45) {
+        setMobileExpanded(true);
+      } else if (velocityY > 0.45) {
+        setMobileExpanded(false);
+      } else {
+        setMobileExpanded(latestHeight / vh >= SNAP_MID_RATIO);
+      }
+    }
+    setDragHeightPx(null);
+  }, []);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 768) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const target = e.target as HTMLElement | null;
+      const inHeader = Boolean(headerDragRef.current && target && headerDragRef.current.contains(target));
+      const onPill = Boolean(pillHandleRef.current && target && pillHandleRef.current.contains(target));
+      const onActionBtn = Boolean(!onPill && target && target.closest("button, a"));
+      beginSheetDrag(touch.clientY, inHeader, inHeader && !onActionBtn);
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!dragStateRef.current.active) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const hijacked = moveSheetDrag(touch.clientY);
+      if (hijacked && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = () => {
+      finishSheetDrag();
+    };
+
+    const onResize = () => {
+      if (window.innerWidth >= 768) {
+        setDragHeightPx(null);
+      }
+    };
+
+    sheet.addEventListener("touchstart", onTouchStart, { passive: true });
+    sheet.addEventListener("touchmove", onTouchMove, { passive: false });
+    sheet.addEventListener("touchend", onTouchEnd, { passive: true });
+    sheet.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      sheet.removeEventListener("touchstart", onTouchStart);
+      sheet.removeEventListener("touchmove", onTouchMove);
+      sheet.removeEventListener("touchend", onTouchEnd);
+      sheet.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [beginSheetDrag, moveSheetDrag, finishSheetDrag]);
+
   const option = routes[selectedIdx] ?? routes[0];
   const { fare, return_check: retCheck } = option;
-  const cardRec = useMemo(() => evaluateRouteCards(option), [option]);
 
   const timeSegments = useMemo<TimeSegment[]>(() => {
     if (option.direct_walk_only) {
@@ -368,66 +535,69 @@ export function RouteDetailSheet({
 
   return (
     <section
+      ref={sheetRef}
       aria-label="Visualisasi detail rute perjalanan"
+      style={dragHeightPx !== null ? { height: `${dragHeightPx}px` } : undefined}
       className={`fixed inset-x-0 bottom-0 ${
-        mobileExpanded ? "h-[86dvh]" : "h-[54dvh]"
-      } transition-[height] duration-200 md:transition-none rounded-t-2xl border-t border-slate-200 md:inset-y-0 md:left-0 md:right-auto md:w-1/2 md:min-w-[440px] md:max-w-[680px] md:rounded-none md:h-dvh md:border-t-0 md:border-r bg-white/98 backdrop-blur-md shadow-2xl z-30 flex flex-col`}
+        dragHeightPx !== null
+          ? "transition-none"
+          : `${
+              mobileExpanded ? "h-[88dvh]" : "h-[50dvh]"
+            } transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:transition-none`
+      } rounded-t-2xl border-t border-slate-200 md:inset-y-0 md:left-0 md:right-auto md:w-1/2 md:min-w-[440px] md:max-w-[680px] md:rounded-none md:h-dvh md:border-t-0 md:border-r bg-white/98 backdrop-blur-md shadow-2xl z-30 flex flex-col`}
     >
-      {/* Mobile Bottom Sheet Interactive Pill Handle */}
-      <button
-        type="button"
-        onClick={() => setMobileExpanded((v) => !v)}
-        aria-expanded={mobileExpanded}
-        aria-label={mobileExpanded ? "Perkecil panel detail rute" : "Perluas panel detail rute"}
-        className="md:hidden w-full pt-2 pb-1 flex justify-center shrink-0 cursor-pointer"
-      >
-        <span className="w-10 h-1.5 rounded-full bg-slate-300" aria-hidden="true" />
-      </button>
+      <div ref={headerDragRef} className="shrink-0 bg-white md:rounded-none rounded-t-2xl">
+        {/* Mobile Bottom Sheet Interactive Pill Handle */}
+        <button
+          ref={pillHandleRef}
+          type="button"
+          onPointerDown={(e) => {
+            if (e.pointerType === "touch") return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            beginSheetDrag(e.clientY, true, true);
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === "touch") return;
+            moveSheetDrag(e.clientY);
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType === "touch") return;
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+            finishSheetDrag();
+          }}
+          onPointerCancel={(e) => {
+            if (e.pointerType === "touch") return;
+            finishSheetDrag();
+          }}
+          onClick={() => {
+            if (suppressPillClickRef.current) return;
+            setMobileExpanded((v) => !v);
+          }}
+          aria-expanded={mobileExpanded}
+          aria-label={mobileExpanded ? "Perkecil panel detail rute" : "Perluas panel detail rute"}
+          className="md:hidden w-full pt-2.5 pb-1.5 flex justify-center shrink-0 cursor-grab active:cursor-grabbing touch-none"
+        >
+          <span className="w-10 h-1.5 rounded-full bg-slate-300" aria-hidden="true" />
+        </button>
 
-      {/* Sticky Header */}
-      <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-200 shrink-0 space-y-2.5 bg-white md:rounded-none rounded-t-2xl">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer transition-colors shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Daftar rute</span>
-            <span className="sm:hidden">Rute</span>
-          </button>
-
-          <div className="flex items-center gap-1 overflow-x-auto slim-scroll">
-            {routes.map((opt, idx) => (
-              <button
-                key={opt.signature + idx}
-                type="button"
-                onClick={() => onSelectOption(idx)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer tabular-nums shrink-0 ${
-                  idx === selectedIdx
-                    ? "bg-hud-navy text-white border-hud-navy"
-                    : "bg-hud-inset text-hud-muted border-hud-border hover:text-hud-ink"
-                }`}
-              >
-                Opsi {idx + 1}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
+        {/* Sticky Header */}
+        <div className="px-3 sm:px-4 pt-1 pb-2.5 sm:py-3 border-b border-slate-200 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => setMobileExpanded((v) => !v)}
-              aria-expanded={mobileExpanded}
-              aria-label={mobileExpanded ? "Perkecil panel" : "Perluas panel"}
-              className="md:hidden p-1.5 rounded-lg bg-hud-inset border border-hud-border text-hud-muted hover:text-hud-ink cursor-pointer transition-colors shrink-0"
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer transition-colors shrink-0"
             >
-              {mobileExpanded ? (
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <ChevronUp className="w-4 h-4" aria-hidden="true" />
-              )}
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Daftar rute</span>
+              <span className="sm:hidden">Rute</span>
             </button>
+
+            <span className="font-display text-sm font-bold text-hud-navy truncate">
+              Detail Perjalanan
+            </span>
 
             <button
               type="button"
@@ -438,24 +608,27 @@ export function RouteDetailSheet({
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
 
-        {/* Compact A -> B Strip */}
-        <div className="flex items-center gap-2 text-xs font-semibold text-hud-ink min-w-0 bg-hud-inset border border-hud-border rounded-xl px-2.5 py-1.5">
-          <span className="w-4 h-4 rounded-full bg-hud-cyan text-white text-xs font-bold flex items-center justify-center shrink-0">
-            A
-          </span>
-          <span className="truncate">{originLabel}</span>
-          <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-          <span className="w-4 h-4 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
-            B
-          </span>
-          <span className="truncate">{destLabel}</span>
+          {/* Compact A -> B Strip */}
+          <div className="flex items-center gap-2 text-xs font-semibold text-hud-ink min-w-0 bg-hud-inset border border-hud-border rounded-xl px-2.5 py-1.5">
+            <span className="w-4 h-4 rounded-full bg-hud-cyan text-white text-xs font-bold flex items-center justify-center shrink-0">
+              A
+            </span>
+            <span className="truncate">{originLabel}</span>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+            <span className="w-4 h-4 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              B
+            </span>
+            <span className="truncate">{destLabel}</span>
+          </div>
         </div>
       </div>
 
       {/* Scrollable Visual Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto slim-scroll p-3 sm:p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3.5 sm:space-y-4">
+      <div
+        ref={bodyScrollRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain slim-scroll p-3 sm:p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3.5 sm:space-y-4"
+      >
         {/* 1. Visual KPI Tiles */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div className="col-span-2 sm:col-span-1 rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2 sm:py-2.5 space-y-0.5">
@@ -983,66 +1156,6 @@ export function RouteDetailSheet({
             </div>
           ) : null}
         </div>
-
-        {/* 5. Route-Specific Card & Payment Compatibility */}
-        {cardRec && (
-          <div className="rounded-xl bg-white border border-hud-border p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-bold text-hud-navy">
-                <CreditCard className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
-                <span>Kartu yang Bisa Dipakai</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink tabular-nums">
-                {cardRec.mikrotransOnlyFree
-                  ? "Wajib tap kartu (Rp0)"
-                  : `Saldo aman ≥ ${formatRupiah(cardRec.safeBalanceIdr)}`}
-              </span>
-            </div>
-
-            {cardRec.recommendedCards.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {cardRec.recommendedCards.map((c) => (
-                  <span
-                    key={c.id}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
-                      c.highlightIntegration
-                        ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-                        : "bg-hud-inset border-hud-border text-hud-ink"
-                    }`}
-                  >
-                    <span>{c.shortName}</span>
-                    {c.note && <span className="opacity-80">({c.note})</span>}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {cardRec.integrationNeedsSpecificCard && (
-              <p className="text-xs text-hud-cyan-deep font-medium leading-snug">
-                Untuk Tarif Integrasi, pakai Kartu JakLingko, e-Money Bank (aktivasi BCT), atau Aplikasi JakLingko.
-              </p>
-            )}
-
-            {cardRec.partialCards.length > 0 && (
-              <p className="text-xs text-hud-muted leading-snug">
-                Dukungan terbatas:{" "}
-                {cardRec.partialCards.map((c) => `${c.shortName} (${c.reason})`).join(" · ")}
-              </p>
-            )}
-
-            {cardRec.unsupportedCards.length > 0 && (
-              <div className="inline-flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-dashed border-amber-400 text-xs font-semibold text-amber-950 w-full">
-                <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                <span className="leading-snug">
-                  Tidak bisa di rute ini:{" "}
-                  {cardRec.unsupportedCards
-                    .map((c) => `${c.shortName} (${c.blockedModes.join(", ")})`)
-                    .join(" · ")}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </section>
   );

@@ -55,3 +55,41 @@ export function formatEstimatedBadgeLabel(legs: RouteLeg[]): string {
   return "estimasi (TJ)";
 }
 
+export function getJakartaNow(): {
+  time: string;
+  dayType: "weekday" | "saturday" | "sunday";
+} {
+  const now = new Date();
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      weekday: "short",
+      hour12: false,
+    }).formatToParts(now);
+
+    let hour = parts.find((p) => p.type === "hour")?.value ?? "10";
+    const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
+    const weekday = (parts.find((p) => p.type === "weekday")?.value ?? "").toLowerCase();
+
+    if (hour === "24") hour = "00";
+    const time = `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;
+    const dayType =
+      weekday.startsWith("sun")
+        ? "sunday"
+        : weekday.startsWith("sat")
+        ? "saturday"
+        : "weekday";
+    return { time, dayType };
+  } catch {
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const dow = now.getDay();
+    return {
+      time: `${hh}:${mm}`,
+      dayType: dow === 0 ? "sunday" : dow === 6 ? "saturday" : "weekday",
+    };
+  }
+}
+

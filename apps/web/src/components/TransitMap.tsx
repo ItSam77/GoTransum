@@ -117,6 +117,7 @@ function LegendItemsGrid() {
 function getFitPadding(
   isDetailOpen: boolean,
   isHudExpanded: boolean,
+  isMobileSheetVisible: boolean,
   extraTight = false
 ) {
   const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
@@ -143,11 +144,18 @@ function getFitPadding(
         left: (isHudExpanded ? 432 : 48) + pad,
         right: 52 + pad,
       }
+    : isMobileSheetVisible
+    ? {
+        top: 112 + pad,
+        bottom: Math.round(window.innerHeight * 0.4) + 68 + pad,
+        left: 24 + pad,
+        right: 24 + pad,
+      }
     : {
-        top: 72 + pad,
-        bottom: 96 + pad,
-        left: 28 + pad,
-        right: 28 + pad,
+        top: 56 + pad,
+        bottom: 84 + pad,
+        left: 24 + pad,
+        right: 24 + pad,
       };
 }
 
@@ -196,6 +204,8 @@ export default function TransitMap({
   pickModeRef.current = pickMode;
   const hudExpandedRef = useRef(hudExpanded);
   hudExpandedRef.current = hudExpanded;
+  const mobileActiveRef = useRef(mobileActive);
+  mobileActiveRef.current = mobileActive;
   const detailOpenRef = useRef(detailOpen);
   detailOpenRef.current = detailOpen;
   const focusedSegmentRef = useRef(focusedSegment);
@@ -328,11 +338,30 @@ export default function TransitMap({
   }, [retryNonce]);
 
   useEffect(() => {
-    if (mobileActive && mapRef.current) {
-      const id = setTimeout(() => mapRef.current?.resize(), 60);
-      return () => clearTimeout(id);
-    }
-  }, [mobileActive]);
+    const map = mapRef.current;
+    if (!map) return;
+    const id = setTimeout(() => {
+      map.resize();
+      if (
+        typeof window !== "undefined" &&
+        window.innerWidth < 768 &&
+        fullRouteBoundsRef.current &&
+        !focusedSegmentRef.current
+      ) {
+        map.fitBounds(fullRouteBoundsRef.current, {
+          padding: getFitPadding(
+            detailOpenRef.current,
+            hudExpandedRef.current,
+            hudExpandedRef.current && !mobileActiveRef.current,
+            false
+          ),
+          maxZoom: activeRoute?.direct_walk_only ? 16 : 15,
+          duration: 350,
+        });
+      }
+    }, 60);
+    return () => clearTimeout(id);
+  }, [mobileActive, hudExpanded, activeRoute]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -864,7 +893,12 @@ export default function TransitMap({
 
     if (hasBounds && !focusedSegmentRef.current) {
       map.fitBounds(bounds, {
-        padding: getFitPadding(detailOpenRef.current, hudExpandedRef.current, false),
+        padding: getFitPadding(
+          detailOpenRef.current,
+          hudExpandedRef.current,
+          hudExpandedRef.current && !mobileActiveRef.current,
+          false
+        ),
         maxZoom: activeRoute?.direct_walk_only ? 16 : 15,
         duration: 450,
       });
@@ -916,7 +950,12 @@ export default function TransitMap({
 
       hadFocusRef.current = true;
       map.fitBounds(segBounds, {
-        padding: getFitPadding(detailOpenRef.current, hudExpandedRef.current, true),
+        padding: getFitPadding(
+          detailOpenRef.current,
+          hudExpandedRef.current,
+          hudExpandedRef.current && !mobileActiveRef.current,
+          true
+        ),
         maxZoom,
         duration: 550,
       });
@@ -930,7 +969,12 @@ export default function TransitMap({
         hadFocusRef.current = false;
         if (fullRouteBoundsRef.current) {
           map.fitBounds(fullRouteBoundsRef.current, {
-            padding: getFitPadding(detailOpenRef.current, hudExpandedRef.current, false),
+            padding: getFitPadding(
+              detailOpenRef.current,
+              hudExpandedRef.current,
+              hudExpandedRef.current && !mobileActiveRef.current,
+              false
+            ),
             maxZoom: activeRoute?.direct_walk_only ? 16 : 15,
             duration: 500,
           });
@@ -959,8 +1003,8 @@ export default function TransitMap({
           role="status"
           aria-live="polite"
           className={`fixed ${
-            detailOpen ? "top-3" : "top-16 md:top-3"
-          } left-3 right-28 md:right-auto z-20 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border ${
+            hudExpanded && !mobileActive && !detailOpen ? "top-[7.25rem] md:top-3" : "top-3"
+          } left-3 right-3 md:right-auto z-20 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border ${
             detailOpen
               ? "md:left-[calc(min(50vw,680px)+12px)]"
               : hudExpanded
@@ -1007,8 +1051,8 @@ export default function TransitMap({
         </div>
       )}
 
-      {/* Map Layers Popover (+ Mobile Legend Toggle) */}
-      <div className="fixed top-3 right-3 z-20 flex flex-col items-end gap-1.5">
+      {/* Desktop Map Layers Popover (hidden on mobile) */}
+      <div className="hidden md:flex fixed top-3 right-3 z-20 flex-col items-end gap-1.5">
         <button
           type="button"
           onClick={() => {
@@ -1071,32 +1115,6 @@ export default function TransitMap({
               />
               <span>Peta detail OSM</span>
             </label>
-          </div>
-        )}
-
-        <button
-          type="button"
-          aria-expanded={legendOpen}
-          onClick={() => {
-            setLegendOpen((v) => {
-              const next = !v;
-              if (next) setLayersOpen(false);
-              return next;
-            });
-          }}
-          className="md:hidden maps-surface rounded-xl px-2.5 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer transition-colors"
-        >
-          <span>Legenda</span>
-          {legendOpen ? (
-            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-          )}
-        </button>
-
-        {legendOpen && (
-          <div className="md:hidden w-56">
-            <LegendItemsGrid />
           </div>
         )}
       </div>

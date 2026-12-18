@@ -66,7 +66,7 @@ export function CardGuideSection() {
       : TRANSIT_MODES.find((m) => m.key === activeMode) ?? null;
 
   return (
-    <section id="kartu" className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 space-y-5">
+    <section id="kartu" className="scroll-mt-4 md:scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 pt-12 space-y-5">
       {/* Header + Mode Filter Chips */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">

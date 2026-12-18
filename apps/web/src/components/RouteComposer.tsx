@@ -9,7 +9,6 @@ import {
   Clock,
   Home,
   Pencil,
-  RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
 import { LocationInput } from "./LocationInput";
@@ -26,6 +25,8 @@ interface RouteComposerProps {
   onDepartTimeChange: (v: string) => void;
   dayType: string;
   onDayTypeChange: (v: string) => void;
+  isRealtimeClock?: boolean;
+  onResetToRealtime?: () => void;
   useIntegration: boolean;
   onUseIntegrationChange: (v: boolean) => void;
   latencyMs: number | null;
@@ -36,9 +37,11 @@ interface RouteComposerProps {
   onSwap: () => void;
   onResetAll: () => void;
   onTogglePinMode: (which: "origin" | "dest") => void;
-  onRestartWelcome: () => void;
+  onRestartWelcome?: () => void;
   onCollapseHud?: () => void;
   hasRoutes?: boolean;
+  mobileEditing?: boolean;
+  onMobileEditingChange?: (editing: boolean) => void;
 }
 
 const DAY_LABELS: Record<string, string> = {
@@ -84,6 +87,8 @@ export function RouteComposer({
   onDepartTimeChange,
   dayType,
   onDayTypeChange,
+  isRealtimeClock = false,
+  onResetToRealtime,
   useIntegration,
   onUseIntegrationChange,
   latencyMs,
@@ -94,20 +99,25 @@ export function RouteComposer({
   onSwap,
   onResetAll,
   onTogglePinMode,
-  onRestartWelcome,
+  onRestartWelcome: _onRestartWelcome,
   onCollapseHud,
   hasRoutes = false,
+  mobileEditing: controlledMobileEditing,
+  onMobileEditingChange,
 }: RouteComposerProps) {
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [mobileEditing, setMobileEditing] = useState(false);
+  const [internalMobileEditing, setInternalMobileEditing] = useState(false);
+
+  const isMobileEditing = controlledMobileEditing ?? internalMobileEditing;
+  const setIsMobileEditing = onMobileEditingChange ?? setInternalMobileEditing;
 
   useEffect(() => {
-    if (hasRoutes && origin && dest) {
-      setMobileEditing(false);
+    if (hasRoutes && origin && dest && controlledMobileEditing === undefined) {
+      setInternalMobileEditing(false);
     }
-  }, [hasRoutes, origin?.lat, origin?.lon, dest?.lat, dest?.lon]);
+  }, [hasRoutes, origin?.lat, origin?.lon, dest?.lat, dest?.lon, controlledMobileEditing]);
 
-  const showCompactMobile = Boolean(hasRoutes && origin && dest && !mobileEditing);
+  const showCompactMobile = Boolean(hasRoutes && origin && dest && !isMobileEditing);
   const autoPeriodBadge = inferAutoPeriodBadge(departTime, dayType);
 
   const scheduleOptionsPanel = optionsOpen ? (
@@ -157,6 +167,17 @@ export function RouteComposer({
         />
         <span className="w-7 h-4 rounded-full bg-slate-400 peer-checked:bg-hud-cyan relative transition-colors shrink-0 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3" />
       </label>
+
+      {!isRealtimeClock && onResetToRealtime && (
+        <button
+          type="button"
+          onClick={onResetToRealtime}
+          className="col-span-1 sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-hud-cyan-tint border border-sky-300 text-xs font-bold text-hud-cyan-deep hover:bg-hud-cyan hover:text-white transition-colors cursor-pointer"
+        >
+          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Kembali ke waktu sekarang (WIB)</span>
+        </button>
+      )}
     </div>
   ) : null;
 
@@ -166,20 +187,11 @@ export function RouteComposer({
       className="maps-surface rounded-2xl p-2.5 sm:p-3.5 relative z-30 shrink-0 space-y-2 sm:space-y-2.5"
     >
       {showCompactMobile && origin && dest && (
-        <div className="md:hidden space-y-2">
+        <div className="md:hidden space-y-1.5">
           <div className="flex items-center gap-1.5">
-            <Link
-              href="/"
-              title="Kembali ke Beranda & Berita GoTransit"
-              aria-label="Kembali ke Beranda"
-              className="p-2 rounded-xl bg-hud-inset border border-hud-border text-hud-ink hover:border-hud-cyan shrink-0"
-            >
-              <Home className="w-4 h-4" aria-hidden="true" />
-            </Link>
-
             <button
               type="button"
-              onClick={() => setMobileEditing(true)}
+              onClick={() => setIsMobileEditing(true)}
               aria-label="Ubah alamat asal dan tujuan"
               className="flex-1 min-w-0 rounded-xl bg-hud-inset border border-hud-border px-2.5 py-1.5 text-left space-y-0.5 hover:border-hud-cyan cursor-pointer transition-colors"
             >
@@ -205,8 +217,8 @@ export function RouteComposer({
 
             <button
               type="button"
-              onClick={() => setMobileEditing(true)}
-              aria-label="Ubah rute"
+              onClick={() => setIsMobileEditing(true)}
+              aria-label="Ubah asal atau tujuan"
               title="Ubah alamat asal atau tujuan"
               className="p-2 rounded-xl border border-hud-border bg-hud-inset text-hud-ink hover:border-hud-cyan shrink-0 cursor-pointer"
             >
@@ -214,29 +226,25 @@ export function RouteComposer({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 text-xs text-hud-muted">
-            <button
-              type="button"
-              onClick={() => setOptionsOpen((v) => !v)}
-              aria-expanded={optionsOpen}
-              className="inline-flex items-center gap-1.5 min-w-0 font-semibold text-hud-ink hover:text-hud-cyan-deep cursor-pointer tabular-nums"
-            >
+          <button
+            type="button"
+            onClick={() => setOptionsOpen((v) => !v)}
+            aria-expanded={optionsOpen}
+            className="w-full flex items-center justify-between gap-2 px-1 py-0.5 text-xs font-semibold text-hud-ink hover:text-hud-cyan-deep cursor-pointer tabular-nums"
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0">
               <Clock className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
               <span className="truncate">
-                {departTime} · {DAY_LABELS[dayType] ?? "Sen–Jum"} ·{" "}
+                {isRealtimeClock ? `Sekarang (${departTime})` : departTime} ·{" "}
+                {DAY_LABELS[dayType] ?? "Sen–Jum"} ·{" "}
                 {useIntegration ? "Integrasi" : "Reguler"}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onRestartWelcome}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Rute Baru</span>
-            </button>
-          </div>
+            </span>
+            <SlidersHorizontal
+              className={`w-3.5 h-3.5 shrink-0 ${optionsOpen ? "text-hud-cyan" : "text-hud-muted"}`}
+              aria-hidden="true"
+            />
+          </button>
 
           {scheduleOptionsPanel}
         </div>
@@ -261,21 +269,11 @@ export function RouteComposer({
           <Link
             href="/"
             title="Kembali ke Beranda & Berita GoTransit"
-            className="inline-flex items-center gap-1 px-2 py-1.5 sm:py-1 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep transition-colors"
+            className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep transition-colors"
           >
             <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Beranda</span>
+            <span>Beranda</span>
           </Link>
-
-          <button
-            type="button"
-            onClick={onRestartWelcome}
-            title="Mulai pencarian tujuan baru dari awal"
-            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>Rute Baru</span>
-          </button>
 
           <button
             type="button"
@@ -291,11 +289,11 @@ export function RouteComposer({
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
 
-          {hasRoutes && mobileEditing && (
+          {hasRoutes && isMobileEditing && (
             <button
               type="button"
-              onClick={() => setMobileEditing(false)}
-              className="md:hidden px-2 py-1.5 rounded-lg bg-hud-cyan text-white text-xs font-bold cursor-pointer"
+              onClick={() => setIsMobileEditing(false)}
+              className="md:hidden px-2.5 py-1.5 rounded-lg bg-hud-cyan text-white text-xs font-bold cursor-pointer"
             >
               Selesai
             </button>
@@ -369,7 +367,10 @@ export function RouteComposer({
         >
           <Clock className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
           <span className="truncate">
-            Berangkat {departTime} · {DAY_LABELS[dayType] ?? "Sen–Jum"} ·{" "}
+            {isRealtimeClock
+              ? `Berangkat Sekarang (${departTime})`
+              : `Berangkat ${departTime}`}{" "}
+            · {DAY_LABELS[dayType] ?? "Sen–Jum"} ·{" "}
             {useIntegration ? "Integrasi Aktif" : "Tarif Reguler"}
           </span>
         </button>

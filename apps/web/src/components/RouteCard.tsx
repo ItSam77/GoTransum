@@ -3,7 +3,6 @@
 import React from "react";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import {
-  formatEstimatedBadgeLabel,
   formatRange,
   formatRupiahRange,
   isLightHexColor,
@@ -251,54 +250,46 @@ interface RouteCardProps {
 }
 
 export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProps) {
-  const { fare, return_check: retCheck } = option;
+  const { fare } = option;
   const fareText = formatRupiahRange(fare.total_low, fare.total_high);
-
-  const tagClass = (tag: string) => {
-    if (tag.includes("Ojol")) return "bg-green-50 text-green-900 border-dashed border-green-600";
-    if (tag.includes("Tercepat")) return "bg-hud-cyan-tint text-hud-cyan-deep border-sky-300";
-    if (tag.includes("Termurah")) return "bg-emerald-50 text-emerald-900 border-emerald-300";
-    if (tag.includes("Minim")) return "bg-hud-inset text-hud-ink border-hud-border";
-    if (tag.includes("Rel")) return "bg-indigo-50 text-indigo-900 border-indigo-200";
-    return "bg-hud-inset text-hud-muted border-hud-border";
-  };
+  const transferLabel =
+    option.direct_ojol_only || option.direct_walk_only
+      ? "Langsung"
+      : option.transit_route.transfers === 0
+      ? "Tanpa pindah"
+      : `${option.transit_route.transfers}x pindah`;
 
   return (
     <article
+      aria-label={`Alternatif rute ${index + 1}`}
       onClick={onSelect}
-      className={`rounded-xl bg-white/95 p-3 sm:p-3.5 transition-all cursor-pointer border ${
+      className={`rounded-xl bg-white/95 p-3 transition-all cursor-pointer border ${
         isSelected
-          ? "border-hud-cyan ring-2 ring-hud-cyan/25 shadow-md"
+          ? "border-hud-cyan ring-2 ring-hud-cyan/25 shadow-sm"
           : "border-hud-border hover:border-slate-400"
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <h3 className="font-display text-[0.9375rem] font-bold text-hud-ink leading-snug flex items-center gap-1.5">
-            <span className="rounded-full px-2.5 py-0.5 bg-hud-navy text-white text-xs font-bold tracking-wide">
-              Opsi {index + 1}
-            </span>
-            <span className="text-hud-muted font-sans text-xs font-bold">
-              {option.direct_ojol_only || option.direct_walk_only
-                ? "Langsung"
-                : `${option.transit_route.transfers}x pindah`}
-            </span>
-          </h3>
+      <div className="flex items-center justify-between gap-2 tabular-nums">
+        <div className="flex items-baseline gap-1.5 min-w-0">
+          <span className="font-display text-base font-bold text-hud-navy leading-tight whitespace-nowrap">
+            {formatRange(option.total_low, option.total_high)}
+          </span>
+          <span className="text-xs font-semibold text-hud-muted truncate">
+            · {transferLabel}
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+        <div className="flex items-center gap-1 shrink-0">
           <span
-            className={`text-xs font-bold px-2 py-0.5 rounded-md tabular-nums ${
+            className={`text-xs sm:text-sm font-extrabold px-2 py-0.5 rounded-md tabular-nums ${
               fare.has_estimated_fare
-                ? "bg-sky-50 text-sky-900 border border-dashed border-sky-500"
-                : "bg-emerald-100 text-emerald-950 border border-emerald-300"
+                ? "bg-green-50 text-green-900 border border-dashed border-green-600"
+                : "bg-emerald-50 text-emerald-950 border border-emerald-300"
             }`}
           >
             {fareText}
           </span>
-          <span className="rounded-lg text-xs font-display font-bold px-2.5 py-0.5 bg-hud-navy text-hud-cyan-bright tabular-nums">
-            {formatRange(option.total_low, option.total_high)}
-          </span>
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
         </div>
       </div>
 
@@ -312,51 +303,6 @@ export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProp
         directOjolLow={option.total_low}
         directOjolHigh={option.total_high}
       />
-
-      <div className="flex items-center gap-1 flex-wrap mt-1">
-        {option.tags.map((t) => (
-          <span
-            key={t}
-            className={`text-xs font-bold px-1.5 py-0.5 rounded border ${tagClass(t)}`}
-          >
-            {t}
-          </span>
-        ))}
-        {fare.jaklingko_applied && (
-          <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-hud-cyan-tint text-hud-cyan-deep border border-sky-300">
-            Tarif Integrasi
-          </span>
-        )}
-        {option.has_estimated && (
-          <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-900 border border-dashed border-sky-500">
-            {formatEstimatedBadgeLabel(option.transit_route.legs)}
-          </span>
-        )}
-        {fare.has_estimated_fare && (
-          <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-green-50 text-green-900 border border-dashed border-green-600">
-            estimasi ojol
-          </span>
-        )}
-        {retCheck.ok ? (
-          <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
-            Pulang tersedia
-          </span>
-        ) : (
-          <span className="text-xs font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-900 border border-rose-200">
-            Pulang {retCheck.return_time_str}: {retCheck.closed_lines[0]}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between pt-2 mt-2 border-t border-slate-100 text-xs font-bold text-hud-cyan-deep">
-        <span className="md:hidden">Lihat visualisasi rute</span>
-        <span className="hidden md:inline">
-          {isSelected
-            ? "Tampil di peta · Klik lagi untuk detail"
-            : "Klik untuk lihat jalur di peta"}
-        </span>
-        <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-      </div>
     </article>
   );
 }

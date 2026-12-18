@@ -4,9 +4,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Home, Info, List, Map as MapIcon, PanelLeftOpen, Search, SlidersHorizontal } from "lucide-react";
+import {
+  Home,
+  Info,
+  List,
+  Map as MapIcon,
+  PanelLeftOpen,
+  Pencil,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import { fetchMeta, fetchReverse, fetchRoutes, fetchStreetBatch } from "@/lib/api";
-import { formatRange, formatRupiah, formatRupiahRange } from "@/lib/format";
+import { getJakartaNow } from "@/lib/format";
 import type {
   GeoPoint,
   MapFocusSegment,
@@ -65,10 +74,17 @@ export function TransitWorkspace() {
 
   const [departTime, setDepartTime] = useState("10:00");
   const [dayType, setDayType] = useState("weekday");
+  const [clockSynced, setClockSynced] = useState(false);
+  const [isRealtimeClock, setIsRealtimeClock] = useState(true);
+  const [liveClock, setLiveClock] = useState<{
+    time: string;
+    dayType: "weekday" | "saturday" | "sunday";
+  } | null>(null);
   const [useIntegration, setUseIntegration] = useState(true);
   const [preferOjolShortWalk, setPreferOjolShortWalk] = useState(false);
 
   const [mobileView, setMobileView] = useState<"list" | "map">("list");
+  const [mobileEditing, setMobileEditing] = useState(false);
   const [hudExpanded, setHudExpanded] = useState(true);
   const [detailOpen, setDetailOpen] = useState(false);
   const [focusedSegment, setFocusedSegment] = useState<MapFocusSegment | null>(null);
@@ -86,6 +102,12 @@ export function TransitWorkspace() {
     setFocusedSegment(null);
   }, [detailOpen, selectedRouteIdx, origin, dest]);
 
+  useEffect(() => {
+    if (origin && dest && routeResp && routeResp.routes.length > 0) {
+      setMobileEditing(false);
+    }
+  }, [origin?.lat, origin?.lon, dest?.lat, dest?.lon, routeResp]);
+
   const [streetSegments, setStreetSegments] = useState<Record<string, StreetSegmentResult | null>>({});
   const [streetLoading, setStreetLoading] = useState(false);
   const [streetError, setStreetError] = useState<string | null>(null);
@@ -95,10 +117,32 @@ export function TransitWorkspace() {
 
   const routeAbortRef = useRef<AbortController | null>(null);
   const streetAbortRef = useRef<AbortController | null>(null);
+  const detailOpenRef = useRef(detailOpen);
+  detailOpenRef.current = detailOpen;
+
+  const parseTimeMinutes = useCallback((hhmm: string) => {
+    const [hStr, mStr] = hhmm.split(":");
+    const h = Number(hStr);
+    const m = Number(mStr);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return 600;
+    return h * 60 + m;
+  }, []);
+
+  const refreshClockIfLive = useCallback(() => {
+    if (!isRealtimeClock) return;
+    const now = getJakartaNow();
+    setLiveClock(now);
+    setDepartTime(now.time);
+    setDayType(now.dayType);
+  }, [isRealtimeClock]);
 
   useEffect(() => {
-    const dow = new Date().getDay();
-    setDayType(dow === 0 ? "sunday" : dow === 6 ? "saturday" : "weekday");
+    const now = getJakartaNow();
+    setLiveClock(now);
+    setDepartTime(now.time);
+    setDayType(now.dayType);
+    setClockSynced(true);
+
     fetchMeta()
       .then((m) => setMeta(m))
       .catch(() => {});
@@ -140,6 +184,26 @@ export function TransitWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (!isRealtimeClock) return;
+    const syncLive = () => {
+      const now = getJakartaNow();
+      setLiveClock(now);
+      setDayType((prevDay) => (prevDay !== now.dayType ? now.dayType : prevDay));
+      if (!detailOpenRef.current) {
+        setDepartTime((prevTime) => {
+          const prevM = parseTimeMinutes(prevTime);
+          const nowM = parseTimeMinutes(now.time);
+          const diff = Math.min(Math.abs(nowM - prevM), 1440 - Math.abs(nowM - prevM));
+          return diff >= 5 ? now.time : prevTime;
+        });
+      }
+    };
+    const id = setInterval(syncLive, 15_000);
+    return () => clearInterval(id);
+  }, [isRealtimeClock, parseTimeMinutes]);
+
+  useEffect(() => {
+    if (!clockSynced) return;
     if (!origin || !dest) {
       routeAbortRef.current?.abort();
       setRouteResp(null);
@@ -183,7 +247,7 @@ export function TransitWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
-  }, [origin, dest, departTime, dayType, useIntegration, preferOjolShortWalk]);
+  }, [clockSynced, origin, dest, departTime, dayType, useIntegration, preferOjolShortWalk]);
 
   const activeRoute: RouteOption | null = useMemo(() => {
     if (!routeResp || routeResp.routes.length === 0) return null;
@@ -366,19 +430,6 @@ export function TransitWorkspace() {
     return `Siap · ${stopCountFmt} stasiun & halte Jabodetabek`;
   }, [routeLoading, meta, origin, dest]);
 
-  const compareMetrics = useMemo(() => {
-    if (!routeResp || routeResp.routes.length === 0) return null;
-    const minLow = Math.min(...routeResp.routes.map((r) => r.fare.total_low));
-    const maxHigh = Math.max(...routeResp.routes.map((r) => r.fare.total_high));
-    const cheapestHigh = Math.min(...routeResp.routes.map((r) => r.fare.total_high));
-    const fastest = routeResp.routes.reduce(
-      (best, r) => (r.total_mid < best.total_mid ? r : best),
-      routeResp.routes[0]
-    );
-    const saveLow = routeResp.direct_ojol.fare_low - cheapestHigh;
-    return { minLow, maxHigh, fastest, saveLow };
-  }, [routeResp]);
-
   const preloaderVisible = !(mapReady && minSplashElapsed);
   const showPanel = welcomeStep === "done" && (Boolean(origin) || Boolean(dest) || manualComposerOpen);
   const showDetailSheet =
@@ -409,6 +460,7 @@ export function TransitWorkspace() {
           onMapPick={(mode, lat, lon) => {
             const accepted = setPointWithReverse(mode, lat, lon);
             if (!accepted) return;
+            refreshClockIfLive();
             setPickMode(null);
             setDetailOpen(false);
             if (mode === "dest") {
@@ -429,6 +481,7 @@ export function TransitWorkspace() {
             setPointWithReverse(which, lat, lon);
           }}
           onStopSelectAsPoint={(which, pt) => {
+            refreshClockIfLive();
             setWelcomeStep("done");
             setManualComposerOpen(true);
             setHudExpanded(true);
@@ -449,6 +502,7 @@ export function TransitWorkspace() {
           step={welcomeStep}
           dest={dest}
           onSelectDest={(pt) => {
+            refreshClockIfLive();
             setSelectedRouteIdx(0);
             setPreferOjolShortWalk(false);
             setDetailOpen(false);
@@ -462,6 +516,7 @@ export function TransitWorkspace() {
             }
           }}
           onSelectOrigin={(pt) => {
+            refreshClockIfLive();
             setSelectedRouteIdx(0);
             setPreferOjolShortWalk(false);
             setDetailOpen(false);
@@ -481,9 +536,9 @@ export function TransitWorkspace() {
         />
       )}
 
-      {/* Floating Single Maps Search Pill when exploring the map without active A/B */}
+      {/* Floating Single Maps Search Pill on Desktop when exploring without active A/B */}
       {showFloatingSearchPill && (
-        <div className="fixed top-3 left-2.5 right-[6.25rem] sm:left-3 sm:right-28 md:right-auto md:w-[448px] z-20 flex items-center gap-1.5 sm:gap-2">
+        <div className="hidden md:flex fixed top-3 left-3 w-[448px] z-20 items-center gap-2">
           <Link
             href="/"
             title="Kembali ke Beranda & Berita GoTransit"
@@ -533,33 +588,48 @@ export function TransitWorkspace() {
         </button>
       )}
 
-      {/* Floating Left Maps Directions & Recommendations Panel */}
+      {/* Directions & Recommendations: Separated Top Bar + Bottom Route Sheet on Mobile, Left Dock on Desktop */}
       {showPanel && !pickMode && !showDetailSheet && (
         <aside
           aria-label="Panel navigasi dan rekomendasi rute GoTransit"
-          className={`fixed inset-0 bg-[#f4f8fc]/65 backdrop-blur-md px-3 pt-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] pointer-events-auto md:inset-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 md:bg-transparent md:backdrop-blur-none md:p-0 md:pointer-events-none z-[25] md:z-20 flex-col gap-2.5 ${
-            mobileView === "list"
-              ? hudExpanded
-                ? "flex"
-                : "flex md:hidden"
-              : "hidden"
-          }`}
+          className={`fixed inset-0 pointer-events-none z-[25] md:inset-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 md:z-20 md:flex-col md:gap-2.5 ${
+            mobileView === "list" || mobileEditing ? "flex" : "hidden"
+          } ${hudExpanded ? "md:flex" : "md:hidden"}`}
         >
-          <div className="pointer-events-auto">
+          <div
+            className={`fixed top-2.5 left-2.5 right-2.5 z-30 pointer-events-auto md:static md:inset-auto md:z-auto ${
+              mobileView === "list" || mobileEditing ? "block" : "hidden md:block"
+            }`}
+          >
             <RouteComposer
               origin={origin}
               dest={dest}
               pickMode={pickMode}
               statusMessage={statusMessage}
               isBusy={routeLoading}
-              departTime={departTime}
-              onDepartTimeChange={setDepartTime}
+              departTime={isRealtimeClock && liveClock ? liveClock.time : departTime}
+              onDepartTimeChange={(v) => {
+                setIsRealtimeClock(false);
+                setDepartTime(v);
+              }}
               dayType={dayType}
-              onDayTypeChange={setDayType}
+              onDayTypeChange={(v) => {
+                setIsRealtimeClock(false);
+                setDayType(v);
+              }}
+              isRealtimeClock={isRealtimeClock}
+              onResetToRealtime={() => {
+                const now = getJakartaNow();
+                setIsRealtimeClock(true);
+                setLiveClock(now);
+                setDepartTime(now.time);
+                setDayType(now.dayType);
+              }}
               useIntegration={useIntegration}
               onUseIntegrationChange={setUseIntegration}
               latencyMs={lastLatencyMs}
               onSelectOrigin={(pt) => {
+                refreshClockIfLive();
                 setPickMode(null);
                 setSelectedRouteIdx(0);
                 setPreferOjolShortWalk(false);
@@ -567,6 +637,7 @@ export function TransitWorkspace() {
                 setOrigin(pt);
               }}
               onSelectDest={(pt) => {
+                refreshClockIfLive();
                 setPickMode(null);
                 setSelectedRouteIdx(0);
                 setPreferOjolShortWalk(false);
@@ -583,6 +654,7 @@ export function TransitWorkspace() {
               }}
               onSwap={() => {
                 if (!origin && !dest) return;
+                refreshClockIfLive();
                 setSelectedRouteIdx(0);
                 setPreferOjolShortWalk(false);
                 setDetailOpen(false);
@@ -605,11 +677,18 @@ export function TransitWorkspace() {
               onRestartWelcome={handleRestartWelcome}
               onCollapseHud={() => setHudExpanded(false)}
               hasRoutes={Boolean(routeResp && routeResp.routes.length > 0)}
+              mobileEditing={mobileEditing}
+              onMobileEditingChange={setMobileEditing}
             />
           </div>
 
-          {/* Scrollable Route Recommendations */}
-          <div className="flex-1 min-h-0 overflow-y-auto slim-scroll pointer-events-auto space-y-2.5 pr-0.5">
+          {/* Route List Bottom Sheet on Mobile / Scrollable Panel on Desktop */}
+          <div
+            className={`fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] h-[40dvh] rounded-t-2xl border-t border-slate-200 bg-[#f4f8fc]/96 backdrop-blur-md shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.22)] px-3 py-2.5 pointer-events-auto z-[25] md:static md:inset-auto md:h-auto md:flex-1 md:min-h-0 md:rounded-none md:border-t-0 md:bg-transparent md:backdrop-blur-none md:shadow-none md:p-0 md:z-auto flex-col gap-1.5 ${
+              mobileView === "list" && !mobileEditing ? "flex" : "hidden md:flex"
+            }`}
+          >
+            <div className="flex-1 min-h-0 overflow-y-auto slim-scroll space-y-2 pr-0.5">
             {!origin || !dest ? (
               <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] text-hud-muted space-y-2">
                 <strong className="font-display block text-sm text-hud-navy">
@@ -635,80 +714,6 @@ export function TransitWorkspace() {
               </div>
             ) : (
               <div className="flex flex-col gap-2.5 pb-1">
-                {compareMetrics && (
-                  <div className="order-1">
-                    {/* Compact 1-bar summary on mobile */}
-                    <div className="md:hidden rounded-xl bg-white border border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                      <div className="flex items-center gap-2 flex-wrap tabular-nums">
-                        <span className="font-extrabold text-emerald-900">
-                          Transit {formatRupiahRange(compareMetrics.minLow, compareMetrics.maxHigh)}
-                        </span>
-                        <span className="text-hud-muted">
-                          vs Ojol{" "}
-                          <strong className="text-green-800">
-                            {formatRupiahRange(
-                              routeResp.direct_ojol.fare_low,
-                              routeResp.direct_ojol.fare_high
-                            )}
-                          </strong>
-                        </span>
-                      </div>
-                      {compareMetrics.saveLow > 1000 && (
-                        <span className="px-2 py-0.5 rounded-full bg-hud-cyan-tint text-hud-cyan-deep font-bold tabular-nums">
-                          Hemat {formatRupiah(compareMetrics.saveLow)}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Full comparison card on desktop */}
-                    <div className="hidden md:block maps-surface rounded-2xl p-3.5 space-y-2">
-                      <div className="text-xs font-bold text-hud-muted truncate">
-                        Perbandingan Biaya ({origin.label} → {dest.label})
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="rounded-xl bg-emerald-50/85 border border-emerald-300 px-3 py-2">
-                          <span className="block text-xs text-emerald-900 font-semibold">
-                            Transit ({routeResp.routes.length} opsi)
-                          </span>
-                          <strong className="block text-sm font-extrabold text-emerald-950 tabular-nums">
-                            {formatRupiahRange(compareMetrics.minLow, compareMetrics.maxHigh)}
-                          </strong>
-                          <span className="block text-xs text-emerald-800 tabular-nums">
-                            {formatRange(
-                              compareMetrics.fastest.total_low,
-                              compareMetrics.fastest.total_high
-                            )}
-                          </span>
-                        </div>
-                        <div className="rounded-xl bg-green-50/70 border border-dashed border-green-600 px-3 py-2">
-                          <span className="block text-xs text-green-900 font-semibold">
-                            Ojol Langsung (est.)
-                          </span>
-                          <strong className="block text-sm font-extrabold text-green-950 tabular-nums">
-                            {formatRupiahRange(
-                              routeResp.direct_ojol.fare_low,
-                              routeResp.direct_ojol.fare_high
-                            )}
-                          </strong>
-                          <span className="block text-xs text-green-900 tabular-nums">
-                            ~{routeResp.direct_ojol.time_low}–{routeResp.direct_ojol.time_high} mnt ·{" "}
-                            {routeResp.direct_ojol.dist_km} km
-                          </span>
-                        </div>
-                      </div>
-                      {compareMetrics.saveLow > 1000 && (
-                        <div className="text-xs text-hud-cyan-deep font-bold">
-                          Hemat minimal{" "}
-                          <strong className="tabular-nums">
-                            {formatRupiah(compareMetrics.saveLow)}
-                          </strong>{" "}
-                          dibanding ojol langsung
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
                 {routeResp.has_optional_short_walk && (
                   <div
                     role="group"
@@ -747,7 +752,7 @@ export function TransitWorkspace() {
                   </div>
                 )}
 
-                <div className="order-3 md:order-4 space-y-2.5">
+                <div className="order-1 md:order-4 space-y-2">
                   {routeResp.routes.map((opt, idx) => (
                     <RouteCard
                       key={opt.signature + idx}
@@ -777,6 +782,7 @@ export function TransitWorkspace() {
                 </div>
               </div>
             )}
+            </div>
           </div>
         </aside>
       )}
@@ -798,36 +804,76 @@ export function TransitWorkspace() {
         />
       )}
 
-      {/* Mobile Bottom View Switcher */}
-      {showPanel && !pickMode && !showDetailSheet && (
-        <div
-          role="group"
-          aria-label="Ganti tampilan daftar rute atau peta"
-          className="md:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-full bg-hud-navy text-white shadow-xl border border-slate-700"
+      {/* Unified Mobile Bottom Navbar */}
+      {!preloaderVisible && !pickMode && !showDetailSheet && welcomeStep === "done" && (
+        <nav
+          aria-label="Navigasi bawah peta mobile"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)] pb-[env(safe-area-inset-bottom)]"
         >
-          <button
-            type="button"
-            onClick={() => setMobileView("list")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
-              mobileView === "list" ? "bg-hud-cyan text-white" : "text-slate-300"
-            }`}
-          >
-            <List className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>
-              Rute{routeResp?.routes.length ? ` (${routeResp.routes.length})` : ""}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileView("map")}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold cursor-pointer ${
-              mobileView === "map" ? "bg-hud-cyan text-white" : "text-slate-300"
-            }`}
-          >
-            <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Peta</span>
-          </button>
-        </div>
+          <div className="grid grid-cols-4 items-center max-w-lg mx-auto px-2 h-[56px] gap-1">
+            <Link
+              href="/"
+              className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none text-hud-muted hover:text-hud-navy transition-colors"
+            >
+              <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full">Beranda</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                setManualComposerOpen(true);
+                setHudExpanded(true);
+                setMobileView("list");
+                setMobileEditing(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
+                showPanel && mobileView === "list" && !mobileEditing
+                  ? "bg-hud-cyan-tint text-hud-cyan-deep"
+                  : "text-hud-muted hover:text-hud-navy"
+              }`}
+            >
+              <List className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full tabular-nums">
+                Rute{routeResp?.routes.length ? ` (${routeResp.routes.length})` : ""}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileView("map");
+                setMobileEditing(false);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
+                !showPanel || mobileView === "map"
+                  ? "bg-hud-cyan text-white shadow-xs"
+                  : "text-hud-muted hover:text-hud-navy"
+              }`}
+            >
+              <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full">Peta</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setManualComposerOpen(true);
+                setHudExpanded(true);
+                setMobileView("list");
+                setMobileEditing(true);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
+                showPanel && mobileView === "list" && mobileEditing
+                  ? "bg-hud-cyan-tint text-hud-cyan-deep"
+                  : "text-hud-muted hover:text-hud-navy"
+              }`}
+            >
+              <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full">Ubah</span>
+            </button>
+          </div>
+        </nav>
       )}
     </div>
   );

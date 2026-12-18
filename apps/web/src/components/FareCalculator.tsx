@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { fetchGeocode, fetchRoutes } from "@/lib/api";
-import { formatRange, formatRupiah } from "@/lib/format";
+import { formatRange, formatRupiah, getJakartaNow } from "@/lib/format";
 import type { GeoPoint, PlaceSuggestion, RouteOption, RouteResponse } from "@/lib/types";
 import { TransitRibbon } from "./RouteCard";
 
@@ -324,6 +324,7 @@ export function FareCalculator() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const now = getJakartaNow();
     setLoading(true);
     setError(null);
 
@@ -331,8 +332,8 @@ export function FareCalculator() {
       {
         origin,
         dest,
-        depart_time: "10:00",
-        day_type: "weekday",
+        depart_time: now.time,
+        day_type: now.dayType,
         period: "auto",
         use_integration: true,
         prefer_ojol_short_walk: false,
@@ -461,7 +462,7 @@ export function FareCalculator() {
   }, [activeOption, extraTjTaps]);
 
   return (
-    <section id="kalkulator" className="max-w-6xl mx-auto px-4 sm:px-6 pt-10 space-y-4">
+    <section id="kalkulator" className="scroll-mt-4 md:scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 pt-10 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <h2 className="font-display text-2xl font-bold text-hud-navy flex items-center gap-2">
           <Calculator className="w-6 h-6 text-hud-cyan shrink-0" aria-hidden="true" />

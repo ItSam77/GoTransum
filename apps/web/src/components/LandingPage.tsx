@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   BookOpen,
+  Calculator,
   Compass,
+  CreditCard,
   ExternalLink,
   Map as MapIcon,
   Newspaper,
@@ -111,6 +113,31 @@ export function LandingPage() {
   const [newsLoading, setNewsLoading] = useState(true);
   const [newsCategory, setNewsCategory] = useState<"Semua" | NewsCategory>("Semua");
   const [readingArticle, setReadingArticle] = useState<TransitNewsItem | null>(null);
+  const [activeSection, setActiveSection] = useState<
+    "kalkulator" | "kartu" | "berita" | "tarif" | null
+  >(null);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const ids = ["kalkulator", "kartu", "berita", "tarif"] as const;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveSection(
+              entry.target.id as "kalkulator" | "kartu" | "berita" | "tarif"
+            );
+          }
+        }
+      },
+      { rootMargin: "-20% 0px -55% 0px", threshold: 0.01 }
+    );
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let alreadyVisited = false;
@@ -180,8 +207,8 @@ export function LandingPage() {
     <div className="min-h-dvh bg-[#f4f8fc] text-hud-ink flex flex-col overflow-x-clip">
       <PreloaderOverlay visible={showPreloader} stopsCount={meta?.stops_count ?? 7462} />
 
-      {/* Top Sticky Navbar */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+      {/* Top Sticky Navbar (Desktop) */}
+      <header className="hidden md:block sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <GoTransitMark className="w-8 h-8" />
@@ -215,24 +242,6 @@ export function LandingPage() {
             </Link>
           </div>
         </div>
-
-        <nav
-          aria-label="Navigasi cepat mobile"
-          className="md:hidden border-t border-slate-100 bg-white/95 px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-bold text-hud-muted"
-        >
-          <a href="#kalkulator" className="shrink-0 hover:text-hud-navy transition-colors">
-            Kalkulator Tarif
-          </a>
-          <a href="#kartu" className="shrink-0 hover:text-hud-navy transition-colors">
-            Panduan Kartu
-          </a>
-          <a href="#berita" className="shrink-0 hover:text-hud-navy transition-colors">
-            Berita &amp; Info
-          </a>
-          <a href="#tarif" className="shrink-0 hover:text-hud-navy transition-colors">
-            Tarif &amp; Moda
-          </a>
-        </nav>
       </header>
 
       <main className="flex-1">
@@ -240,6 +249,13 @@ export function LandingPage() {
         <section className="relative border-b border-slate-200 bg-gradient-to-b from-[#eaf2fa] via-[#f4f8fc] to-white">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-14 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
+              <div className="md:hidden flex items-center gap-2">
+                <GoTransitMark className="w-7 h-7" />
+                <span className="font-display text-base font-bold text-hud-navy tracking-tight">
+                  GoTransit
+                </span>
+              </div>
+
               <div className="space-y-3">
                 <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-hud-navy leading-[1.12] tracking-tight">
                   Mau bepergian sekarang?
@@ -385,7 +401,7 @@ export function LandingPage() {
         <CardGuideSection />
 
         {/* News & Service Announcements */}
-        <section id="berita" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+        <section id="berita" className="scroll-mt-4 md:scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1">
               <h2 className="font-display text-2xl font-bold text-hud-navy">
@@ -545,7 +561,7 @@ export function LandingPage() {
         </section>
 
         {/* Fare Rules Summary + Closing CTA */}
-        <section id="tarif" className="max-w-6xl mx-auto px-4 sm:px-6 pb-12 space-y-8">
+        <section id="tarif" className="scroll-mt-4 md:scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 pb-12 space-y-8">
           <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
@@ -641,7 +657,7 @@ export function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-hud-muted">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-hud-muted">
           <div className="flex items-center gap-2 font-semibold text-hud-ink">
             <GoTransitMark className="w-5 h-5" />
             <span>GoTransit — Panduan Transportasi Umum Jabodetabek</span>
@@ -678,6 +694,74 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Fixed Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navigasi bawah mobile"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-5 items-center max-w-lg mx-auto px-1.5 py-1.5 gap-1">
+          <a
+            href="#kalkulator"
+            onClick={() => setActiveSection("kalkulator")}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
+              activeSection === "kalkulator"
+                ? "bg-hud-cyan-tint text-hud-cyan-deep"
+                : "text-hud-muted hover:text-hud-navy"
+            }`}
+          >
+            <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Kalkulator</span>
+          </a>
+
+          <a
+            href="#kartu"
+            onClick={() => setActiveSection("kartu")}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
+              activeSection === "kartu"
+                ? "bg-hud-cyan-tint text-hud-cyan-deep"
+                : "text-hud-muted hover:text-hud-navy"
+            }`}
+          >
+            <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Kartu</span>
+          </a>
+
+          <Link
+            href={buildMapHref(selectedDest)}
+            className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl bg-hud-cyan hover:bg-hud-cyan-deep text-white text-xs font-bold leading-none shadow-xs transition-colors"
+          >
+            <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Peta</span>
+          </Link>
+
+          <a
+            href="#berita"
+            onClick={() => setActiveSection("berita")}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
+              activeSection === "berita"
+                ? "bg-hud-cyan-tint text-hud-cyan-deep"
+                : "text-hud-muted hover:text-hud-navy"
+            }`}
+          >
+            <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Berita</span>
+          </a>
+
+          <a
+            href="#tarif"
+            onClick={() => setActiveSection("tarif")}
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
+              activeSection === "tarif"
+                ? "bg-hud-cyan-tint text-hud-cyan-deep"
+                : "text-hud-muted hover:text-hud-navy"
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Tarif</span>
+          </a>
+        </div>
+      </nav>
 
       {/* Article Reader Modal */}
       {readingArticle && (

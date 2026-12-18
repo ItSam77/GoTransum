@@ -143,6 +143,6 @@
 
 @media (max-width: 767px) {
   .maplibregl-ctrl-bottom-right {
-    margin-bottom: calc(56px + env(safe-area-inset-bottom));
+    margin-bottom: calc(68px + env(safe-area-inset-bottom));
   }
 }
