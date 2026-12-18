@@ -118,7 +118,7 @@ export function LocationInput({
     }
   };
 
-  const runSearch = async (queryText: string) => {
+  const runSearch = async (queryText: string, forceRemote = false) => {
     const q = queryText.trim();
     if (q.length < 2) {
       cancelSearch();
@@ -157,6 +157,7 @@ export function LocationInput({
     }
 
     let localHits = 0;
+    setLoadingRemote(false);
     try {
       const localRes = await fetchGeocode(q, "local", controller.signal);
       if (controller.signal.aborted) return;
@@ -167,6 +168,11 @@ export function LocationInput({
       const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
       setSuggestions([]);
       setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+      setLoadingRemote(false);
+      return;
+    }
+
+    if (!forceRemote && localHits >= 3) {
       setLoadingRemote(false);
       return;
     }
@@ -290,6 +296,7 @@ export function LocationInput({
           placeholder={placeholder}
           aria-label={roleType === "origin" ? "Titik Asal (A)" : "Titik Tujuan (B)"}
           autoComplete="off"
+          maxLength={120}
           className={`w-full min-w-0 bg-transparent font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none ${
             isHero ? "text-base sm:text-sm" : "text-base sm:text-[0.8125rem]"
           }`}
@@ -297,7 +304,7 @@ export function LocationInput({
 
         <button
           type="button"
-          onClick={() => runSearch(text)}
+          onClick={() => runSearch(text, true)}
           title={roleType === "origin" ? "Cari alamat asal" : "Cari alamat tujuan"}
           aria-label={roleType === "origin" ? "Cari titik asal" : "Cari titik tujuan"}
           className="hidden sm:inline-flex p-1.5 rounded-md text-hud-muted hover:text-hud-ink hover:bg-hud-inset shrink-0 cursor-pointer"

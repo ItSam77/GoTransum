@@ -22,6 +22,18 @@ function decodeHtmlEntities(input: string): string {
     .trim();
 }
 
+function sanitizeHttpsUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+    // invalid URL
+  }
+  return null;
+}
+
 function extractTag(block: string, tag: string): string {
   const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"));
   return m ? decodeHtmlEntities(m[1]) : "";
@@ -44,11 +56,11 @@ function parseRssItems(xml: string, limit: number): TransitNewsItem[] {
   for (let i = 0; i < itemMatches.length && items.length < limit; i += 1) {
     const raw = itemMatches[i];
     const fullTitle = extractTag(raw, "title");
-    const link = extractTag(raw, "link");
+    const safeLink = sanitizeHttpsUrl(extractTag(raw, "link"));
     const pubDate = extractTag(raw, "pubDate");
     const sourceTag = extractTag(raw, "source");
     const desc = extractTag(raw, "description");
-    if (!fullTitle || !link) continue;
+    if (!fullTitle || !safeLink) continue;
 
     // Google News titles often append " - Media Name" at the end
     let title = fullTitle;
@@ -67,14 +79,14 @@ function parseRssItems(xml: string, limit: number): TransitNewsItem[] {
         : `Liputan perkembangan layanan transportasi umum Jabodetabek dari ${source}.`;
 
     items.push({
-      id: `live-${i}-${Buffer.from(link).toString("base64").slice(0, 10)}`,
+      id: `live-${i}-${Buffer.from(safeLink).toString("base64").slice(0, 10)}`,
       category: "Berita Terkini",
       title,
       summary,
       date: formatIndonesianDate(pubDate),
       source,
       readTime: "Sumber luar",
-      url: link,
+      url: safeLink,
     });
   }
   return items;

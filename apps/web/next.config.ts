@@ -2,6 +2,22 @@ import type { NextConfig } from "next";
 import path from "path";
 
 const routingApiUrl = process.env.ROUTING_API_URL || "http://127.0.0.1:8080";
+const isDev = process.env.NODE_ENV !== "production";
+
+const cspDirectives = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com https://tiles.openfreemap.org",
+  "img-src 'self' data: blob: https://tiles.openfreemap.org https://*.basemaps.cartocdn.com https://tile.openstreetmap.org",
+  "connect-src 'self' data: blob: https://tiles.openfreemap.org https://*.basemaps.cartocdn.com https://tile.openstreetmap.org",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+].join("; ");
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -26,6 +42,7 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
+          { key: "Content-Security-Policy", value: cspDirectives },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },

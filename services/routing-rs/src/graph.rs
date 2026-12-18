@@ -1,6 +1,7 @@
 use crate::models::{
     Edge, GraphFile, Headway, Line, Poi, PoiAccess, PoiTags, ShapesMap, Stop, TransferShape,
 };
+use bytes::Bytes;
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -19,13 +20,36 @@ pub struct ParsedPoi {
     pub tags: PoiTags,
 }
 
+#[derive(Clone)]
+pub struct PrecompressedLayer {
+    pub raw: Bytes,
+    pub gzip: Bytes,
+}
+
+impl PrecompressedLayer {
+    pub fn from_string(raw_str: String) -> Self {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::Write;
+
+        let mut encoder =
+            GzEncoder::new(Vec::with_capacity(raw_str.len() / 4), Compression::default());
+        let _ = encoder.write_all(raw_str.as_bytes());
+        let gz = encoder.finish().unwrap_or_default();
+        Self {
+            raw: Bytes::from(raw_str),
+            gzip: Bytes::from(gz),
+        }
+    }
+}
+
 pub struct NetworkGeoJsonCache {
-    pub rail: String,
-    pub brt: String,
-    pub non_brt: String,
-    pub mikrotrans: String,
-    pub stops: String,
-    pub pois: String,
+    pub rail: PrecompressedLayer,
+    pub brt: PrecompressedLayer,
+    pub non_brt: PrecompressedLayer,
+    pub mikrotrans: PrecompressedLayer,
+    pub stops: PrecompressedLayer,
+    pub pois: PrecompressedLayer,
 }
 
 #[derive(Debug, Clone)]
@@ -488,12 +512,13 @@ fn build_network_geojson(
         })
         .collect();
 
-    let wrap = |feats: Vec<serde_json::Value>| -> String {
-        json!({
+    let wrap = |feats: Vec<serde_json::Value>| -> PrecompressedLayer {
+        let s = json!({
             "type": "FeatureCollection",
             "features": feats
         })
-        .to_string()
+        .to_string();
+        PrecompressedLayer::from_string(s)
     };
 
     NetworkGeoJsonCache {

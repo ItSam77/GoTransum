@@ -1374,6 +1374,8 @@ name = "routing-rs"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bytes",
+ "flate2",
  "futures",
  "moka",
  "regex",

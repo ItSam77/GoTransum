@@ -219,6 +219,7 @@ function StopOnlyInput({
           placeholder={placeholder}
           aria-label={roleLabel}
           autoComplete="off"
+          maxLength={120}
           className="w-full min-w-0 bg-transparent text-base sm:text-sm font-medium text-hud-ink placeholder:text-slate-500 focus:outline-none"
         />
         {text && (

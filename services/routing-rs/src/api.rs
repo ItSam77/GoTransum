@@ -1,4 +1,4 @@
-use crate::geocode::{GeocodeService, SearchMode};
+use crate::geocode::{sanitize_query, GeocodeService, SearchMode, MAX_GEOCODE_QUERY_CHARS};
 use crate::graph::TransitIndex;
 use crate::models::{
     GeocodeResponse, LatLon, RouteRequest, RouteResponse, StreetBatchRequest, StreetBatchResponse,
@@ -10,7 +10,7 @@ use crate::router::{
 };
 use crate::street::StreetCacheService;
 use axum::extract::{ConnectInfo, Query, State};
-use axum::http::{header, HeaderValue, Request, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -129,14 +129,15 @@ struct NetworkQuery {
 
 async fn get_network(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Query(q): Query<NetworkQuery>,
 ) -> Response {
-    let body = match q.layer.as_deref() {
-        Some("rail") => state.index.network_geojson.rail.as_str(),
-        Some("brt") => state.index.network_geojson.brt.as_str(),
-        Some("non_brt") => state.index.network_geojson.non_brt.as_str(),
-        Some("mikrotrans") => state.index.network_geojson.mikrotrans.as_str(),
-        Some("stops") => state.index.network_geojson.stops.as_str(),
+    let layer = match q.layer.as_deref() {
+        Some("rail") => &state.index.network_geojson.rail,
+        Some("brt") => &state.index.network_geojson.brt,
+        Some("non_brt") => &state.index.network_geojson.non_brt,
+        Some("mikrotrans") => &state.index.network_geojson.mikrotrans,
+        Some("stops") => &state.index.network_geojson.stops,
         _ => {
             return (
                 StatusCode::BAD_REQUEST,
@@ -146,6 +147,32 @@ async fn get_network(
         }
     };
 
+    let accepts_gzip = headers
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_ascii_lowercase().contains("gzip"))
+        .unwrap_or(false);
+
+    if accepts_gzip && !layer.gzip.is_empty() {
+        return (
+            StatusCode::OK,
+            [
+                (
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/geo+json; charset=utf-8"),
+                ),
+                (header::CONTENT_ENCODING, HeaderValue::from_static("gzip")),
+                (header::VARY, HeaderValue::from_static("Accept-Encoding")),
+                (
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("public, max-age=3600"),
+                ),
+            ],
+            layer.gzip.clone(),
+        )
+            .into_response();
+    }
+
     (
         StatusCode::OK,
         [
@@ -153,12 +180,13 @@ async fn get_network(
                 header::CONTENT_TYPE,
                 HeaderValue::from_static("application/geo+json; charset=utf-8"),
             ),
+            (header::VARY, HeaderValue::from_static("Accept-Encoding")),
             (
                 header::CACHE_CONTROL,
                 HeaderValue::from_static("public, max-age=3600"),
             ),
         ],
-        body.to_owned(),
+        layer.raw.clone(),
     )
         .into_response()
 }
@@ -172,24 +200,71 @@ struct GeocodeQuery {
 async fn get_geocode(
     State(state): State<Arc<AppState>>,
     Query(params): Query<GeocodeQuery>,
-) -> Json<GeocodeResponse> {
+) -> Result<Json<GeocodeResponse>, (StatusCode, Json<serde_json::Value>)> {
     let t0 = Instant::now();
-    let q = params.q.unwrap_or_default();
+    let raw_q = params.q.unwrap_or_default();
+    if raw_q.trim().chars().count() > MAX_GEOCODE_QUERY_CHARS {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "error": "Kata kunci pencarian terlalu panjang (maksimal 120 karakter)."
+            })),
+        ));
+    }
+
     let search_mode = match params.mode.as_deref() {
         Some("stops") => SearchMode::Stops,
         Some("local") => SearchMode::Local,
         _ => SearchMode::Full,
     };
-    let (results, offline_fallback) = state
-        .geocode
-        .search_places_with_mode(&q, &state.index, search_mode)
-        .await;
+
+    let clean_q = sanitize_query(&raw_q);
+    if clean_q.is_empty() {
+        return Ok(Json(GeocodeResponse {
+            results: vec![],
+            offline_fallback: false,
+            latency_ms: 0.0,
+        }));
+    }
+
+    let (local_hits, skip_remote) =
+        if let Some(cached) = state.geocode.get_cached_local(&clean_q, search_mode).await {
+            cached
+        } else {
+            let st = Arc::clone(&state);
+            let cq = clean_q.clone();
+            let res = tokio::task::spawn_blocking(move || {
+                st.geocode.search_local_sync(&cq, &st.index, search_mode)
+            })
+            .await
+            .map_err(|_| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": "Gagal memproses pencarian alamat." })),
+                )
+            })?;
+            state
+                .geocode
+                .put_cached_local(&clean_q, search_mode, res.0.clone(), res.1)
+                .await;
+            res
+        };
+
+    let (results, offline_fallback) = if skip_remote {
+        (local_hits, false)
+    } else {
+        state
+            .geocode
+            .finalize_full_search(&clean_q, &state.index, local_hits)
+            .await
+    };
+
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
-    Json(GeocodeResponse {
+    Ok(Json(GeocodeResponse {
         results,
         offline_fallback,
         latency_ms,
-    })
+    }))
 }
 
 #[derive(Deserialize)]
@@ -269,19 +344,37 @@ async fn post_route(
         (None, None)
     };
 
-    let out = compute_point_to_point_alternatives(
-        &state.index,
-        &req.origin,
-        &req.dest,
-        &period,
-        &req.depart_time,
-        day_type,
-        req.use_integration,
-        req.prefer_ojol_short_walk,
-        origin_road_dist.as_ref(),
-        dest_road_dist.as_ref(),
-        req.max_routes.clamp(1, 5),
-    );
+    let st = Arc::clone(&state);
+    let origin_req = req.origin.clone();
+    let dest_req = req.dest.clone();
+    let period_c = period.clone();
+    let depart_c = req.depart_time.clone();
+    let day_type_c = day_type.to_string();
+    let use_integration = req.use_integration;
+    let prefer_ojol = req.prefer_ojol_short_walk;
+    let max_routes = req.max_routes.clamp(1, 5);
+    let out = tokio::task::spawn_blocking(move || {
+        compute_point_to_point_alternatives(
+            &st.index,
+            &origin_req,
+            &dest_req,
+            &period_c,
+            &depart_c,
+            &day_type_c,
+            use_integration,
+            prefer_ojol,
+            origin_road_dist.as_ref(),
+            dest_road_dist.as_ref(),
+            max_routes,
+        )
+    })
+    .await
+    .map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": "Gagal memproses perhitungan rute." })),
+        )
+    })?;
 
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
     Ok(Json(RouteResponse {

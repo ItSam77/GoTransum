@@ -7,11 +7,31 @@ use rusqlite::{params, Connection, OpenFlags};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 const PHOTON_BBOX: &str = "106.18,-6.68,107.24,-5.98";
 const NOMINATIM_VIEWBOX: &str = "106.18,-5.98,107.24,-6.68";
+pub const MAX_GEOCODE_QUERY_CHARS: usize = 120;
+pub const MAX_GEOCODE_QUERY_WORDS: usize = 8;
+const SQLITE_POOL_SIZE: usize = 4;
+const NOMINATIM_MIN_INTERVAL_MS: u64 = 1_100;
+
+pub fn sanitize_query(raw: &str) -> String {
+    let truncated: String = raw.trim().chars().take(MAX_GEOCODE_QUERY_CHARS).collect();
+    truncated
+        .split_whitespace()
+        .take(MAX_GEOCODE_QUERY_WORDS)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn now_mono_ms() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let t0 = START.get_or_init(Instant::now);
+    t0.elapsed().as_millis() as u64 + NOMINATIM_MIN_INTERVAL_MS
+}
 
 static ABBREV_RULES: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
     vec![
@@ -528,33 +548,77 @@ pub fn merge_place_results(
     combined
 }
 
-fn open_places_db(db_path: &Path) -> Option<(Connection, usize)> {
-    if !db_path.is_file() {
-        return None;
-    }
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = match Connection::open_with_flags(db_path, flags) {
-        Ok(c) => c,
-        Err(err) => {
-            tracing::warn!("Gagal membuka {}: {err}", db_path.display());
+struct SqliteReadPool {
+    conns: Vec<Mutex<Connection>>,
+    next: AtomicUsize,
+}
+
+impl SqliteReadPool {
+    fn open(db_path: &Path) -> Option<(Self, usize)> {
+        if !db_path.is_file() {
             return None;
         }
-    };
-    let count: usize = conn
-        .query_row(
-            "SELECT value FROM meta WHERE key = 'total_count' LIMIT 1",
-            [],
-            |row| row.get::<_, String>(0),
-        )
-        .ok()
-        .and_then(|s| s.parse::<usize>().ok())
-        .or_else(|| {
-            conn.query_row("SELECT COUNT(*) FROM places", [], |row| row.get::<_, i64>(0))
-                .ok()
-                .map(|v| v.max(0) as usize)
-        })
-        .unwrap_or(0);
-    Some((conn, count))
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let mut conns = Vec::with_capacity(SQLITE_POOL_SIZE);
+        let mut count = 0usize;
+        for i in 0..SQLITE_POOL_SIZE {
+            let conn = match Connection::open_with_flags(db_path, flags) {
+                Ok(c) => c,
+                Err(err) => {
+                    if i == 0 {
+                        tracing::warn!("Gagal membuka {}: {err}", db_path.display());
+                        return None;
+                    }
+                    break;
+                }
+            };
+            let _ = conn.execute_batch("PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;");
+            if i == 0 {
+                count = conn
+                    .query_row(
+                        "SELECT value FROM meta WHERE key = 'total_count' LIMIT 1",
+                        [],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .ok()
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .or_else(|| {
+                        conn.query_row("SELECT COUNT(*) FROM places", [], |row| {
+                            row.get::<_, i64>(0)
+                        })
+                        .ok()
+                        .map(|v| v.max(0) as usize)
+                    })
+                    .unwrap_or(0);
+            }
+            conns.push(Mutex::new(conn));
+        }
+        if conns.is_empty() {
+            return None;
+        }
+        Some((
+            Self {
+                conns,
+                next: AtomicUsize::new(0),
+            },
+            count,
+        ))
+    }
+
+    fn with_conn<T>(&self, f: impl FnOnce(&Connection) -> T) -> Option<T> {
+        let len = self.conns.len();
+        if len == 0 {
+            return None;
+        }
+        let start = self.next.fetch_add(1, Ordering::Relaxed) % len;
+        for offset in 0..len {
+            let idx = (start + offset) % len;
+            if let Ok(guard) = self.conns[idx].try_lock() {
+                return Some(f(&guard));
+            }
+        }
+        self.conns[start].lock().ok().map(|guard| f(&guard))
+    }
 }
 
 fn build_fts_query(raw: &str) -> Option<String> {
@@ -583,10 +647,12 @@ fn build_fts_query(raw: &str) -> Option<String> {
 #[derive(Clone)]
 pub struct GeocodeService {
     client: reqwest::Client,
+    local_cache: Cache<String, (Vec<PlaceSuggestion>, bool)>,
     remote_cache: Cache<String, Vec<PlaceSuggestion>>,
     reverse_cache: Cache<String, String>,
-    places_db: Option<Arc<Mutex<Connection>>>,
+    places_pool: Option<Arc<SqliteReadPool>>,
     places_count: usize,
+    nominatim_last_ms: Arc<AtomicU64>,
 }
 
 impl Default for GeocodeService {
@@ -613,13 +679,14 @@ impl GeocodeService {
     pub fn new_with_data_dir(data_dir: &Path) -> Self {
         let mut svc = Self::new_without_db();
         let db_path = data_dir.join("places_index.db");
-        if let Some((conn, count)) = open_places_db(&db_path) {
+        if let Some((pool, count)) = SqliteReadPool::open(&db_path) {
             tracing::info!(
-                "Indeks alamat FTS5 aktif: {} lokasi dari {}",
+                "Indeks alamat FTS5 aktif: {} lokasi ({} koneksi) dari {}",
                 count,
+                pool.conns.len(),
                 db_path.display()
             );
-            svc.places_db = Some(Arc::new(Mutex::new(conn)));
+            svc.places_pool = Some(Arc::new(pool));
             svc.places_count = count;
         }
         svc
@@ -634,6 +701,10 @@ impl GeocodeService {
 
         Self {
             client,
+            local_cache: Cache::builder()
+                .max_capacity(4_000)
+                .time_to_live(Duration::from_secs(3600))
+                .build(),
             remote_cache: Cache::builder()
                 .max_capacity(5_000)
                 .time_to_live(Duration::from_secs(24 * 3600))
@@ -642,8 +713,26 @@ impl GeocodeService {
                 .max_capacity(5_000)
                 .time_to_live(Duration::from_secs(24 * 3600))
                 .build(),
-            places_db: None,
+            places_pool: None,
             places_count: 0,
+            nominatim_last_ms: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    fn try_acquire_nominatim_slot(&self) -> bool {
+        let now = now_mono_ms();
+        loop {
+            let prev = self.nominatim_last_ms.load(Ordering::Acquire);
+            if now.saturating_sub(prev) < NOMINATIM_MIN_INTERVAL_MS {
+                return false;
+            }
+            if self
+                .nominatim_last_ms
+                .compare_exchange_weak(prev, now, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+            {
+                return true;
+            }
         }
     }
 
@@ -657,34 +746,29 @@ impl GeocodeService {
         index: &TransitIndex,
         limit: usize,
     ) -> Vec<PlaceSuggestion> {
-        let db_arc = match self.places_db {
-            Some(ref db) => db,
+        let pool = match self.places_pool {
+            Some(ref p) => p,
             None => return vec![],
         };
-        let raw_trim = query.trim();
-        if raw_trim.len() < 2 {
+        let clean_q = sanitize_query(query);
+        if clean_q.len() < 2 {
             return vec![];
         }
-        let expanded = expand_indonesian_query(raw_trim);
+        let expanded = expand_indonesian_query(&clean_q);
         let mut fts_queries = Vec::new();
         if let Some(fq) = build_fts_query(&expanded) {
             fts_queries.push((fq, expanded.to_lowercase()));
         }
-        if expanded.to_lowercase() != raw_trim.to_lowercase() {
-            if let Some(rq) = build_fts_query(raw_trim) {
+        if expanded.to_lowercase() != clean_q.to_lowercase() {
+            if let Some(rq) = build_fts_query(&clean_q) {
                 if !fts_queries.iter().any(|(q, _)| q == &rq) {
-                    fts_queries.push((rq, raw_trim.to_lowercase()));
+                    fts_queries.push((rq, clean_q.to_lowercase()));
                 }
             }
         }
         if fts_queries.is_empty() {
             return vec![];
         }
-
-        let guard = match db_arc.lock() {
-            Ok(g) => g,
-            Err(_) => return vec![],
-        };
 
         let fetch_limit = (limit * 3).max(15) as i64;
         let sql = "
@@ -705,101 +789,122 @@ impl GeocodeService {
             ) DESC
             LIMIT ?4
         ";
-        let mut stmt = match guard.prepare_cached(sql) {
-            Ok(s) => s,
-            Err(_) => return vec![],
-        };
 
-        let mut out: Vec<PlaceSuggestion> = Vec::new();
-        for (fts_q, q_lower) in fts_queries {
-            if out.len() >= limit {
-                break;
-            }
-            let prefix_like = format!("{q_lower}%");
-            let rows = match stmt.query_map(params![fts_q, q_lower, prefix_like, fetch_limit], |row| {
-                let name: String = row.get(0)?;
-                let area: String = row.get(1)?;
-                let category: String = row.get(2)?;
-                let source: String = row.get(3)?;
-                let lat: f64 = row.get(4)?;
-                let lon: f64 = row.get(5)?;
-                Ok((name, area, category, source, lat, lon))
-            }) {
-                Ok(r) => r,
-                Err(_) => continue,
+        pool.with_conn(|conn| {
+            let mut stmt = match conn.prepare_cached(sql) {
+                Ok(s) => s,
+                Err(_) => return vec![],
             };
 
-            for rec in rows.flatten() {
-                let (name, area, category, source, lat, lon) = rec;
-                if !is_within_service_coverage(index, lat, lon) {
-                    continue;
-                }
-                let dup = out
-                    .iter()
-                    .any(|x| (x.lat - lat).abs() < 0.0004 && (x.lon - lon).abs() < 0.0004);
-                if dup {
-                    continue;
-                }
-                let sublabel = if area.trim().is_empty() {
-                    category
-                } else {
-                    format!("{category} · {area}")
-                };
-                out.push(PlaceSuggestion {
-                    label: name,
-                    sublabel,
-                    lat,
-                    lon,
-                    source,
-                    stop_id: None,
-                });
+            let mut out: Vec<PlaceSuggestion> = Vec::new();
+            for (fts_q, q_lower) in fts_queries {
                 if out.len() >= limit {
                     break;
                 }
+                let prefix_like = format!("{q_lower}%");
+                let rows =
+                    match stmt.query_map(params![fts_q, q_lower, prefix_like, fetch_limit], |row| {
+                        let name: String = row.get(0)?;
+                        let area: String = row.get(1)?;
+                        let category: String = row.get(2)?;
+                        let source: String = row.get(3)?;
+                        let lat: f64 = row.get(4)?;
+                        let lon: f64 = row.get(5)?;
+                        Ok((name, area, category, source, lat, lon))
+                    }) {
+                        Ok(r) => r,
+                        Err(_) => continue,
+                    };
+
+                for rec in rows.flatten() {
+                    let (name, area, category, source, lat, lon) = rec;
+                    if !is_within_service_coverage(index, lat, lon) {
+                        continue;
+                    }
+                    let dup = out
+                        .iter()
+                        .any(|x| (x.lat - lat).abs() < 0.0004 && (x.lon - lon).abs() < 0.0004);
+                    if dup {
+                        continue;
+                    }
+                    let sublabel = if area.trim().is_empty() {
+                        category
+                    } else {
+                        format!("{category} · {area}")
+                    };
+                    out.push(PlaceSuggestion {
+                        label: name,
+                        sublabel,
+                        lat,
+                        lon,
+                        source,
+                        stop_id: None,
+                    });
+                    if out.len() >= limit {
+                        break;
+                    }
+                }
             }
-        }
-        out
+            out
+        })
+        .unwrap_or_default()
     }
 
-    pub async fn search_places(
-        &self,
-        query: &str,
-        index: &TransitIndex,
-        local_only: bool,
-    ) -> (Vec<PlaceSuggestion>, bool) {
-        let mode = if local_only {
-            SearchMode::Local
-        } else {
-            SearchMode::Full
+    fn local_cache_key(clean_q: &str, mode: SearchMode) -> String {
+        let tag = match mode {
+            SearchMode::Stops => "s",
+            SearchMode::Local => "l",
+            SearchMode::Full => "f",
         };
-        self.search_places_with_mode(query, index, mode).await
+        format!("{tag}|{}", clean_q.to_lowercase())
     }
 
-    pub async fn search_places_with_mode(
+    pub async fn get_cached_local(
         &self,
-        query: &str,
+        clean_q: &str,
+        mode: SearchMode,
+    ) -> Option<(Vec<PlaceSuggestion>, bool)> {
+        self.local_cache
+            .get(&Self::local_cache_key(clean_q, mode))
+            .await
+    }
+
+    pub async fn put_cached_local(
+        &self,
+        clean_q: &str,
+        mode: SearchMode,
+        hits: Vec<PlaceSuggestion>,
+        skip_remote: bool,
+    ) {
+        self.local_cache
+            .insert(Self::local_cache_key(clean_q, mode), (hits, skip_remote))
+            .await;
+    }
+
+    pub fn search_local_sync(
+        &self,
+        clean_q: &str,
         index: &TransitIndex,
         mode: SearchMode,
     ) -> (Vec<PlaceSuggestion>, bool) {
-        let q = query.trim();
-        if q.is_empty() {
-            return (vec![], false);
+        if clean_q.is_empty() {
+            return (vec![], true);
         }
 
         if mode == SearchMode::Stops {
-            return (search_stops_only(q, index, 12), false);
+            return (search_stops_only(clean_q, index, 12), true);
         }
 
-        if is_stop_intent_query(q) {
-            let stop_hits = search_stops_only(q, index, 12);
+        if is_stop_intent_query(clean_q) {
+            let stop_hits = search_stops_only(clean_q, index, 12);
             if !stop_hits.is_empty() {
-                return (stop_hits, false);
+                return (stop_hits, true);
             }
         }
 
         let local_only = mode == SearchMode::Local;
-        let curated_local = search_local_places(q, index, 6);
-        let fts_hits = self.search_places_db(q, index, 12);
+        let curated_local = search_local_places(clean_q, index, 6);
+        let fts_hits = self.search_places_db(clean_q, index, 12);
 
         let mut local: Vec<PlaceSuggestion> = Vec::new();
         let push_local = |item: PlaceSuggestion, dest: &mut Vec<PlaceSuggestion>| {
@@ -822,16 +927,62 @@ impl GeocodeService {
             push_local(item, &mut local);
         }
         local.truncate(if local_only { 12 } else { 8 });
+        (local, local_only)
+    }
 
-        if local_only {
-            return (local, false);
-        }
-        let (remote, offline_fallback) = self.search_remote(q).await;
+    pub async fn finalize_full_search(
+        &self,
+        clean_q: &str,
+        index: &TransitIndex,
+        local: Vec<PlaceSuggestion>,
+    ) -> (Vec<PlaceSuggestion>, bool) {
+        let (remote, offline_fallback) = self.search_remote(clean_q).await;
         let scoped_remote: Vec<PlaceSuggestion> = remote
             .into_iter()
             .filter(|item| is_within_service_coverage(index, item.lat, item.lon))
             .collect();
         (merge_place_results(scoped_remote, local, 12), offline_fallback)
+    }
+
+    pub async fn search_places(
+        &self,
+        query: &str,
+        index: &TransitIndex,
+        local_only: bool,
+    ) -> (Vec<PlaceSuggestion>, bool) {
+        let mode = if local_only {
+            SearchMode::Local
+        } else {
+            SearchMode::Full
+        };
+        self.search_places_with_mode(query, index, mode).await
+    }
+
+    pub async fn search_places_with_mode(
+        &self,
+        query: &str,
+        index: &TransitIndex,
+        mode: SearchMode,
+    ) -> (Vec<PlaceSuggestion>, bool) {
+        let clean_q = sanitize_query(query);
+        if clean_q.is_empty() {
+            return (vec![], false);
+        }
+
+        let (local, skip_remote) = if let Some(cached) = self.get_cached_local(&clean_q, mode).await
+        {
+            cached
+        } else {
+            let res = self.search_local_sync(&clean_q, index, mode);
+            self.put_cached_local(&clean_q, mode, res.0.clone(), res.1)
+                .await;
+            res
+        };
+
+        if skip_remote {
+            return (local, false);
+        }
+        self.finalize_full_search(&clean_q, index, local).await
     }
 
     async fn search_remote(&self, query: &str) -> (Vec<PlaceSuggestion>, bool) {
@@ -883,6 +1034,9 @@ impl GeocodeService {
     }
 
     async fn query_nominatim(&self, q: &str) -> Result<Vec<PlaceSuggestion>, ()> {
+        if !self.try_acquire_nominatim_slot() {
+            return Err(());
+        }
         let resp = self
             .client
             .get("https://nominatim.openstreetmap.org/search")

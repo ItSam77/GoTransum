@@ -9,6 +9,10 @@ import {
   type TransitNewsItem,
 } from "@/data/news";
 
+function isSafeHttpsUrl(url?: string): url is string {
+  return Boolean(url && url.startsWith("https://"));
+}
+
 export function NewsSection() {
   const [newsItems, setNewsItems] = useState<TransitNewsItem[]>(CURATED_TRANSIT_NEWS);
   const [liveCount, setLiveCount] = useState(0);
@@ -124,7 +128,7 @@ export function NewsSection() {
                     {featuredNews.source}
                   </span>
 
-                  {featuredNews.url ? (
+                  {isSafeHttpsUrl(featuredNews.url) ? (
                     <a
                       href={featuredNews.url}
                       target="_blank"
@@ -183,7 +187,7 @@ export function NewsSection() {
                   </div>
 
                   <div className="shrink-0">
-                    {item.url ? (
+                    {isSafeHttpsUrl(item.url) ? (
                       <a
                         href={item.url}
                         target="_blank"

@@ -1821,3 +1821,77 @@ async fn test_instant_stop_intent_search_skips_random_addresses() {
         lebak_stops
     );
 }
+
+#[tokio::test]
+async fn geocode_rejects_overlong_query() {
+    let idx = load_index();
+    let state = Arc::new(AppState {
+        index: idx,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+    });
+    let app = build_app(state);
+    let long_q = "a".repeat(125);
+    let req = Request::builder()
+        .method("GET")
+        .uri(format!("/api/geocode?mode=local&q={long_q}"))
+        .body(Body::empty())
+        .unwrap();
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn network_serves_pregzipped_and_raw_geojson() {
+    use flate2::read::GzDecoder;
+    use std::io::Read;
+
+    let idx = load_index();
+    let state = Arc::new(AppState {
+        index: idx,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+    });
+    let app = build_app(state);
+
+    let gz_req = Request::builder()
+        .method("GET")
+        .uri("/api/network?layer=rail")
+        .header("accept-encoding", "gzip, deflate")
+        .body(Body::empty())
+        .unwrap();
+    let gz_resp = app.clone().oneshot(gz_req).await.unwrap();
+    assert_eq!(gz_resp.status(), StatusCode::OK);
+    assert_eq!(
+        gz_resp
+            .headers()
+            .get(axum::http::header::CONTENT_ENCODING)
+            .and_then(|v| v.to_str().ok()),
+        Some("gzip")
+    );
+    let gz_bytes = axum::body::to_bytes(gz_resp.into_body(), 16 * 1024 * 1024)
+        .await
+        .unwrap();
+    let mut decoder = GzDecoder::new(&gz_bytes[..]);
+    let mut decoded = String::new();
+    decoder.read_to_string(&mut decoded).unwrap();
+    let parsed_gz: serde_json::Value = serde_json::from_str(&decoded).unwrap();
+    assert_eq!(parsed_gz["type"], "FeatureCollection");
+
+    let raw_req = Request::builder()
+        .method("GET")
+        .uri("/api/network?layer=rail")
+        .body(Body::empty())
+        .unwrap();
+    let raw_resp = app.oneshot(raw_req).await.unwrap();
+    assert_eq!(raw_resp.status(), StatusCode::OK);
+    assert!(raw_resp
+        .headers()
+        .get(axum::http::header::CONTENT_ENCODING)
+        .is_none());
+    let raw_bytes = axum::body::to_bytes(raw_resp.into_body(), 16 * 1024 * 1024)
+        .await
+        .unwrap();
+    let parsed_raw: serde_json::Value = serde_json::from_slice(&raw_bytes).unwrap();
+    assert_eq!(parsed_raw["type"], "FeatureCollection");
+}

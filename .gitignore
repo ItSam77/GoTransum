@@ -20,6 +20,9 @@ data/build/*.db-shm
 .env
 .env*.local
 *.log
+audit.md
+123.md
+test_result.txt
 
 # Local E2E & load test suite
 /tests/
