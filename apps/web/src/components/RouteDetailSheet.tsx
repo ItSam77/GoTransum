@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Bike,
-  CheckCircle2,
   Clock,
   ExternalLink,
   Footprints,
@@ -1127,34 +1126,6 @@ export function RouteDetailSheet({
               );
             })}
           </div>
-
-          {fare.jaklingko_applied ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-hud-cyan-tint border border-sky-300 text-xs font-semibold text-hud-cyan-deep w-full">
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-snug">
-                Tarif Integrasi aktif · hemat {formatRupiah(fare.jaklingko_savings)}
-              </span>
-            </div>
-          ) : fare.jaklingko_eligible ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-xs font-semibold text-hud-cyan-deep w-full">
-              <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-snug">
-                Bisa hemat {formatRupiah(fare.jaklingko_savings)} jika Integrasi aktif
-              </span>
-            </div>
-          ) : fare.jaklingko_blocked_non_brt_tap_out ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-dashed border-amber-400 text-xs font-semibold text-amber-950 w-full">
-              <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-snug">
-                Tarif Integrasi nonaktif (tap-out Non-BRT)
-              </span>
-            </div>
-          ) : fare.jaklingko_expired_180 ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-dashed border-amber-400 text-xs font-semibold text-amber-950 w-full">
-              <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="leading-snug">Tarif Integrasi hangus (&gt; 180 mnt)</span>
-            </div>
-          ) : null}
         </div>
       </div>
     </section>

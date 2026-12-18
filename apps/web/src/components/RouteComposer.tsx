@@ -89,8 +89,8 @@ export function RouteComposer({
   onDayTypeChange,
   isRealtimeClock = false,
   onResetToRealtime,
-  useIntegration,
-  onUseIntegrationChange,
+  useIntegration: _useIntegration,
+  onUseIntegrationChange: _onUseIntegrationChange,
   latencyMs,
   onSelectOrigin,
   onSelectDest,
@@ -149,24 +149,10 @@ export function RouteComposer({
 
       <div
         title="Ditentukan otomatis dari jam berangkat & hari (Jam Sibuk: Sen–Jum 06:00–09:30 & 16:30–20:00)"
-        className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center ${autoPeriodBadge.toneClass}`}
+        className={`col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center ${autoPeriodBadge.toneClass}`}
       >
         {autoPeriodBadge.label}
       </div>
-
-      <label
-        className="inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-hud-border cursor-pointer select-none"
-        title="Tarif Integrasi JakLingko: MRT + LRT Jakarta + TJ BRT (Rp2.500 + Rp250/km, maks Rp10.000 dalam 180 mnt)"
-      >
-        <span className="text-xs font-bold text-hud-ink">Integrasi</span>
-        <input
-          type="checkbox"
-          checked={useIntegration}
-          onChange={(e) => onUseIntegrationChange(e.target.checked)}
-          className="sr-only peer"
-        />
-        <span className="w-7 h-4 rounded-full bg-slate-400 peer-checked:bg-hud-cyan relative transition-colors shrink-0 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3" />
-      </label>
 
       {!isRealtimeClock && onResetToRealtime && (
         <button
@@ -236,8 +222,7 @@ export function RouteComposer({
               <Clock className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {isRealtimeClock ? `Sekarang (${departTime})` : departTime} ·{" "}
-                {DAY_LABELS[dayType] ?? "Sen–Jum"} ·{" "}
-                {useIntegration ? "Integrasi" : "Reguler"}
+                {DAY_LABELS[dayType] ?? "Sen–Jum"}
               </span>
             </span>
             <SlidersHorizontal
@@ -279,7 +264,7 @@ export function RouteComposer({
             type="button"
             onClick={() => setOptionsOpen((v) => !v)}
             aria-expanded={optionsOpen}
-            title="Atur jam berangkat, hari, dan Tarif Integrasi"
+            title="Atur jam berangkat dan hari perjalanan"
             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
               optionsOpen
                 ? "bg-hud-cyan text-white border-hud-cyan"
@@ -370,8 +355,7 @@ export function RouteComposer({
             {isRealtimeClock
               ? `Berangkat Sekarang (${departTime})`
               : `Berangkat ${departTime}`}{" "}
-            · {DAY_LABELS[dayType] ?? "Sen–Jum"} ·{" "}
-            {useIntegration ? "Integrasi Aktif" : "Tarif Reguler"}
+            · {DAY_LABELS[dayType] ?? "Sen–Jum"}
           </span>
         </button>
 

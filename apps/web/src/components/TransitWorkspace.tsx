@@ -80,7 +80,7 @@ export function TransitWorkspace() {
     time: string;
     dayType: "weekday" | "saturday" | "sunday";
   } | null>(null);
-  const [useIntegration, setUseIntegration] = useState(true);
+  const [useIntegration, setUseIntegration] = useState(false);
   const [preferOjolShortWalk, setPreferOjolShortWalk] = useState(false);
 
   const [mobileView, setMobileView] = useState<"list" | "map">("list");

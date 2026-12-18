@@ -462,12 +462,12 @@ export function FareCalculator() {
   }, [activeOption, extraTjTaps]);
 
   return (
-    <section id="kalkulator" className="scroll-mt-4 md:scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 pt-10 space-y-4">
+    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <h2 className="font-display text-2xl font-bold text-hud-navy flex items-center gap-2">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-hud-navy flex items-center gap-2">
           <Calculator className="w-6 h-6 text-hud-cyan shrink-0" aria-hidden="true" />
           <span>Kalkulator Tarif Halte ke Halte</span>
-        </h2>
+        </h1>
         <p className="text-xs sm:text-sm text-hud-muted">
           Bandingkan tarif reguler, hak integrasi, dan flat JakLingko (khusus antar-halte).
         </p>
@@ -702,13 +702,13 @@ export function FareCalculator() {
                   )}
                 </button>
 
-                <a
-                  href="#kartu"
+                <Link
+                  href="/kartu"
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-hud-cyan-deep hover:underline"
                 >
                   <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Kartu apa saja yang bisa dipakai?</span>
-                </a>
+                </Link>
               </div>
 
               {showDetails && (

@@ -46,13 +46,12 @@ export function PreloaderOverlay({ visible, stopsCount }: PreloaderOverlayProps)
       }`}
     >
       <div className="flex flex-col items-center text-center max-w-xs w-full space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-hud-navy shadow-lg flex items-center justify-center ring-4 ring-sky-100">
-          <GoTransitMark className="w-10 h-10" />
-        </div>
-
-        <div className="space-y-1">
-          <div className="font-display text-2xl font-bold tracking-tight text-hud-navy">
-            GoTransit
+        <div className="space-y-1.5 flex flex-col items-center">
+          <div className="flex items-center gap-2.5">
+            <GoTransitMark className="w-9 h-9 shrink-0" />
+            <div className="font-display text-2xl font-bold tracking-tight text-hud-navy">
+              GoTransit
+            </div>
           </div>
           <p className="text-xs font-medium text-hud-muted tabular-nums">
             {stopsCount

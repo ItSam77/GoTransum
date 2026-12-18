@@ -66,14 +66,14 @@ export function CardGuideSection() {
       : TRANSIT_MODES.find((m) => m.key === activeMode) ?? null;
 
   return (
-    <section id="kartu" className="scroll-mt-4 md:scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 pt-12 space-y-5">
+    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5">
       {/* Header + Mode Filter Chips */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="font-display text-2xl font-bold text-hud-navy flex items-center gap-2">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-hud-navy flex items-center gap-2">
             <CreditCard className="w-6 h-6 text-hud-cyan shrink-0" aria-hidden="true" />
             <span>Panduan Kartu &amp; Metode Pembayaran</span>
-          </h2>
+          </h1>
           <p className="text-xs sm:text-sm text-hud-muted max-w-2xl">
             Cek kartu uang elektronik, KMT, QRIS Tap NFC, dan aplikasi apa saja yang bisa dipakai
             di tiap moda transportasi umum Jabodetabek.
