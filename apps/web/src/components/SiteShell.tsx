@@ -4,9 +4,10 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowLeft,
+  ArrowRight,
   Calculator,
   CreditCard,
+  Home,
   Map as MapIcon,
   Newspaper,
   ShieldCheck,
@@ -82,25 +83,45 @@ export function SiteShell({
 
       {/* Mobile Non-Sticky Brand Row on Sub-Pages */}
       {!hideMobileBackLink && pathname !== "/" && (
-        <div className="md:hidden bg-white border-b border-[#dce6f2] px-4 py-3 flex items-center justify-between gap-3">
+        <div className="md:hidden bg-white border-b border-[#dce6f2] px-4 py-3 flex items-center gap-2">
           <Link href="/" className="flex items-center gap-2 min-w-0">
             <GoTransitMark className="w-7 h-7 shrink-0" />
             <span className="font-display text-base font-bold text-[#111c33] tracking-tight truncate">
               GoTransit
             </span>
           </Link>
-
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f1f6fb] border border-[#d5e3f0] text-xs font-bold text-[#111c33] hover:border-[#0284c7] shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Beranda</span>
-          </Link>
         </div>
       )}
 
       <main className="flex-1">{children}</main>
+
+      {/* Sub-page Bottom App Invitation CTA (omitted on Beranda) */}
+      {pathname !== "/" && (
+        <section
+          aria-label="Coba Peta Interaktif GoTransit"
+          className="border-t border-[#dce6f2] bg-[#ebf3fa]"
+        >
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-[54ch]">
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#111c33]">
+                Siap cari rute terbaik di Jabodetabek?
+              </h2>
+              <p className="text-xs sm:text-sm text-[#354b66] leading-relaxed text-pretty">
+                Coba langsung peta interaktif GoTransit untuk membandingkan rute KRL, MRT,
+                LRT, TransJakarta, dan JakLingko beserta estimasi ongkosnya.
+              </p>
+            </div>
+            <Link
+              href={mapHref}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-sm font-bold shadow-xs transition-colors shrink-0"
+            >
+              <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Coba Peta GoTransit</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Shared Footer */}
       <footer className="border-t border-[#dce6f2] bg-white">
@@ -173,11 +194,15 @@ export function SiteShell({
           </Link>
 
           <Link
-            href={mapHref}
-            className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold leading-none shadow-xs transition-colors"
+            href="/"
+            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
+              pathname === "/"
+                ? "bg-[#0369a1] text-white shadow-xs"
+                : "bg-[#eef5fb] text-[#111c33] hover:bg-[#e5f2fc] hover:text-[#0369a1]"
+            }`}
           >
-            <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate max-w-full">Peta</span>
+            <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Beranda</span>
           </Link>
 
           <Link

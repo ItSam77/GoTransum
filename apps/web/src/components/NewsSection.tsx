@@ -8,30 +8,16 @@ import {
   type NewsCategory,
   type TransitNewsItem,
 } from "@/data/news";
+import { CommunityReportCard } from "./CommunityReportCard";
 
-function isSafeHttpsUrl(url?: string): url is string {
+function isSafeHttpsUrl(url?: string | null): url is string {
   return Boolean(url && url.startsWith("https://"));
 }
 
 export function NewsSection() {
-  const [newsItems, setNewsItems] = useState<TransitNewsItem[]>(CURATED_TRANSIT_NEWS);
-  const [liveCount, setLiveCount] = useState(0);
-  const [newsLoading, setNewsLoading] = useState(true);
+  const [newsItems] = useState<TransitNewsItem[]>(CURATED_TRANSIT_NEWS);
   const [newsCategory, setNewsCategory] = useState<"Semua" | NewsCategory>("Semua");
   const [readingArticle, setReadingArticle] = useState<TransitNewsItem | null>(null);
-
-  useEffect(() => {
-    fetch("/transit-news")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { items?: TransitNewsItem[]; liveCount?: number } | null) => {
-        if (data?.items && data.items.length > 0) {
-          setNewsItems(data.items);
-          setLiveCount(data.liveCount ?? 0);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setNewsLoading(false));
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -65,13 +51,8 @@ export function NewsSection() {
               <span>Berita &amp; Info Layanan Transit</span>
             </h1>
             <p className="text-xs sm:text-sm text-hud-muted">
-              Pembaruan operasional koridor, panduan tarif integrasi, dan kabar transportasi umum
-              Jabodetabek.
-              {!newsLoading && liveCount > 0 && (
-                <span className="ml-1 font-semibold text-hud-cyan-deep tabular-nums">
-                  ({liveCount} berita terkini termuat)
-                </span>
-              )}
+              Status penyesuaian rute, panduan tarif integrasi, dan informasi layanan transportasi
+              umum Jabodetabek.
             </p>
           </div>
 
@@ -80,7 +61,7 @@ export function NewsSection() {
             role="group"
             aria-label="Filter kategori berita"
           >
-            {(["Semua", "Info Layanan", "Panduan", "Berita Terkini"] as const).map((cat) => (
+            {(["Semua", "Info Layanan", "Panduan"] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -165,9 +146,7 @@ export function NewsSection() {
                         className={`px-2 py-0.5 rounded-full font-bold ${
                           item.category === "Panduan"
                             ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                            : item.category === "Berita Terkini"
-                              ? "bg-amber-50 text-amber-900 border border-amber-200"
-                              : "bg-hud-inset text-hud-ink border border-hud-border"
+                            : "bg-hud-inset text-hud-ink border border-hud-border"
                         }`}
                       >
                         {item.category}
@@ -215,6 +194,8 @@ export function NewsSection() {
           </div>
         )}
       </section>
+
+      <CommunityReportCard />
 
       {/* Article Reader Modal */}
       {readingArticle && (

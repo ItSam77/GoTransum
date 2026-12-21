@@ -1,15 +1,23 @@
-use crate::geocode::{sanitize_query, GeocodeService, SearchMode, MAX_GEOCODE_QUERY_CHARS};
+use crate::ai::{
+    AiService, ExplainRouteItem, ExplainRouteRequest, MAX_AI_PROMPT_CHARS, MAX_REPORT_TEXT_CHARS,
+};
+use crate::geocode::{
+    merge_place_results, sanitize_query, GeocodeService, SearchMode, MAX_GEOCODE_QUERY_CHARS,
+};
 use crate::graph::TransitIndex;
 use crate::models::{
-    GeocodeResponse, LatLon, RouteRequest, RouteResponse, StreetBatchRequest, StreetBatchResponse,
+    GeoPointInput, GeocodeResponse, LatLon, PlaceSuggestion, RecommendRequest, RouteRequest,
+    RouteResponse, StreetBatchRequest, StreetBatchResponse,
 };
+use crate::recommend::compute_recommendations;
+use crate::reports::ReportService;
 use crate::router::{
     check_service_coverage, collect_ojol_table_stops, compute_point_to_point_alternatives,
-    infer_period_for_day, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M,
-    SERVICE_MIN_LAT, SERVICE_MIN_LON,
+    infer_period_for_day, is_within_service_coverage, SERVICE_MAX_LAT, SERVICE_MAX_LON,
+    SERVICE_MAX_NEAREST_STOP_M, SERVICE_MIN_LAT, SERVICE_MIN_LON,
 };
 use crate::street::StreetCacheService;
-use axum::extract::{ConnectInfo, Query, State};
+use axum::extract::{ConnectInfo, Extension, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, Request, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -17,6 +25,7 @@ use axum::{Json, Router};
 use futures::future::join_all;
 use serde::Deserialize;
 use serde_json::json;
+use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
@@ -30,6 +39,8 @@ pub struct AppState {
     pub index: TransitIndex,
     pub street: StreetCacheService,
     pub geocode: GeocodeService,
+    pub ai: AiService,
+    pub reports: ReportService,
 }
 
 fn trust_proxy() -> bool {
@@ -250,7 +261,7 @@ async fn get_geocode(
             res
         };
 
-    let (results, offline_fallback) = if skip_remote {
+    let (mut results, offline_fallback) = if skip_remote {
         (local_hits, false)
     } else {
         state
@@ -258,6 +269,46 @@ async fn get_geocode(
             .finalize_full_search(&clean_q, &state.index, local_hits)
             .await
     };
+
+    if search_mode == SearchMode::Full
+        && !skip_remote
+        && results.len() < 2
+        && clean_q.chars().count() >= 4
+    {
+        let (rewritten_queries, _) = state.ai.rewrite_geocode_query(&clean_q).await;
+        for rq in rewritten_queries {
+            let st = Arc::clone(&state);
+            let rq_local = rq.clone();
+            let extra_local = tokio::task::spawn_blocking(move || {
+                st.geocode
+                    .search_local_sync(&rq_local, &st.index, SearchMode::Local)
+                    .0
+            })
+            .await
+            .unwrap_or_default();
+
+            let extra_hits = if extra_local.is_empty() {
+                let (merged_remote, _) = state
+                    .geocode
+                    .finalize_full_search(&rq, &state.index, extra_local)
+                    .await;
+                merged_remote
+            } else {
+                extra_local
+            };
+
+            let scoped_extra: Vec<PlaceSuggestion> = extra_hits
+                .into_iter()
+                .filter(|item| is_within_service_coverage(&state.index, item.lat, item.lon))
+                .collect();
+            if !scoped_extra.is_empty() {
+                results = merge_place_results(results, scoped_extra, 12);
+                if results.len() >= 4 {
+                    break;
+                }
+            }
+        }
+    }
 
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
     Ok(Json(GeocodeResponse {
@@ -418,6 +469,415 @@ async fn post_street_batch(
     }))
 }
 
+fn extract_client_key(
+    headers: &HeaderMap,
+    conn_info: Option<&Extension<ConnectInfo<SocketAddr>>>,
+) -> String {
+    if trust_proxy() {
+        if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+            let trimmed = xri.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            if let Some(last) = xff.split(',').rev().map(|s| s.trim()).find(|s| !s.is_empty()) {
+                return last.to_string();
+            }
+        }
+    }
+    if let Some(Extension(ConnectInfo(addr))) = conn_info {
+        return addr.ip().to_string();
+    }
+    "local".to_string()
+}
+
+async fn resolve_place_with_ai_fallback(state: &Arc<AppState>, query: &str) -> Option<GeoPointInput> {
+    let clean = sanitize_query(query);
+    if clean.is_empty() {
+        return None;
+    }
+    let (mut hits, _) = state
+        .geocode
+        .search_places_with_mode(&clean, &state.index, SearchMode::Full)
+        .await;
+    if hits.is_empty() {
+        let (rewrites, _) = state.ai.rewrite_geocode_query(&clean).await;
+        for rq in rewrites {
+            let (extra, _) = state
+                .geocode
+                .search_places_with_mode(&rq, &state.index, SearchMode::Full)
+                .await;
+            if !extra.is_empty() {
+                hits = extra;
+                break;
+            }
+        }
+    }
+    let picked = hits
+        .into_iter()
+        .find(|p| is_within_service_coverage(&state.index, p.lat, p.lon))?;
+    Some(GeoPointInput {
+        label: Some(picked.label),
+        lat: picked.lat,
+        lon: picked.lon,
+        stop_id: picked.stop_id,
+    })
+}
+
+async fn post_recommendations(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<RecommendRequest>,
+) -> Result<Json<crate::models::RecommendResponse>, (StatusCode, Json<serde_json::Value>)> {
+    validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
+    let st = Arc::clone(&state);
+    let resp = tokio::task::spawn_blocking(move || compute_recommendations(&st.index, &req))
+        .await
+        .map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "Gagal menghitung rekomendasi tempat." })),
+            )
+        })?;
+    Ok(Json(resp))
+}
+
+#[derive(Deserialize)]
+struct AiPlanRequest {
+    prompt: String,
+    #[serde(default = "default_ai_depart")]
+    depart_time: String,
+    #[serde(default = "default_ai_day")]
+    day_type: String,
+    #[serde(default)]
+    origin_hint: Option<GeoPointInput>,
+}
+
+fn default_ai_depart() -> String {
+    "10:00".to_string()
+}
+
+fn default_ai_day() -> String {
+    "weekday".to_string()
+}
+
+async fn post_ai_plan(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<AiPlanRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let t0 = Instant::now();
+    let prompt = req.prompt.trim();
+    if prompt.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Tulis rencana perjalanan terlebih dahulu." })),
+        ));
+    }
+    if prompt.chars().count() > MAX_AI_PROMPT_CHARS {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Kalimat terlalu panjang (maksimal 240 karakter)." })),
+        ));
+    }
+
+    let (parsed, used_ai_parse) = state
+        .ai
+        .parse_trip_intent(prompt, &req.depart_time, &req.day_type)
+        .await;
+    let depart_time = parsed
+        .depart_time
+        .clone()
+        .unwrap_or_else(|| req.depart_time.clone());
+    let day_type = parsed
+        .day_type
+        .clone()
+        .unwrap_or_else(|| req.day_type.clone());
+    let period = infer_period_for_day(&depart_time, &day_type).to_string();
+
+    let origin = if let Some(ref oq) = parsed.origin_query {
+        resolve_place_with_ai_fallback(&state, oq).await
+    } else {
+        req.origin_hint
+            .clone()
+            .filter(|pt| is_within_service_coverage(&state.index, pt.lat, pt.lon))
+    };
+
+    let dest = if let Some(ref dq) = parsed.dest_query {
+        resolve_place_with_ai_fallback(&state, dq).await
+    } else {
+        None
+    };
+
+    if parsed.intent_type == "route" {
+        if let (Some(orig), Some(dst)) = (origin.clone(), dest.clone()) {
+            let st = Arc::clone(&state);
+            let orig_c = orig.clone();
+            let dst_c = dst.clone();
+            let period_c = period.clone();
+            let depart_c = depart_time.clone();
+            let day_c = day_type.clone();
+            let out = tokio::task::spawn_blocking(move || {
+                compute_point_to_point_alternatives(
+                    &st.index,
+                    &orig_c,
+                    &dst_c,
+                    &period_c,
+                    &depart_c,
+                    &day_c,
+                    false,
+                    false,
+                    None,
+                    None,
+                    3,
+                )
+            })
+            .await
+            .map_err(|_| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": "Gagal menghitung rute perjalanan." })),
+                )
+            })?;
+
+            let explain_items: Vec<ExplainRouteItem> = out
+                .routes
+                .iter()
+                .map(|r| {
+                    let modes: Vec<String> = r
+                        .transit_route
+                        .legs
+                        .iter()
+                        .filter(|l| l.kind == "ride")
+                        .filter_map(|l| l.mode.clone())
+                        .collect();
+                    ExplainRouteItem {
+                        signature: r.signature.clone(),
+                        total_low: r.total_low,
+                        total_high: r.total_high,
+                        fare_low: r.fare.total_low,
+                        fare_high: r.fare.total_high,
+                        transfers: r.transit_route.transfers,
+                        modes,
+                        tags: r.tags.clone(),
+                    }
+                })
+                .collect();
+            let explain_req = ExplainRouteRequest {
+                origin_label: orig
+                    .label
+                    .clone()
+                    .unwrap_or_else(|| "Asal".to_string()),
+                dest_label: dst
+                    .label
+                    .clone()
+                    .unwrap_or_else(|| "Tujuan".to_string()),
+                period: period.clone(),
+                depart_time: depart_time.clone(),
+                routes: explain_items,
+            };
+            let (summary, used_ai_sum) = state.ai.explain_routes(&explain_req).await;
+            let budget_matched = parsed.budget_idr.map(|b| {
+                out.routes.iter().any(|r| r.fare.total_low <= b)
+            });
+            let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+            return Ok(Json(json!({
+                "mode": "route",
+                "used_ai": used_ai_parse || used_ai_sum,
+                "parsed": parsed,
+                "budget_matched": budget_matched,
+                "message": "Rute berhasil disusun berdasarkan preferensi kamu.",
+                "origin": orig,
+                "dest": dst,
+                "routes": out.routes,
+                "recommendations": [],
+                "summary": summary,
+                "latency_ms": latency_ms
+            })));
+        }
+    }
+
+    if let Some(ref orig) = origin {
+        if parsed.intent_type == "explore" || (dest.is_none() && parsed.category.is_some()) {
+            let category = parsed
+                .category
+                .clone()
+                .unwrap_or_else(|| "all".to_string());
+            let rec_req = RecommendRequest {
+                origin: orig.clone(),
+                category: category.clone(),
+                tier: "all".to_string(),
+                search: String::new(),
+                hide_closed: true,
+                depart_time: depart_time.clone(),
+                day_type: day_type.clone(),
+                period: period.clone(),
+                use_integration: false,
+                include_itinerary: false,
+                itinerary_count: 3,
+                limit: 24,
+            };
+            let st = Arc::clone(&state);
+            let mut rec_resp =
+                tokio::task::spawn_blocking(move || compute_recommendations(&st.index, &rec_req))
+                    .await
+                    .map_err(|_| {
+                        (
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            Json(json!({ "error": "Gagal mencari rekomendasi tempat." })),
+                        )
+                    })?;
+
+            if let Some(budget) = parsed.budget_idr {
+                let within: Vec<_> = rec_resp
+                    .recommendations
+                    .iter()
+                    .filter(|item| item.fare.total_low <= budget)
+                    .cloned()
+                    .collect();
+                if !within.is_empty() {
+                    rec_resp.recommendations = within;
+                }
+            }
+            if !parsed.prefer_modes.is_empty() {
+                let prefs = parsed.prefer_modes.clone();
+                rec_resp.recommendations.sort_by_key(|item| {
+                    let hit = item.route.legs.iter().any(|l| {
+                        l.kind == "ride"
+                            && l.mode
+                                .as_deref()
+                                .is_some_and(|m| prefs.iter().any(|p| p == m))
+                    });
+                    !hit
+                });
+            }
+            rec_resp.recommendations.truncate(6);
+
+            let count = rec_resp.recommendations.len();
+            let summary = if count == 0 {
+                "Belum ditemukan tempat yang cocok pada jam tersebut. Coba ubah kategori atau jam berangkat.".to_string()
+            } else {
+                format!(
+                    "Ditemukan {count} rekomendasi {} dari {} yang dapat dijangkau dengan transportasi umum.",
+                    category.replace('_', " "),
+                    orig.label.as_deref().unwrap_or("lokasi awal")
+                )
+            };
+            let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+            return Ok(Json(json!({
+                "mode": "explore",
+                "used_ai": used_ai_parse,
+                "parsed": parsed,
+                "message": summary,
+                "origin": orig,
+                "dest": null,
+                "routes": [],
+                "recommendations": rec_resp.recommendations,
+                "summary": summary,
+                "latency_ms": latency_ms
+            })));
+        }
+    }
+
+    let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+    Ok(Json(json!({
+        "mode": "needs_location",
+        "used_ai": used_ai_parse,
+        "parsed": parsed,
+        "message": "Sebutkan titik asal dan tujuan yang lebih spesifik di Jabodetabek (contoh: \"Dari Pamulang ke Grand Indonesia jam 9 pagi\" atau \"Dari Blok M cari kafe dekat MRT budget 20 ribu\").",
+        "origin": origin,
+        "dest": dest,
+        "routes": [],
+        "recommendations": [],
+        "summary": "",
+        "latency_ms": latency_ms
+    })))
+}
+
+async fn post_ai_explain_route(
+    State(state): State<Arc<AppState>>,
+    Json(mut req): Json<ExplainRouteRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    if req.routes.is_empty() || req.routes.len() > 5 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Jumlah rute harus antara 1 sampai 5." })),
+        ));
+    }
+    req.origin_label = req.origin_label.trim().chars().take(80).collect();
+    req.dest_label = req.dest_label.trim().chars().take(80).collect();
+    let t0 = Instant::now();
+    let (summary, used_ai) = state.ai.explain_routes(&req).await;
+    let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+    Ok(Json(json!({
+        "summary": summary,
+        "used_ai": used_ai,
+        "latency_ms": latency_ms
+    })))
+}
+
+async fn get_active_reports(
+    State(state): State<Arc<AppState>>,
+) -> Json<crate::reports::ActiveReportsResponse> {
+    Json(state.reports.list_active_alerts(&state.index))
+}
+
+#[derive(Deserialize)]
+struct SubmitReportRequest {
+    text: String,
+    #[serde(default)]
+    line_id_hint: Option<String>,
+}
+
+async fn post_report(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    conn_info: Option<Extension<ConnectInfo<SocketAddr>>>,
+    Json(req): Json<SubmitReportRequest>,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    let text = req.text.trim();
+    let len = text.chars().count();
+    if len < 6 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Tuliskan laporan singkat minimal 6 karakter." })),
+        ));
+    }
+    if len > MAX_REPORT_TEXT_CHARS {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Laporan terlalu panjang (maksimal 300 karakter)." })),
+        ));
+    }
+
+    let valid_line_ids: HashSet<String> = state.index.lines.iter().map(|l| l.id.clone()).collect();
+    let (classification, used_ai) = state
+        .ai
+        .classify_disruption_report(text, req.line_id_hint.as_deref(), &valid_line_ids)
+        .await;
+    let reporter_key = extract_client_key(&headers, conn_info.as_ref());
+    let outcome = state
+        .reports
+        .record_classified_report(classification, &reporter_key);
+
+    let status = if outcome.status == "rejected_spam" {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
+    Ok((
+        status,
+        Json(json!({
+            "accepted": outcome.accepted,
+            "status": outcome.status,
+            "message": outcome.message,
+            "classification": outcome.classification,
+            "consensus_count": outcome.consensus_count,
+            "consensus_required": outcome.consensus_required,
+            "used_ai": used_ai
+        })),
+    ))
+}
+
 pub fn build_app(state: Arc<AppState>) -> Router {
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
@@ -428,6 +888,21 @@ pub fn build_app(state: Arc<AppState>) -> Router {
             .expect("valid governor config"),
     );
 
+    let ai_governor_conf = Arc::new(
+        GovernorConfigBuilder::default()
+            .per_second(2)
+            .burst_size(12)
+            .key_extractor(SafeIpKeyExtractor)
+            .finish()
+            .expect("valid ai governor config"),
+    );
+
+    let ai_and_report_routes = Router::new()
+        .route("/api/ai/plan", post(post_ai_plan))
+        .route("/api/ai/explain-route", post(post_ai_explain_route))
+        .route("/api/reports", post(post_report))
+        .layer(GovernorLayer::new(ai_governor_conf));
+
     Router::new()
         .route("/healthz", get(healthz))
         .route("/api/meta", get(get_meta))
@@ -435,7 +910,10 @@ pub fn build_app(state: Arc<AppState>) -> Router {
         .route("/api/geocode", get(get_geocode))
         .route("/api/reverse", get(get_reverse))
         .route("/api/route", post(post_route))
+        .route("/api/recommendations", post(post_recommendations))
         .route("/api/street/batch", post(post_street_batch))
+        .route("/api/reports/active", get(get_active_reports))
+        .merge(ai_and_report_routes)
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(CompressionLayer::new())
         .layer(GovernorLayer::new(governor_conf))

@@ -8,6 +8,8 @@ services:
       - PORT=8080
       - RUST_LOG=info
       - TRUST_PROXY=true
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
     expose:
       - "8080"
     healthcheck:

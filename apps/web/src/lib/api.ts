@@ -1,4 +1,8 @@
 import type {
+  ActiveReportsResponse,
+  AiPlanResponse,
+  ExplainRoutePayload,
+  ExplainRouteResponse,
   GeocodeResponse,
   GeoPoint,
   MetaResponse,
@@ -6,6 +10,7 @@ import type {
   RouteResponse,
   StreetBatchResponse,
   StreetJobInput,
+  SubmitReportResponse,
 } from "./types";
 
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
@@ -111,5 +116,55 @@ export async function fetchNetworkLayer(
   signal?: AbortSignal
 ): Promise<GeoJSON.FeatureCollection> {
   return jsonFetch<GeoJSON.FeatureCollection>(`/api/network?layer=${layer}`, { signal });
+}
+
+export async function fetchAiPlan(
+  payload: {
+    prompt: string;
+    depart_time: string;
+    day_type: string;
+    origin_hint?: GeoPoint | null;
+  },
+  signal?: AbortSignal
+): Promise<AiPlanResponse> {
+  return jsonFetch<AiPlanResponse>("/api/ai/plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function fetchAiExplainRoute(
+  payload: ExplainRoutePayload,
+  signal?: AbortSignal
+): Promise<ExplainRouteResponse> {
+  return jsonFetch<ExplainRouteResponse>("/api/ai/explain-route", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export async function fetchActiveCommunityAlerts(
+  signal?: AbortSignal
+): Promise<ActiveReportsResponse> {
+  return jsonFetch<ActiveReportsResponse>("/api/reports/active", { signal });
+}
+
+export async function submitCommunityReport(
+  payload: {
+    text: string;
+    line_id_hint?: string | null;
+  },
+  signal?: AbortSignal
+): Promise<SubmitReportResponse> {
+  return jsonFetch<SubmitReportResponse>("/api/reports", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
 }
 

@@ -277,3 +277,88 @@ export interface MapFocusSegment {
   coordinates: [number, number][]; // [lon, lat] GeoJSON coords
 }
 
+export interface ParsedTripIntent {
+  intent_type: "route" | "explore";
+  origin_query?: string | null;
+  dest_query?: string | null;
+  category?: string | null;
+  budget_idr?: number | null;
+  depart_time?: string | null;
+  day_type?: string | null;
+  return_before?: string | null;
+  prefer_modes: string[];
+}
+
+export interface AiPlanResponse {
+  mode: "route" | "explore" | "needs_location";
+  used_ai: boolean;
+  parsed: ParsedTripIntent;
+  budget_matched?: boolean | null;
+  message: string;
+  origin?: GeoPoint | null;
+  dest?: GeoPoint | null;
+  routes: RouteOption[];
+  recommendations: RecommendationItem[];
+  summary: string;
+  latency_ms: number;
+}
+
+export interface ExplainRoutePayload {
+  origin_label: string;
+  dest_label: string;
+  period: string;
+  depart_time: string;
+  routes: {
+    signature: string;
+    total_low: number;
+    total_high: number;
+    fare_low: number;
+    fare_high: number;
+    transfers: number;
+    modes: string[];
+    tags: string[];
+  }[];
+}
+
+export interface ExplainRouteResponse {
+  summary: string;
+  used_ai: boolean;
+  latency_ms: number;
+}
+
+export interface ActiveCommunityAlert {
+  line_id: string;
+  line_name: string;
+  mode: string;
+  issue_type: string;
+  issue_label: string;
+  direction_hint?: string | null;
+  summary_id: string;
+  report_count: number;
+  updated_at_epoch: number;
+}
+
+export interface ActiveReportsResponse {
+  alerts: ActiveCommunityAlert[];
+  pending_clusters: number;
+  consensus_required: number;
+  window_minutes: number;
+}
+
+export interface SubmitReportResponse {
+  accepted: boolean;
+  status: "active" | "pending_consensus" | "needs_corridor" | "rejected_spam";
+  message: string;
+  classification: {
+    is_spam: boolean;
+    line_ids: string[];
+    direction_hint?: string | null;
+    issue_type: string;
+    summary_id: string;
+    confidence: string;
+  };
+  consensus_count: number;
+  consensus_required: number;
+  used_ai: boolean;
+}
+

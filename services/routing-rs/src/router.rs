@@ -1653,6 +1653,34 @@ fn total_ojol_meters(first: Option<&AccessMile>, last: Option<&AccessMile>) -> u
     ojol_meters_for_mile(first) + ojol_meters_for_mile(last)
 }
 
+fn dominates_cost_speed(better: &RouteOption, worse: &RouteOption) -> bool {
+    let not_worse = better.fare.total_low <= worse.fare.total_low
+        && better.fare.total_high <= worse.fare.total_high
+        && better.total_mid <= worse.total_mid;
+    let strictly_better = better.fare.total_low < worse.fare.total_low
+        || better.fare.total_high < worse.fare.total_high
+        || better.total_mid < worse.total_mid
+        || better.transit_route.transfers < worse.transit_route.transfers;
+    not_worse && strictly_better
+}
+
+fn compute_pareto_dominated_flags(routes: &[RouteOption]) -> Vec<bool> {
+    (0..routes.len())
+        .map(|i| (0..routes.len()).any(|j| i != j && dominates_cost_speed(&routes[j], &routes[i])))
+        .collect()
+}
+
+fn cmp_cheapest_fastest(a: &RouteOption, b: &RouteOption) -> Ordering {
+    a.fare
+        .total_low
+        .cmp(&b.fare.total_low)
+        .then_with(|| a.fare.total_high.cmp(&b.fare.total_high))
+        .then_with(|| a.total_mid.partial_cmp(&b.total_mid).unwrap_or(Ordering::Equal))
+        .then_with(|| a.total_low.partial_cmp(&b.total_low).unwrap_or(Ordering::Equal))
+        .then_with(|| a.transit_route.transfers.cmp(&b.transit_route.transfers))
+        .then_with(|| a.signature.cmp(&b.signature))
+}
+
 pub struct P2PAlternativesOutput {
     pub routes: Vec<RouteOption>,
     pub direct_ojol: OjolEstimate,
@@ -1954,25 +1982,31 @@ pub fn compute_point_to_point_alternatives(
                 .collect::<Vec<_>>()
                 .join(">");
 
+            let fare = calculate_point_to_point_fare(
+                false,
+                &res.transit_route,
+                Some(&res.first_mile),
+                Some(&res.last_mile),
+                res.total_high,
+                period,
+                use_integration,
+            );
             let res_ojol_m = total_ojol_meters(Some(&res.first_mile), Some(&res.last_mile));
             let replace = match unique_map.get(&sig) {
                 None => true,
                 Some(ex) => {
                     let ex_ojol_m = total_ojol_meters(ex.first_mile.as_ref(), ex.last_mile.as_ref());
-                    res_ojol_m < ex_ojol_m
-                        || (res_ojol_m == ex_ojol_m && res.total_mid < ex.total_mid)
+                    (fare.total_low, fare.total_high, res_ojol_m)
+                        .cmp(&(ex.fare.total_low, ex.fare.total_high, ex_ojol_m))
+                        .then_with(|| {
+                            res.total_mid
+                                .partial_cmp(&ex.total_mid)
+                                .unwrap_or(Ordering::Equal)
+                        })
+                        .is_lt()
                 }
             };
             if replace {
-                let fare = calculate_point_to_point_fare(
-                    false,
-                    &res.transit_route,
-                    Some(&res.first_mile),
-                    Some(&res.last_mile),
-                    res.total_high,
-                    period,
-                    use_integration,
-                );
                 let return_check =
                     check_return_transit(&res.transit_route, index, depart_hhmm, 90, day_type);
                 unique_map.insert(
@@ -2166,17 +2200,16 @@ pub fn compute_point_to_point_alternatives(
     pool.retain(|_| keep_iter.next().unwrap_or(true));
 
     let fastest_idx = (0..pool.len())
-        .min_by(|&a, &b| pool[a].total_mid.partial_cmp(&pool[b].total_mid).unwrap_or(Ordering::Equal))
-        .unwrap();
-    let cheapest_idx = (0..pool.len())
         .min_by(|&a, &b| {
             pool[a]
-                .fare
-                .total_low
-                .cmp(&pool[b].fare.total_low)
-                .then_with(|| pool[a].fare.total_high.cmp(&pool[b].fare.total_high))
-                .then_with(|| pool[a].total_mid.partial_cmp(&pool[b].total_mid).unwrap_or(Ordering::Equal))
+                .total_mid
+                .partial_cmp(&pool[b].total_mid)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| cmp_cheapest_fastest(&pool[a], &pool[b]))
         })
+        .unwrap();
+    let cheapest_idx = (0..pool.len())
+        .min_by(|&a, &b| cmp_cheapest_fastest(&pool[a], &pool[b]))
         .unwrap();
     let simplest_idx = (0..pool.len())
         .min_by(|&a, &b| {
@@ -2184,12 +2217,18 @@ pub fn compute_point_to_point_alternatives(
                 .transit_route
                 .transfers
                 .cmp(&pool[b].transit_route.transfers)
-                .then_with(|| pool[a].total_mid.partial_cmp(&pool[b].total_mid).unwrap_or(Ordering::Equal))
+                .then_with(|| cmp_cheapest_fastest(&pool[a], &pool[b]))
         })
         .unwrap();
     let rail_only_idx = (0..pool.len())
         .filter(|&i| !pool[i].has_estimated)
-        .min_by(|&a, &b| pool[a].total_mid.partial_cmp(&pool[b].total_mid).unwrap_or(Ordering::Equal));
+        .min_by(|&a, &b| {
+            pool[a]
+                .total_mid
+                .partial_cmp(&pool[b].total_mid)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| cmp_cheapest_fastest(&pool[a], &pool[b]))
+        });
 
     let fastest_sig = pool[fastest_idx].signature.clone();
     let fastest_transfers = pool[fastest_idx].transit_route.transfers;
@@ -2197,16 +2236,12 @@ pub fn compute_point_to_point_alternatives(
     let simplest_sig = pool[simplest_idx].signature.clone();
     let rail_only_sig = rail_only_idx.map(|i| pool[i].signature.clone());
 
+    let pool_dominated = compute_pareto_dominated_flags(&pool);
     let mut ordered_indices: Vec<usize> = (0..pool.len()).collect();
     ordered_indices.sort_by(|&a, &b| {
-        let sa = pool[a].total_mid + (pool[a].transit_route.transfers as f64) * 6.0;
-        let sb = pool[b].total_mid + (pool[b].transit_route.transfers as f64) * 6.0;
-        pool[a]
-            .fare
-            .total_low
-            .cmp(&pool[b].fare.total_low)
-            .then_with(|| pool[a].fare.total_high.cmp(&pool[b].fare.total_high))
-            .then_with(|| sa.partial_cmp(&sb).unwrap_or(Ordering::Equal))
+        pool_dominated[a]
+            .cmp(&pool_dominated[b])
+            .then_with(|| cmp_cheapest_fastest(&pool[a], &pool[b]))
     });
 
     let mut selected_indices = Vec::new();
@@ -2286,13 +2321,17 @@ pub fn compute_point_to_point_alternatives(
         apply_short_walk_ojol_option(&mut selected, period, use_integration);
     }
 
-    selected.sort_by(|a, b| {
-        a.fare
-            .total_low
-            .cmp(&b.fare.total_low)
-            .then_with(|| a.fare.total_high.cmp(&b.fare.total_high))
-            .then_with(|| a.total_mid.partial_cmp(&b.total_mid).unwrap_or(Ordering::Equal))
+    let selected_dominated = compute_pareto_dominated_flags(&selected);
+    let mut ranked: Vec<(bool, RouteOption)> = selected_dominated
+        .into_iter()
+        .zip(selected)
+        .collect();
+    ranked.sort_by(|(dom_a, a), (dom_b, b)| {
+        dom_a
+            .cmp(dom_b)
+            .then_with(|| cmp_cheapest_fastest(a, b))
     });
+    let selected: Vec<RouteOption> = ranked.into_iter().map(|(_, r)| r).collect();
 
     P2PAlternativesOutput {
         routes: selected,

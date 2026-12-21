@@ -1,4 +1,4 @@
-export type NewsCategory = "Info Layanan" | "Panduan" | "Berita Terkini";
+export type NewsCategory = "Info Layanan" | "Panduan";
 
 export interface TransitNewsItem {
   id: string;

@@ -177,19 +177,7 @@ export function CardGuideSection() {
                     </h3>
                   </div>
 
-                  {modeSupport ? (
-                    <SupportStatusPill level={modeSupport} />
-                  ) : (
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold border shrink-0 ${
-                        card.integrationBenefit
-                          ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-                          : "bg-hud-inset text-hud-ink border-hud-border"
-                      }`}
-                    >
-                      {card.integrationBenefit ? "Integrasi" : "Reguler"}
-                    </span>
-                  )}
+                  {modeSupport && <SupportStatusPill level={modeSupport} />}
                 </div>
 
                 {/* Issuers */}
@@ -277,7 +265,6 @@ export function CardGuideSection() {
                       {m.shortLabel}
                     </th>
                   ))}
-                  <th className="py-2.5 pl-3 font-bold text-center whitespace-nowrap">Integrasi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -309,19 +296,6 @@ export function CardGuideSection() {
                         </td>
                       );
                     })}
-                    <td className="py-2.5 pl-3 text-center whitespace-nowrap">
-                      {card.flatTjBenefit ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold">
-                          Integrasi + Flat Rp5rb
-                        </span>
-                      ) : card.integrationBenefit ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-sky-50 border border-sky-300 text-hud-cyan-deep font-bold">
-                          Ya (BCT/QR)
-                        </span>
-                      ) : (
-                        <span className="text-hud-muted font-semibold">Reguler</span>
-                      )}
-                    </td>
                   </tr>
                 ))}
               </tbody>

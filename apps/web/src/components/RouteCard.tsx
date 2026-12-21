@@ -9,6 +9,7 @@ import {
 } from "@/lib/format";
 import type {
   AccessMile,
+  ActiveCommunityAlert,
   RouteLeg,
   RouteOption,
   TransitRoute,
@@ -246,10 +247,17 @@ interface RouteCardProps {
   index: number;
   option: RouteOption;
   isSelected: boolean;
+  activeAlerts?: ActiveCommunityAlert[];
   onSelect: () => void;
 }
 
-export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProps) {
+export function RouteCard({
+  index,
+  option,
+  isSelected,
+  activeAlerts = [],
+  onSelect,
+}: RouteCardProps) {
   const { fare } = option;
   const fareText = formatRupiahRange(fare.total_low, fare.total_high);
   const transferLabel =
@@ -303,6 +311,13 @@ export function RouteCard({ index, option, isSelected, onSelect }: RouteCardProp
         directOjolLow={option.total_low}
         directOjolHigh={option.total_high}
       />
+
+      {activeAlerts.length > 0 && (
+        <div className="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs text-amber-950">
+          <strong>Info warga ({activeAlerts[0].report_count}x):</strong>{" "}
+          {activeAlerts[0].issue_label} — {activeAlerts[0].summary_id}
+        </div>
+      )}
     </article>
   );
 }

@@ -1,5 +1,6 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use routing_rs::ai::AiService;
 use routing_rs::api::{build_app, AppState};
 use routing_rs::fares::calculate_transit_legs_fare;
 use routing_rs::geocode::{search_local_places, GeocodeService};
@@ -8,6 +9,7 @@ use routing_rs::models::{
     GeoPointInput, LatLon, RecommendRequest, RouteLeg, StreetJobInput,
 };
 use routing_rs::recommend::compute_recommendations;
+use routing_rs::reports::ReportService;
 use routing_rs::router::{
     apply_short_walk_ojol_option, compute_point_to_point_alternatives,
     compute_shortest_paths_from, find_nearest_access_stops, has_optional_short_walk_access,
@@ -509,6 +511,8 @@ async fn test_curated_skybridge_and_http_endpoints() {
         index,
         street: StreetCacheService::new(),
         geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
     });
     let app = build_app(state);
 
@@ -638,6 +642,8 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         index,
         street: StreetCacheService::new(),
         geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
     });
     let app = build_app(state);
     let resp = app
@@ -909,6 +915,8 @@ async fn test_major_skybridge_and_jpo_connectors() {
         index,
         street: StreetCacheService::new(),
         geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
     });
     let app = build_app(state);
     let resp = app
@@ -1225,6 +1233,134 @@ fn test_routes_prioritize_cheapest_first() {
 }
 
 #[test]
+fn test_routes_prioritize_cheapest_and_fastest_before_slower_alternatives() {
+    let idx = load_index();
+
+    // 1. Dukuh Atas -> Blok M: Termurah (TJ_1) first, Tercepat (MRT_NS) second before slower TJ_1P
+    let da_bm = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Dukuh Atas".into()),
+            lat: -6.2008,
+            lon: 106.8228,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Blok M".into()),
+            lat: -6.2442,
+            lon: 106.8012,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        false,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(da_bm.routes.len() >= 2, "Expected >= 2 routes for Dukuh Atas -> Blok M");
+    assert!(
+        da_bm.routes[0].tags.iter().any(|t| t == "Termurah"),
+        "Expected routes[0] to carry 'Termurah', got {:?}",
+        da_bm.routes[0].tags
+    );
+    assert!(
+        da_bm.routes[1].total_mid < da_bm.routes[0].total_mid,
+        "Expected routes[1] ({}) to be strictly faster than routes[0] ({})",
+        da_bm.routes[1].total_mid,
+        da_bm.routes[0].total_mid
+    );
+    assert!(
+        da_bm.routes[1].tags.iter().any(|t| t == "Tercepat"),
+        "Expected routes[1] to carry 'Tercepat', got {:?}",
+        da_bm.routes[1].tags
+    );
+
+    // 2. Bekasi -> SCBD: Termurah first, strictly faster Pareto option second before slower same-fare duplicate
+    let bekasi_scbd = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Bekasi".into()),
+            lat: -6.2360,
+            lon: 106.9990,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("SCBD".into()),
+            lat: -6.2255,
+            lon: 106.8087,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        false,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(bekasi_scbd.routes.len() >= 2, "Expected >= 2 routes for Bekasi -> SCBD");
+    assert!(
+        bekasi_scbd.routes[0].tags.iter().any(|t| t == "Termurah"),
+        "Expected routes[0] to carry 'Termurah', got {:?}",
+        bekasi_scbd.routes[0].tags
+    );
+    assert!(
+        bekasi_scbd.routes[1].total_mid < bekasi_scbd.routes[0].total_mid,
+        "Expected routes[1] ({}) to be strictly faster than routes[0] ({})",
+        bekasi_scbd.routes[1].total_mid,
+        bekasi_scbd.routes[0].total_mid
+    );
+
+    // 3. Ciputat -> Kuningan: tie-break Tercepat to cheapest when total_mid ties
+    let ciputat_kun = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Ciputat".into()),
+            lat: -6.3118,
+            lon: 106.7475,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Kuningan".into()),
+            lat: -6.2248,
+            lon: 106.8331,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        false,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!ciputat_kun.routes.is_empty(), "Expected routes for Ciputat -> Kuningan");
+    assert!(
+        ciputat_kun.routes[0].tags.iter().any(|t| t == "Termurah"),
+        "Expected routes[0] to carry 'Termurah', got {:?}",
+        ciputat_kun.routes[0].tags
+    );
+    for r in ciputat_kun.routes.iter().skip(1) {
+        if r.total_mid == ciputat_kun.routes[0].total_mid
+            && r.fare.total_low > ciputat_kun.routes[0].fare.total_low
+        {
+            assert!(
+                !r.tags.iter().any(|t| t == "Tercepat"),
+                "More expensive route ({}) with same total_mid ({}) must not steal 'Tercepat' from cheapest route ({})",
+                r.signature,
+                r.total_mid,
+                ciputat_kun.routes[0].signature
+            );
+        }
+    }
+}
+
+#[test]
 fn test_mrt_setiabudi_to_palmerah_uses_mrt_not_long_walk() {
     let idx = load_index();
     let out = compute_point_to_point_alternatives(
@@ -1309,6 +1445,8 @@ async fn test_service_coverage_boundaries_krl_ends_vs_karawang() {
         index,
         street: StreetCacheService::new(),
         geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
     });
     let app = build_app(state);
 
@@ -1829,6 +1967,8 @@ async fn geocode_rejects_overlong_query() {
         index: idx,
         street: StreetCacheService::new(),
         geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
     });
     let app = build_app(state);
     let long_q = "a".repeat(125);
@@ -1851,6 +1991,8 @@ async fn network_serves_pregzipped_and_raw_geojson() {
         index: idx,
         street: StreetCacheService::new(),
         geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
     });
     let app = build_app(state);
 
@@ -1894,4 +2036,217 @@ async fn network_serves_pregzipped_and_raw_geojson() {
         .unwrap();
     let parsed_raw: serde_json::Value = serde_json::from_slice(&raw_bytes).unwrap();
     assert_eq!(parsed_raw["type"], "FeatureCollection");
+}
+
+#[tokio::test]
+async fn test_ai_plan_and_explain_endpoints_offline_fallback() {
+    let idx = load_index();
+    let state = Arc::new(AppState {
+        index: idx,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
+    });
+    let app = build_app(state);
+
+    // 1. Overlong prompt rejected with 400
+    let long_prompt = "a".repeat(250);
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/plan")
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::json!({ "prompt": long_prompt }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+
+    // 2. Route intent: "Dari Blok M ke Monas jam 9 pagi"
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/plan")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "prompt": "Dari Blok M ke Monas jam 9 pagi",
+                        "depart_time": "10:00",
+                        "day_type": "weekday"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(val["mode"], "route");
+    assert!(val["routes"].as_array().is_some_and(|a| !a.is_empty()));
+    assert!(val["summary"].as_str().is_some_and(|s| !s.is_empty()));
+
+    // 3. Explore intent: "Dari Blok M cari kafe dekat MRT budget 20 ribu"
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/plan")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "prompt": "Dari Blok M cari kafe dekat MRT budget 20 ribu",
+                        "depart_time": "14:00",
+                        "day_type": "weekday"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(val["mode"], "explore");
+    assert!(val["recommendations"].as_array().is_some_and(|a| !a.is_empty()));
+
+    // 4. Explain route endpoint
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/explain-route")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "origin_label": "Dukuh Atas",
+                        "dest_label": "Blok M",
+                        "period": "peak",
+                        "depart_time": "08:00",
+                        "routes": [
+                            { "signature": "TJ_1", "total_low": 40.0, "total_high": 43.0, "fare_low": 3500, "fare_high": 3500, "transfers": 0, "modes": ["tj"], "tags": ["Termurah"] },
+                            { "signature": "MRT_NS", "total_low": 26.0, "total_high": 27.0, "fare_low": 7000, "fare_high": 7000, "transfers": 0, "modes": ["mrt"], "tags": ["Tercepat"] }
+                        ]
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 64 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let sum = val["summary"].as_str().unwrap_or("");
+    assert!(sum.contains("Opsi 1") && sum.contains("Opsi 2"));
+}
+
+#[tokio::test]
+async fn test_geocode_typo_fallback_and_community_report_consensus() {
+    use axum::extract::ConnectInfo;
+    use std::net::SocketAddr;
+
+    let idx = load_index();
+    let state = Arc::new(AppState {
+        index: idx,
+        street: StreetCacheService::new(),
+        geocode: GeocodeService::new(),
+        ai: AiService::new_offline(),
+        reports: ReportService::new(),
+    });
+    let app = build_app(state);
+
+    // 1. Typo query "stasiun mgri" triggers rewrite fallback to Manggarai
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/geocode?q=stasiun+mgri&mode=full")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 256 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let results = val["results"].as_array().cloned().unwrap_or_default();
+    assert!(
+        results
+            .iter()
+            .any(|r| r["label"].as_str().unwrap_or("").to_lowercase().contains("manggarai")),
+        "Expected Manggarai via typo fallback for 'stasiun mgri', got: {results:?}"
+    );
+
+    // 2. Spam report rejected with 422
+    let spam_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/reports")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("10.1.0.99:1234".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::json!({ "text": "slot gacor promo murah https://spam.example" })
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(spam_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    // 3. Consensus requires 3 unique reporters
+    for ip in ["10.1.0.1:1234", "10.1.0.2:1234", "10.1.0.3:1234"] {
+        let rep_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/reports")
+                    .header("content-type", "application/json")
+                    .extension(ConnectInfo(ip.parse::<SocketAddr>().unwrap()))
+                    .body(Body::from(
+                        serde_json::json!({
+                            "text": "Koridor 1 arah Kota macet di sekitar Harmoni",
+                            "line_id_hint": "TJ_1"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(rep_resp.status(), StatusCode::OK);
+    }
+
+    let active_resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/reports/active")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(active_resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(active_resp.into_body(), 64 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let alerts = val["alerts"].as_array().cloned().unwrap_or_default();
+    assert!(
+        alerts
+            .iter()
+            .any(|a| a["line_id"] == "TJ_1" && a["report_count"] == 3),
+        "Expected active consensus alert for TJ_1 with 3 reports, got: {alerts:?}"
+    );
 }

@@ -1,6 +1,8 @@
+use routing_rs::ai::AiService;
 use routing_rs::api::{build_app, AppState};
 use routing_rs::geocode::GeocodeService;
 use routing_rs::graph::TransitIndex;
+use routing_rs::reports::ReportService;
 use routing_rs::street::StreetCacheService;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -29,18 +31,27 @@ async fn main() {
     tracing::info!("Memuat graf transit dari {}", data_dir.display());
     let index = TransitIndex::load_from_dir(&data_dir).expect("Gagal memuat data/build");
     let geocode = GeocodeService::new_with_data_dir(&data_dir);
+    let ai = AiService::new();
+    let reports = ReportService::new();
     tracing::info!(
-        "Graf siap: {} stops, {} lines, {} POIs, {} alamat FTS5",
+        "Graf siap: {} stops, {} lines, {} POIs, {} alamat FTS5, AI Gemini={}",
         index.stops.len(),
         index.lines.len(),
         index.pois.len(),
-        geocode.places_count()
+        geocode.places_count(),
+        if ai.is_configured() {
+            "aktif"
+        } else {
+            "fallback-lokal"
+        }
     );
 
     let state = Arc::new(AppState {
         index,
         street: StreetCacheService::new(),
         geocode,
+        ai,
+        reports,
     });
 
     let app = build_app(state);

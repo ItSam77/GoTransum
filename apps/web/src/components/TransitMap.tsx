@@ -33,6 +33,7 @@ interface TransitMapProps {
   focusedSegment?: MapFocusSegment | null;
   onMapReady?: () => void;
   onMapPick: (mode: "origin" | "dest", lat: number, lon: number) => void;
+  onCancelPick?: () => void;
   onCustomPinMoved: (which: "origin" | "dest", lat: number, lon: number) => void;
   onStopSelectAsPoint: (which: "origin" | "dest", pt: GeoPoint) => void;
 }
@@ -189,6 +190,7 @@ export default function TransitMap({
   focusedSegment = null,
   onMapReady,
   onMapPick,
+  onCancelPick,
   onCustomPinMoved,
   onStopSelectAsPoint,
 }: TransitMapProps) {
@@ -223,6 +225,7 @@ export default function TransitMap({
   const [styleReadySeq, setStyleReadySeq] = useState(0);
   const [basemapError, setBasemapError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [isPickDragging, setIsPickDragging] = useState(false);
 
   const layerCacheRef = useRef<Record<string, GeoJSON.FeatureCollection>>({});
   const abMarkersRef = useRef<{ origin?: maplibregl.Marker; dest?: maplibregl.Marker }>({});
@@ -296,8 +299,17 @@ export default function TransitMap({
 
       map.on("click", (ev) => {
         if (!pickModeRef.current) return;
+        if (typeof window !== "undefined" && window.innerWidth < 768) return;
         const mode = pickModeRef.current;
         onMapPickRef.current(mode, ev.lngLat.lat, ev.lngLat.lng);
+      });
+
+      map.on("movestart", () => {
+        if (pickModeRef.current) setIsPickDragging(true);
+      });
+
+      map.on("moveend", () => {
+        setIsPickDragging(false);
       });
     };
 
@@ -367,7 +379,18 @@ export default function TransitMap({
     const map = mapRef.current;
     if (!map) return;
     map.getCanvas().style.cursor = pickMode ? "crosshair" : "";
+    if (!pickMode) {
+      setIsPickDragging(false);
+    }
   }, [pickMode, styleReadySeq]);
+
+  const handleConfirmCenterPin = () => {
+    if (!pickMode) return;
+    const map = mapRef.current;
+    if (!map) return;
+    const center = map.getCenter();
+    onMapPickRef.current(pickMode, center.lat, center.lng);
+  };
 
   useEffect(() => {
     if (prevBasemapRef.current === null) {
@@ -988,14 +1011,114 @@ export default function TransitMap({
       <div ref={containerRef} className="w-full h-full" />
 
       {pickMode && (
-        <div
-          role="status"
-          className="fixed top-3 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto z-30 px-4 py-2 rounded-full bg-hud-navy text-hud-cyan-bright text-xs font-bold shadow-lg text-center"
-        >
-          {pickMode === "origin"
-            ? "Mode Pin Asal (A) aktif — klik titik alamat di peta (Esc untuk batal)"
-            : "Mode Pin Tujuan (B) aktif — klik titik alamat di peta (Esc untuk batal)"}
-        </div>
+        <>
+          {/* Desktop: click directly on map + Esc hint */}
+          <div
+            role="status"
+            className="hidden md:flex items-center gap-3 fixed top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-hud-navy text-hud-cyan-bright text-xs font-bold shadow-lg"
+          >
+            <span>
+              {pickMode === "origin"
+                ? "Mode Pin Asal (A) aktif — klik titik alamat di peta"
+                : "Mode Pin Tujuan (B) aktif — klik titik alamat di peta"}
+            </span>
+            <button
+              type="button"
+              onClick={() => onCancelPick?.()}
+              className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Batal (Esc)
+            </button>
+          </div>
+
+          {/* Mobile: top instruction pill (no Esc mention) */}
+          <div
+            role="status"
+            className="md:hidden fixed top-3 left-3 right-3 z-30 px-3.5 py-2 rounded-full bg-hud-navy text-white text-xs font-semibold shadow-lg flex items-center justify-center gap-2 text-center"
+          >
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                pickMode === "origin" ? "bg-[#38bdf8]" : "bg-rose-400"
+              }`}
+              aria-hidden="true"
+            />
+            <span>
+              {pickMode === "origin"
+                ? "Geser peta untuk arahkan pin Asal (A)"
+                : "Geser peta untuk arahkan pin Tujuan (B)"}
+            </span>
+          </div>
+
+          {/* Mobile: fixed center pinpoint crosshair */}
+          <div
+            aria-hidden="true"
+            className="md:hidden fixed inset-0 z-20 pointer-events-none"
+          >
+            <span
+              className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-900/35 ring-2 ring-white/90 transition-transform duration-150 ${
+                isPickDragging ? "scale-125 opacity-60" : "scale-100 opacity-100"
+              }`}
+            />
+            <div
+              className={`absolute top-1/2 left-1/2 -translate-x-1/2 transition-transform duration-150 ease-out drop-shadow-[0_6px_10px_rgba(15,23,42,0.3)] ${
+                isPickDragging
+                  ? "-translate-y-[calc(100%+10px)] scale-105"
+                  : "-translate-y-full scale-100"
+              }`}
+            >
+              <svg
+                width="40"
+                height="50"
+                viewBox="0 0 40 50"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M20 2C10.059 2 2 10.059 2 20c0 12.25 18 28 18 28s18-15.75 18-28C38 10.059 29.941 2 20 2Z"
+                  fill={pickMode === "origin" ? "#0369a1" : "#be123c"}
+                  stroke="#ffffff"
+                  strokeWidth="3"
+                />
+                <circle cx="20" cy="19.5" r="10.5" fill="#ffffff" />
+                <text
+                  x="20"
+                  y="24"
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontWeight="800"
+                  fill={pickMode === "origin" ? "#0369a1" : "#be123c"}
+                  fontFamily="system-ui, -apple-system, sans-serif"
+                >
+                  {pickMode === "origin" ? "A" : "B"}
+                </text>
+              </svg>
+            </div>
+          </div>
+
+          {/* Mobile: bottom confirm/cancel bar */}
+          <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)] px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <div className="flex items-center gap-2 max-w-lg mx-auto">
+              <button
+                type="button"
+                onClick={() => onCancelPick?.()}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer shrink-0 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCenterPin}
+                className={`flex-1 py-2.5 px-4 rounded-xl text-white text-xs font-bold shadow-sm cursor-pointer transition-colors ${
+                  pickMode === "origin"
+                    ? "bg-[#0369a1] hover:bg-[#075985]"
+                    : "bg-rose-700 hover:bg-rose-800"
+                }`}
+              >
+                {pickMode === "origin" ? "Pilih Asal (A)" : "Pilih Tujuan (B)"}
+              </button>
+            </div>
+          </div>
+        </>
       )}
 
       {(streetLoading || streetError) && !pickMode && !boundaryWarning && (
@@ -1023,7 +1146,11 @@ export default function TransitMap({
       {boundaryWarning && (
         <div
           role="alert"
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:max-w-lg z-30 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-400 text-amber-950 text-xs font-semibold shadow-lg text-center"
+          className={`fixed ${
+            pickMode
+              ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
+          } md:bottom-4 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:right-auto md:max-w-lg z-30 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-400 text-amber-950 text-xs font-semibold shadow-lg text-center`}
         >
           {boundaryWarning}
         </div>

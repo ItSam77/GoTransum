@@ -179,16 +179,19 @@ export function RouteComposer({
               type="button"
               onClick={() => setIsMobileEditing(true)}
               aria-label="Ubah alamat asal dan tujuan"
-              className="flex-1 min-w-0 rounded-xl bg-hud-inset border border-hud-border px-2.5 py-1.5 text-left space-y-0.5 hover:border-hud-cyan cursor-pointer transition-colors"
+              className="flex-1 min-w-0 rounded-xl bg-hud-inset border border-hud-border px-2.5 py-1.5 flex items-center justify-between gap-2 text-left hover:border-hud-cyan cursor-pointer transition-colors"
             >
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-hud-cyan shrink-0" aria-hidden="true" />
-                <span className="text-xs font-bold text-hud-ink truncate">{origin.label}</span>
+              <div className="min-w-0 space-y-0.5 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-hud-cyan shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-bold text-hud-ink truncate">{origin.label}</span>
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-rose-600 shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-bold text-hud-ink truncate">{dest.label}</span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-rose-600 shrink-0" aria-hidden="true" />
-                <span className="text-xs font-bold text-hud-ink truncate">{dest.label}</span>
-              </div>
+              <Pencil className="w-3.5 h-3.5 text-hud-muted shrink-0" aria-hidden="true" />
             </button>
 
             <button
@@ -199,16 +202,6 @@ export function RouteComposer({
               className="p-2 rounded-xl border border-hud-border bg-hud-inset text-hud-muted hover:text-hud-cyan hover:border-hud-cyan shrink-0 cursor-pointer"
             >
               <ArrowUpDown className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsMobileEditing(true)}
-              aria-label="Ubah asal atau tujuan"
-              title="Ubah alamat asal atau tujuan"
-              className="p-2 rounded-xl border border-hud-border bg-hud-inset text-hud-ink hover:border-hud-cyan shrink-0 cursor-pointer"
-            >
-              <Pencil className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 

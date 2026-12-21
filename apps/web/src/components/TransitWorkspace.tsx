@@ -10,13 +10,21 @@ import {
   List,
   Map as MapIcon,
   PanelLeftOpen,
-  Pencil,
   Search,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
-import { fetchMeta, fetchReverse, fetchRoutes, fetchStreetBatch } from "@/lib/api";
+import {
+  fetchActiveCommunityAlerts,
+  fetchAiExplainRoute,
+  fetchMeta,
+  fetchReverse,
+  fetchRoutes,
+  fetchStreetBatch,
+} from "@/lib/api";
 import { getJakartaNow } from "@/lib/format";
 import type {
+  ActiveCommunityAlert,
   GeoPoint,
   MapFocusSegment,
   MetaResponse,
@@ -114,9 +122,12 @@ export function TransitWorkspace() {
   const [boundaryWarning, setBoundaryWarning] = useState<string | null>(null);
 
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
+  const [routeInsight, setRouteInsight] = useState<string | null>(null);
+  const [communityAlerts, setCommunityAlerts] = useState<ActiveCommunityAlert[]>([]);
 
   const routeAbortRef = useRef<AbortController | null>(null);
   const streetAbortRef = useRef<AbortController | null>(null);
+  const insightAbortRef = useRef<AbortController | null>(null);
   const detailOpenRef = useRef(detailOpen);
   detailOpenRef.current = detailOpen;
 
@@ -145,6 +156,10 @@ export function TransitWorkspace() {
 
     fetchMeta()
       .then((m) => setMeta(m))
+      .catch(() => {});
+
+    fetchActiveCommunityAlerts()
+      .then((res) => setCommunityAlerts(res.alerts))
       .catch(() => {});
 
     let alreadyLoaded = fromLandingParam;
@@ -248,6 +263,45 @@ export function TransitWorkspace() {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
   }, [clockSynced, origin, dest, departTime, dayType, useIntegration, preferOjolShortWalk]);
+
+  useEffect(() => {
+    insightAbortRef.current?.abort();
+    if (!routeResp || routeResp.routes.length < 2 || !origin || !dest) {
+      setRouteInsight(null);
+      return;
+    }
+    const controller = new AbortController();
+    insightAbortRef.current = controller;
+    setRouteInsight(null);
+    fetchAiExplainRoute(
+      {
+        origin_label: origin.label,
+        dest_label: dest.label,
+        period: routeResp.period,
+        depart_time: routeResp.depart_time,
+        routes: routeResp.routes.slice(0, 4).map((r) => ({
+          signature: r.signature,
+          total_low: r.total_low,
+          total_high: r.total_high,
+          fare_low: r.fare.total_low,
+          fare_high: r.fare.total_high,
+          transfers: r.transit_route.transfers,
+          modes: r.transit_route.legs
+            .filter((l) => l.kind === "ride" && l.mode)
+            .map((l) => l.mode as string),
+          tags: r.tags,
+        })),
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (!controller.signal.aborted && res.summary) {
+          setRouteInsight(res.summary);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [routeResp, origin, dest]);
 
   const activeRoute: RouteOption | null = useMemo(() => {
     if (!routeResp || routeResp.routes.length === 0) return null;
@@ -457,6 +511,7 @@ export function TransitWorkspace() {
           detailOpen={showDetailSheet}
           focusedSegment={showDetailSheet ? focusedSegment : null}
           onMapReady={() => setMapReady(true)}
+          onCancelPick={() => setPickMode(null)}
           onMapPick={(mode, lat, lon) => {
             const accepted = setPointWithReverse(mode, lat, lon);
             if (!accepted) return;
@@ -753,27 +808,40 @@ export function TransitWorkspace() {
                 )}
 
                 <div className="order-1 md:order-4 space-y-2">
-                  {routeResp.routes.map((opt, idx) => (
-                    <RouteCard
-                      key={opt.signature + idx}
-                      index={idx}
-                      option={opt}
-                      isSelected={idx === selectedRouteIdx}
-                      onSelect={() => {
-                        const isDesktop =
-                          typeof window !== "undefined" && window.innerWidth >= 768;
-                        if (isDesktop && idx !== selectedRouteIdx) {
-                          setSelectedRouteIdx(idx);
-                          return;
-                        }
-                        setSelectedRouteIdx(idx);
-                        setDetailOpen(true);
-                      }}
-                    />
-                  ))}
+                  {routeResp.routes.map((opt, idx) => {
+                    const matchedAlerts = communityAlerts.filter((al) =>
+                      opt.transit_route.lines_used.includes(al.line_id)
+                    );
+                    return (
+                      <RouteCard
+                        key={opt.signature + idx}
+                        index={idx}
+                        option={opt}
+                        isSelected={idx === selectedRouteIdx}
+                        activeAlerts={matchedAlerts}
+                        onSelect={() => {
+                          if (idx !== selectedRouteIdx) {
+                            setSelectedRouteIdx(idx);
+                            return;
+                          }
+                          setDetailOpen(true);
+                        }}
+                      />
+                    );
+                  })}
                 </div>
 
-                <div className="order-4 md:order-3 rounded-xl bg-amber-50/90 border border-dashed border-amber-400 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 leading-snug">
+                {routeInsight && (
+                  <div className="order-3 rounded-xl bg-sky-50/90 border border-sky-200 px-3 py-2 flex items-start gap-2 text-xs text-slate-800 leading-snug">
+                    <Sparkles className="w-3.5 h-3.5 text-hud-cyan shrink-0 mt-0.5" aria-hidden="true" />
+                    <div>
+                      <strong className="text-hud-navy mr-1">Ringkasan Pilihan:</strong>
+                      <span>{routeInsight}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="order-4 md:order-5 rounded-xl bg-amber-50/90 border border-dashed border-amber-400 px-3 py-2 flex items-start gap-2 text-xs text-amber-950 leading-snug">
                   <Info className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
                     Jam &amp; durasi di atas hanyalah <strong>estimasi</strong>, bukan waktu pasti —
@@ -810,7 +878,7 @@ export function TransitWorkspace() {
           aria-label="Navigasi bawah peta mobile"
           className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)] pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="grid grid-cols-4 items-center max-w-lg mx-auto px-2 h-[56px] gap-1">
+          <div className="grid grid-cols-3 items-center max-w-lg mx-auto px-2 h-[56px] gap-1">
             <Link
               href="/"
               className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none text-hud-muted hover:text-hud-navy transition-colors"
@@ -828,7 +896,7 @@ export function TransitWorkspace() {
                 setMobileEditing(false);
               }}
               className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
-                showPanel && mobileView === "list" && !mobileEditing
+                showPanel && mobileView === "list"
                   ? "bg-hud-cyan-tint text-hud-cyan-deep"
                   : "text-hud-muted hover:text-hud-navy"
               }`}
@@ -853,24 +921,6 @@ export function TransitWorkspace() {
             >
               <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate max-w-full">Peta</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setManualComposerOpen(true);
-                setHudExpanded(true);
-                setMobileView("list");
-                setMobileEditing(true);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
-                showPanel && mobileView === "list" && mobileEditing
-                  ? "bg-hud-cyan-tint text-hud-cyan-deep"
-                  : "text-hud-muted hover:text-hud-navy"
-              }`}
-            >
-              <Pencil className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full">Ubah</span>
             </button>
           </div>
         </nav>

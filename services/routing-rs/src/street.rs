@@ -319,15 +319,87 @@ impl StreetCacheService {
                 from.lon, from.lat, to.lon, to.lat
             ),
         ];
+        let mut toll_fallback: Option<CachedStreetSegment> = None;
         for url in urls {
-            if let Some(res) = self
-                .query_osrm_route(&url, "ojol", straight_m, "osrm_car", from, to)
+            if let Some((res, has_toll)) = self
+                .query_osrm_route_inner(&url, "ojol", straight_m, "osrm_car", from, to)
                 .await
             {
-                return Some(res);
+                if !has_toll {
+                    return Some(res);
+                }
+                if toll_fallback.is_none() {
+                    toll_fallback = Some(res);
+                }
             }
         }
-        None
+        if let Some(moto) = self.query_valhalla_motorcycle(from, to, straight_m).await {
+            return Some(moto);
+        }
+        toll_fallback
+    }
+
+    async fn query_valhalla_motorcycle(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        straight_m: f64,
+    ) -> Option<CachedStreetSegment> {
+        let payload = serde_json::json!({
+            "locations": [
+                { "lat": from.lat, "lon": from.lon },
+                { "lat": to.lat, "lon": to.lon }
+            ],
+            "costing": "motorcycle",
+            "costing_options": {
+                "motorcycle": {
+                    "use_highways": 0.0,
+                    "use_tolls": 0.0,
+                    "use_ferry": 0.0
+                }
+            },
+            "directions_options": { "units": "kilometers", "language": "id-ID" }
+        });
+
+        let resp = self
+            .client
+            .post("https://valhalla1.openstreetmap.de/route")
+            .json(&payload)
+            .timeout(Duration::from_millis(4500))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let data: ValhallaResp = resp.json().await.ok()?;
+        let trip = data.trip?;
+        let leg = trip.legs.into_iter().next()?;
+        let raw_lat_lon = decode_polyline6(&leg.shape, 1e6);
+        let distance_m = (trip.summary.length * 1000.0).round() as u32;
+        if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
+            return None;
+        }
+        let anchored = anchor_endpoints(raw_lat_lon, from, to);
+
+        let mut flat_names = Vec::new();
+        for m in leg.maneuvers {
+            flat_names.extend(m.street_names);
+        }
+        let street_names = normalize_street_names(flat_names);
+        let duration_min = if trip.summary.time > 0.0 {
+            ((trip.summary.time / 60.0).round()).max(2.0)
+        } else {
+            (((distance_m as f64 / 1000.0 / 18.0) * 60.0).round()).max(3.0)
+        };
+
+        Some(CachedStreetSegment {
+            geometry: to_geojson_coords(&anchored),
+            distance_m,
+            duration_min,
+            street_names,
+            source: "valhalla_motorcycle".to_string(),
+        })
     }
 
     async fn query_valhalla_pedestrian(
@@ -421,6 +493,20 @@ impl StreetCacheService {
         from: &LatLon,
         to: &LatLon,
     ) -> Option<CachedStreetSegment> {
+        self.query_osrm_route_inner(url, profile, straight_m, source, from, to)
+            .await
+            .map(|(seg, _)| seg)
+    }
+
+    async fn query_osrm_route_inner(
+        &self,
+        url: &str,
+        profile: &str,
+        straight_m: f64,
+        source: &str,
+        from: &LatLon,
+        to: &LatLon,
+    ) -> Option<(CachedStreetSegment, bool)> {
         let resp = self
             .client
             .get(url)
@@ -465,6 +551,7 @@ impl StreetCacheService {
                 }
             }
         }
+        let has_toll = contains_toll_road_name(&step_names);
         let street_names = normalize_street_names(step_names);
         let duration_min = if profile == "walk" {
             (((distance_m as f64 / 70.0) * 10.0).round() / 10.0).max(1.0)
@@ -474,13 +561,16 @@ impl StreetCacheService {
             (((distance_m as f64 / 1000.0 / 18.0) * 60.0).round()).max(3.0)
         };
 
-        Some(CachedStreetSegment {
-            geometry: to_geojson_coords(&anchored),
-            distance_m,
-            duration_min,
-            street_names,
-            source: source.to_string(),
-        })
+        Some((
+            CachedStreetSegment {
+                geometry: to_geojson_coords(&anchored),
+                distance_m,
+                duration_min,
+                street_names,
+                source: source.to_string(),
+            },
+            has_toll,
+        ))
     }
 }
 
@@ -540,6 +630,17 @@ pub fn decode_polyline6(encoded: &str, precision: f64) -> Vec<[f64; 2]> {
         coords.push([lat as f64 / precision, lon as f64 / precision]);
     }
     coords
+}
+
+fn contains_toll_road_name(names: &[String]) -> bool {
+    names.iter().any(|raw| {
+        let lower = raw.trim().to_lowercase();
+        lower == "tol"
+            || lower.contains("jalan tol")
+            || lower.starts_with("tol ")
+            || lower.contains(" tol ")
+            || lower.ends_with(" tol")
+    })
 }
 
 fn normalize_street_names(raw: Vec<String>) -> Vec<String> {
@@ -663,6 +764,8 @@ struct ValhallaTrip {
 struct ValhallaSummary {
     #[serde(default)]
     length: f64,
+    #[serde(default)]
+    time: f64,
 }
 
 #[derive(Deserialize)]
@@ -677,4 +780,25 @@ struct ValhallaLeg {
 struct ValhallaManeuver {
     #[serde(default)]
     street_names: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::contains_toll_road_name;
+
+    #[test]
+    fn detects_indonesian_toll_road_names_without_false_positives() {
+        assert!(contains_toll_road_name(&[
+            "Jalan Tol Serpong–Cinere".to_string()
+        ]));
+        assert!(contains_toll_road_name(&["Tol Dalam Kota".to_string()]));
+        assert!(contains_toll_road_name(&["Akses Tol Cikupa".to_string()]));
+        assert!(contains_toll_road_name(&["Gerbang Tol".to_string()]));
+
+        assert!(!contains_toll_road_name(&[
+            "Jalan Pajajaran Raya".to_string(),
+            "Jalan Otista Raya".to_string(),
+        ]));
+        assert!(!contains_toll_road_name(&["Jalan Botol".to_string()]));
+    }
 }
