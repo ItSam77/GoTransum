@@ -5,7 +5,7 @@ use crate::models::{
     RecommendRequest, RecommendResponse, RecommendationItem, ScoreBreakdown, TransitRoute,
 };
 use crate::router::{
-    check_return_transit, compute_shortest_paths_from, find_nearest_access_stops,
+    compute_shortest_paths_from, find_nearest_access_stops,
     format_mode_label, format_route_description, infer_period_for_day, time_to_minutes,
     SearchOptions,
 };
@@ -346,15 +346,8 @@ pub fn compute_recommendations(index: &TransitIndex, req: &RecommendRequest) -> 
                     &req.depart_time,
                     day_type,
                 );
-                let ret_check = check_return_transit(
-                    &combined_route,
-                    index,
-                    &req.depart_time,
-                    90,
-                    day_type,
-                );
 
-                if req.hide_closed && (scored.open_status == "closed" || !ret_check.ok) {
+                if req.hide_closed && scored.open_status == "closed" {
                     continue;
                 }
 
@@ -430,7 +423,6 @@ pub fn compute_recommendations(index: &TransitIndex, req: &RecommendRequest) -> 
                         open_status: scored.open_status,
                         arr_hhmm: scored.arr_hhmm,
                         breakdown: scored.breakdown,
-                        return_check: ret_check,
                         fare,
                         route_text,
                     });

@@ -254,7 +254,7 @@ export function NewsSection() {
                 href="/peta?fromLanding=1"
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-hud-cyan hover:bg-hud-cyan-deep text-white text-xs font-bold transition-colors"
               >
-                <span>Coba di Peta GoTransit</span>
+                <span>Coba di Peta GoTransum</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>

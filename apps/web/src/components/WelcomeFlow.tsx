@@ -50,7 +50,7 @@ export function PreloaderOverlay({ visible, stopsCount }: PreloaderOverlayProps)
           <div className="flex items-center gap-2.5">
             <GoTransitMark className="w-9 h-9 shrink-0" />
             <div className="font-display text-2xl font-bold tracking-tight text-hud-navy">
-              GoTransit
+              GoTransum
             </div>
           </div>
           <p className="text-xs font-medium text-hud-muted tabular-nums">
@@ -116,7 +116,7 @@ export function WelcomeModal({
         if (!inBbox) {
           setLocating(false);
           setGpsError(
-            "Lokasi GPS kamu berada di luar jangkauan GoTransit (batas hanya sampai ujung KRL: Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang)."
+            "Lokasi GPS kamu berada di luar jangkauan GoTransum (batas hanya sampai ujung KRL: Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang)."
           );
           return;
         }
@@ -156,7 +156,7 @@ export function WelcomeModal({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <GoTransitMark className="w-7 h-7 shrink-0" />
-            <span className="font-display text-base font-bold text-hud-navy">GoTransit</span>
+            <span className="font-display text-base font-bold text-hud-navy">GoTransum</span>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5">
@@ -174,7 +174,7 @@ export function WelcomeModal({
 
             <Link
               href="/"
-              title="Kembali ke Beranda & Berita GoTransit"
+              title="Kembali ke Beranda & Berita GoTransum"
               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors"
             >
               <Home className="w-3.5 h-3.5" aria-hidden="true" />
@@ -199,7 +199,7 @@ export function WelcomeModal({
                 id="welcome-modal-title"
                 className="font-display text-xl font-bold text-hud-navy leading-snug"
               >
-                Hai, selamat datang di GoTransit
+                Hai, selamat datang di GoTransum
               </h2>
               <p className="text-sm text-hud-muted">Mau ke mana sekarang?</p>
             </div>

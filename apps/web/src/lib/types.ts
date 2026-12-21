@@ -137,12 +137,6 @@ export interface FareBreakdown {
   has_estimated_fare: boolean;
 }
 
-export interface ReturnTransitCheck {
-  ok: boolean;
-  return_time_str: string;
-  closed_lines: string[];
-}
-
 export interface RouteOption {
   signature: string;
   profile: string;
@@ -160,7 +154,6 @@ export interface RouteOption {
   summary_text: string;
   tags: string[];
   fare: FareBreakdown;
-  return_check: ReturnTransitCheck;
 }
 
 export interface RouteResponse {
@@ -245,7 +238,6 @@ export interface RecommendationItem {
     penalti_estimasi: number;
     bonus_data_lengkap: number;
   };
-  return_check: ReturnTransitCheck;
   fare: FareBreakdown;
   route_text: string;
 }
@@ -278,19 +270,34 @@ export interface MapFocusSegment {
 }
 
 export interface ParsedTripIntent {
-  intent_type: "route" | "explore";
+  intent_type: "route" | "explore" | "qa";
   origin_query?: string | null;
   dest_query?: string | null;
+  search_query?: string | null;
   category?: string | null;
   budget_idr?: number | null;
   depart_time?: string | null;
   day_type?: string | null;
-  return_before?: string | null;
   prefer_modes: string[];
 }
 
+export interface NearbyPlaceItem {
+  id: string;
+  name: string;
+  sublabel: string;
+  lat: number;
+  lon: number;
+  distance_m: number;
+  walk_min: number;
+}
+
+export interface SuggestedLink {
+  label: string;
+  href: string;
+}
+
 export interface AiPlanResponse {
-  mode: "route" | "explore" | "needs_location";
+  mode: "route" | "explore" | "answer" | "needs_location";
   used_ai: boolean;
   parsed: ParsedTripIntent;
   budget_matched?: boolean | null;
@@ -299,6 +306,8 @@ export interface AiPlanResponse {
   dest?: GeoPoint | null;
   routes: RouteOption[];
   recommendations: RecommendationItem[];
+  nearby_places?: NearbyPlaceItem[];
+  suggested_links?: SuggestedLink[];
   summary: string;
   latency_ms: number;
 }

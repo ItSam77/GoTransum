@@ -584,6 +584,26 @@ async fn post_ai_plan(
         .ai
         .parse_trip_intent(prompt, &req.depart_time, &req.day_type)
         .await;
+
+    if parsed.intent_type == "qa" {
+        let (answer, suggested_links, used_ai_qa) = state.ai.answer_app_question(prompt).await;
+        let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+        return Ok(Json(json!({
+            "mode": "answer",
+            "used_ai": used_ai_parse || used_ai_qa,
+            "parsed": parsed,
+            "message": answer,
+            "origin": null,
+            "dest": null,
+            "routes": [],
+            "recommendations": [],
+            "nearby_places": [],
+            "suggested_links": suggested_links,
+            "summary": answer,
+            "latency_ms": latency_ms
+        })));
+    }
+
     let depart_time = parsed
         .depart_time
         .clone()
@@ -690,14 +710,75 @@ async fn post_ai_plan(
                 "dest": dst,
                 "routes": out.routes,
                 "recommendations": [],
+                "nearby_places": [],
+                "suggested_links": [],
                 "summary": summary,
                 "latency_ms": latency_ms
             })));
         }
     }
 
-    if let Some(ref orig) = origin {
-        if parsed.intent_type == "explore" || (dest.is_none() && parsed.category.is_some()) {
+    if parsed.intent_type == "explore"
+        || (dest.is_none() && (parsed.category.is_some() || parsed.search_query.is_some()))
+    {
+        let orig = origin.clone().unwrap_or_else(|| GeoPointInput {
+            label: Some("Pusat Jakarta (Dukuh Atas)".to_string()),
+            lat: -6.2008,
+            lon: 106.8228,
+            stop_id: None,
+        });
+        if let Some(ref sq) = parsed.search_query {
+            let st = Arc::clone(&state);
+            let sq_c = sq.clone();
+            let olat = orig.lat;
+            let olon = orig.lon;
+            let near_hits = tokio::task::spawn_blocking(move || {
+                st.geocode
+                    .search_places_near(&sq_c, &st.index, olat, olon, 6)
+            })
+            .await
+            .unwrap_or_default();
+
+            if !near_hits.is_empty() {
+                let nearby_places: Vec<serde_json::Value> = near_hits
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (p, dist_m))| {
+                        let walk_min = ((dist_m as f64 / 70.0).ceil() as u32).max(1);
+                        json!({
+                            "id": format!("near-{i}"),
+                            "name": p.label,
+                            "sublabel": p.sublabel,
+                            "lat": p.lat,
+                            "lon": p.lon,
+                            "distance_m": dist_m,
+                            "walk_min": walk_min
+                        })
+                    })
+                    .collect();
+                let count = nearby_places.len();
+                let orig_lbl = orig.label.as_deref().unwrap_or("lokasi tersebut");
+                let summary = format!(
+                    "Ditemukan {count} lokasi \"{sq}\" di sekitar {orig_lbl}. Pilih salah satu untuk dijadikan tujuan (B) di peta."
+                );
+                let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+                return Ok(Json(json!({
+                    "mode": "explore",
+                    "used_ai": used_ai_parse,
+                    "parsed": parsed,
+                    "message": summary,
+                    "origin": orig,
+                    "dest": null,
+                    "routes": [],
+                    "recommendations": [],
+                    "nearby_places": nearby_places,
+                    "suggested_links": [],
+                    "summary": summary,
+                    "latency_ms": latency_ms
+                })));
+            }
+        }
+        {
             let category = parsed
                 .category
                 .clone()
@@ -706,7 +787,7 @@ async fn post_ai_plan(
                 origin: orig.clone(),
                 category: category.clone(),
                 tier: "all".to_string(),
-                search: String::new(),
+                search: parsed.search_query.clone().unwrap_or_default(),
                 hide_closed: true,
                 depart_time: depart_time.clone(),
                 day_type: day_type.clone(),
@@ -753,13 +834,21 @@ async fn post_ai_plan(
             rec_resp.recommendations.truncate(6);
 
             let count = rec_resp.recommendations.len();
+            let cat_label = if category == "all" {
+                "tempat".to_string()
+            } else {
+                category.replace('_', " ")
+            };
             let summary = if count == 0 {
-                "Belum ditemukan tempat yang cocok pada jam tersebut. Coba ubah kategori atau jam berangkat.".to_string()
+                "Belum ditemukan tempat yang cocok. Coba kata kunci atau kategori lain.".to_string()
+            } else if let Some(ref oq) = parsed.origin_query {
+                let area = orig.label.as_deref().unwrap_or(oq.as_str());
+                format!(
+                    "Ditemukan {count} rekomendasi {cat_label} di sekitar {area}. Pilih salah satu untuk dijadikan tujuan (B) di peta."
+                )
             } else {
                 format!(
-                    "Ditemukan {count} rekomendasi {} dari {} yang dapat dijangkau dengan transportasi umum.",
-                    category.replace('_', " "),
-                    orig.label.as_deref().unwrap_or("lokasi awal")
+                    "Berikut {count} rekomendasi {cat_label} yang mudah dijangkau transportasi umum. Pilih salah satu untuk dijadikan tujuan (B) di peta."
                 )
             };
             let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
@@ -772,23 +861,27 @@ async fn post_ai_plan(
                 "dest": null,
                 "routes": [],
                 "recommendations": rec_resp.recommendations,
+                "nearby_places": [],
+                "suggested_links": [],
                 "summary": summary,
                 "latency_ms": latency_ms
             })));
         }
     }
 
+    let (answer, suggested_links, used_ai_qa) = state.ai.answer_app_question(prompt).await;
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
     Ok(Json(json!({
-        "mode": "needs_location",
-        "used_ai": used_ai_parse,
+        "mode": "answer",
+        "used_ai": used_ai_parse || used_ai_qa,
         "parsed": parsed,
-        "message": "Sebutkan titik asal dan tujuan yang lebih spesifik di Jabodetabek (contoh: \"Dari Pamulang ke Grand Indonesia jam 9 pagi\" atau \"Dari Blok M cari kafe dekat MRT budget 20 ribu\").",
+        "message": answer,
         "origin": origin,
         "dest": dest,
         "routes": [],
         "recommendations": [],
-        "summary": "",
+        "suggested_links": suggested_links,
+        "summary": answer,
         "latency_ms": latency_ms
     })))
 }

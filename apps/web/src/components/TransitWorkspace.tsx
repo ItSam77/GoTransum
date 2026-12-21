@@ -418,7 +418,7 @@ export function TransitWorkspace() {
         lat >= -6.68 && lat <= -5.98 && lon >= 106.18 && lon <= 107.24;
       if (!inBbox) {
         setBoundaryWarning(
-          "Lokasi di luar jangkauan layanan GoTransit. Batas akses hanya sampai ujung KRL & Jabodetabek (Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang)."
+          "Lokasi di luar jangkauan layanan GoTransum. Batas akses hanya sampai ujung KRL & Jabodetabek (Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang)."
         );
         return false;
       }
@@ -496,7 +496,7 @@ export function TransitWorkspace() {
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-hud-ground">
       {/* Full-Bleed Vector Map Canvas (always mounted) */}
-      <main aria-label="Peta interaktif jaringan transit GoTransit" className="fixed inset-0 w-screen h-dvh">
+      <main aria-label="Peta interaktif jaringan transit GoTransum" className="fixed inset-0 w-screen h-dvh">
         <TransitMap
           origin={origin}
           dest={dest}
@@ -596,7 +596,7 @@ export function TransitWorkspace() {
         <div className="hidden md:flex fixed top-3 left-3 w-[448px] z-20 items-center gap-2">
           <Link
             href="/"
-            title="Kembali ke Beranda & Berita GoTransit"
+            title="Kembali ke Beranda & Berita GoTransum"
             aria-label="Kembali ke Beranda"
             className="maps-surface rounded-full p-2.5 text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep transition-colors shrink-0"
           >
@@ -610,7 +610,7 @@ export function TransitWorkspace() {
           >
             <GoTransitMark className="w-6 h-6 shrink-0" />
             <span className="text-xs sm:text-[0.8125rem] font-semibold text-hud-muted truncate flex-1">
-              Mau ke mana? Cari di GoTransit...
+              Mau ke mana? Cari di GoTransum...
             </span>
             <Search className="w-4 h-4 text-hud-cyan shrink-0" aria-hidden="true" />
           </button>
@@ -646,7 +646,7 @@ export function TransitWorkspace() {
       {/* Directions & Recommendations: Separated Top Bar + Bottom Route Sheet on Mobile, Left Dock on Desktop */}
       {showPanel && !pickMode && !showDetailSheet && (
         <aside
-          aria-label="Panel navigasi dan rekomendasi rute GoTransit"
+          aria-label="Panel navigasi dan rekomendasi rute GoTransum"
           className={`fixed inset-0 pointer-events-none z-[25] md:inset-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 md:z-20 md:flex-col md:gap-2.5 ${
             mobileView === "list" || mobileEditing ? "flex" : "hidden"
           } ${hudExpanded ? "md:flex" : "md:hidden"}`}

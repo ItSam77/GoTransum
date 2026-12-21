@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { fetchMeta } from "@/lib/api";
 import type { GeoPoint, MetaResponse } from "@/lib/types";
-import { AiTripPlanner } from "./AiTripPlanner";
 import { LocationInput } from "./LocationInput";
 import { SiteShell } from "./SiteShell";
 import { GoTransitMark, PreloaderOverlay } from "./WelcomeFlow";
@@ -154,7 +153,6 @@ export function LandingPage() {
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [showPreloader, setShowPreloader] = useState(true);
   const [selectedDest, setSelectedDest] = useState<GeoPoint | null>(null);
-  const [heroSearchTab, setHeroSearchTab] = useState<"search" | "ai">("search");
   const [factIndex, setFactIndex] = useState(0);
   const [isFactVisible, setIsFactVisible] = useState(true);
 
@@ -240,7 +238,7 @@ export function LandingPage() {
               <div className="md:hidden flex items-center gap-2">
                 <GoTransitMark className="w-7 h-7" />
                 <span className="font-display text-base font-bold text-[#111c33] tracking-tight">
-                  GoTransit
+                  GoTransum
                 </span>
               </div>
 
@@ -257,96 +255,59 @@ export function LandingPage() {
               {/* Primary Search Surface */}
               <div className="rounded-2xl bg-white border border-[#cbd9e8] shadow-[0_14px_34px_-16px_rgba(17,28,51,0.14)] p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div
-                    role="tablist"
-                    aria-label="Mode pencarian rute"
-                    className="inline-flex items-center rounded-xl bg-[#eef5fb] p-1 border border-[#d8e5f2]"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={heroSearchTab === "search"}
-                      onClick={() => setHeroSearchTab("search")}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        heroSearchTab === "search"
-                          ? "bg-white text-[#111c33] shadow-xs"
-                          : "text-[#42546e] hover:text-[#111c33]"
-                      }`}
-                    >
-                      Cari Tujuan
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={heroSearchTab === "ai"}
-                      onClick={() => setHeroSearchTab("ai")}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                        heroSearchTab === "ai"
-                          ? "bg-white text-[#0369a1] shadow-xs"
-                          : "text-[#42546e] hover:text-[#111c33]"
-                      }`}
-                    >
-                      Tanya Rute AI
-                    </button>
-                  </div>
+                  <span className="text-sm font-bold text-[#111c33]">
+                    Mau ke mana sekarang?
+                  </span>
                   <span className="text-xs font-medium text-[#42546e]">
-                    {heroSearchTab === "search"
-                      ? "Pilih tujuan lalu masuk ke peta"
-                      : "Ketik bebas dalam Bahasa Indonesia"}
+                    Pilih tujuan lalu masuk ke peta
                   </span>
                 </div>
 
-                {heroSearchTab === "ai" ? (
-                  <AiTripPlanner />
-                ) : (
-                  <>
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                      <div className="flex-1 min-w-0">
-                        <LocationInput
-                          roleType="dest"
-                          variant="hero"
-                          hidePinButton
-                          value={selectedDest}
-                          placeholder="Ketik tujuan: Monas, Blok M, Stasiun Sudirman..."
-                          isPinArmed={false}
-                          onSelectPoint={(pt) => setSelectedDest(pt)}
-                          onClear={() => setSelectedDest(null)}
-                          onTogglePinMode={() => handleGoToMap(null)}
-                        />
-                      </div>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div className="flex-1 min-w-0">
+                    <LocationInput
+                      roleType="dest"
+                      variant="hero"
+                      hidePinButton
+                      value={selectedDest}
+                      placeholder="Ketik tujuan: Monas, Blok M, Stasiun Sudirman..."
+                      isPinArmed={false}
+                      onSelectPoint={(pt) => setSelectedDest(pt)}
+                      onClear={() => setSelectedDest(null)}
+                      onTogglePinMode={() => handleGoToMap(null)}
+                    />
+                  </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleGoToMap()}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer shrink-0"
-                      >
-                        <span>{selectedDest ? "Gas ke Peta" : "Ayo Mulai di Peta"}</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      </button>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => handleGoToMap()}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                  >
+                    <span>{selectedDest ? "Gas ke Peta" : "Ayo Mulai di Peta"}</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </button>
+                </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                      <span className="text-xs font-semibold text-[#42546e] mr-1">Tujuan cepat:</span>
-                      {QUICK_DESTINATIONS.map((item) => (
-                        <button
-                          key={item.label}
-                          type="button"
-                          onClick={() => handleGoToMap(item)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f1f6fb] border border-[#d8e5f2] text-xs font-semibold text-[#1e324a] hover:bg-[#e3f1fc] hover:text-[#0369a1] hover:border-[#7cc4ec] transition-colors cursor-pointer"
-                        >
-                          <Compass className="w-3 h-3 text-[#0284c7] shrink-0" aria-hidden="true" />
-                          <span>{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span className="text-xs font-semibold text-[#42546e] mr-1">Tujuan cepat:</span>
+                  {QUICK_DESTINATIONS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => handleGoToMap(item)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f1f6fb] border border-[#d8e5f2] text-xs font-semibold text-[#1e324a] hover:bg-[#e3f1fc] hover:text-[#0369a1] hover:border-[#7cc4ec] transition-colors cursor-pointer"
+                    >
+                      <Compass className="w-3 h-3 text-[#0284c7] shrink-0" aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
             {/* Right: Live-Feeling Transit Pulse (Stats + Rotating Fact + Official Operator Channels) */}
             <aside
-              aria-label="Fakta jaringan transit GoTransit"
+              aria-label="Fakta jaringan transit GoTransum"
               className="lg:col-span-5 rounded-2xl bg-white border border-[#dce6f2] shadow-[0_14px_34px_-16px_rgba(17,28,51,0.12)] p-5 sm:p-6 space-y-5"
             >
               {/* Network Scale Numbers */}
@@ -451,7 +412,7 @@ export function LandingPage() {
 
             {/* Right: Calm Misty-Sky Quick Start Panel */}
             <aside
-              aria-label="Cara memulai perjalanan di GoTransit"
+              aria-label="Cara memulai perjalanan di GoTransum"
               className="lg:col-span-5 rounded-2xl bg-[#ebf3fa] border border-[#d5e3f0] p-5 sm:p-6 space-y-5"
             >
               <div className="space-y-1">
@@ -459,7 +420,7 @@ export function LandingPage() {
                   Sudah siap berangkat?
                 </h2>
                 <p className="text-xs sm:text-sm text-[#354b66] leading-relaxed text-pretty">
-                  Tiga langkah ringkas di peta GoTransit sebelum berangkat menuju halte atau
+                  Tiga langkah ringkas di peta GoTransum sebelum berangkat menuju halte atau
                   stasiun terdekat:
                 </p>
               </div>
@@ -484,7 +445,7 @@ export function LandingPage() {
                 href={mapHref}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-sm font-bold shadow-xs transition-colors"
               >
-                <span>Buka Peta Interaktif GoTransit</span>
+                <span>Buka Peta Interaktif GoTransum</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </Link>
             </aside>

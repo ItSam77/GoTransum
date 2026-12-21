@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline POI enrichment pipeline for GoTransit.
+"""Offline POI enrichment pipeline for GoTransum.
 
 Reads data/build/pois.json and writes data/build/pois_enriched.json with:
 - vibe_tags: subset of ["ramah-laptop","indoor","outdoor","keluarga","cocok-malam","edukasi","kuliner","belanja"]
@@ -178,7 +178,7 @@ def gemini_enrich_batch(batch: list[dict[str, Any]], api_key: str, model: str) -
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Enrich GoTransit POIs offline")
+    parser = argparse.ArgumentParser(description="Enrich GoTransum POIs offline")
     parser.add_argument("--input", default="data/build/pois.json")
     parser.add_argument("--output", default="data/build/pois_enriched.json")
     parser.add_argument("--offline", action="store_true", help="Use rule-based enrichment only")

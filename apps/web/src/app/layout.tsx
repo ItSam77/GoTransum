@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GoTransit — Navigasi Transportasi Umum Jabodetabek",
+  title: "GoTransum — Navigasi Transportasi Umum Jabodetabek",
   description:
     "Panduan rute transportasi umum Jabodetabek (KRL, MRT, LRT, TransJakarta, JakLingko) dengan Tarif Integrasi.",
 };

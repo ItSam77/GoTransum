@@ -429,7 +429,7 @@ export function RouteDetailSheet({
   }, [beginSheetDrag, moveSheetDrag, finishSheetDrag]);
 
   const option = routes[selectedIdx] ?? routes[0];
-  const { fare, return_check: retCheck } = option;
+  const { fare } = option;
 
   const timeSegments = useMemo<TimeSegment[]>(() => {
     if (option.direct_walk_only) {
@@ -647,20 +647,12 @@ export function RouteDetailSheet({
             </div>
           </div>
 
-          <div className="rounded-xl bg-hud-inset border border-hud-border px-3 py-2.5 space-y-1">
+          <div className="rounded-xl bg-hud-inset border border-hud-border px-3 py-2.5 space-y-0.5">
             <div className="text-xs font-semibold text-hud-muted">Transit</div>
             <div className="font-display text-base sm:text-lg font-bold text-hud-navy tabular-nums leading-tight">
               {transferText}
             </div>
-            <span
-              className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold border ${
-                retCheck.ok
-                  ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-                  : "bg-rose-50 text-rose-900 border-rose-200"
-              }`}
-            >
-              {retCheck.ok ? "Pulang OK" : "Pulang tutup"}
-            </span>
+            <div className="text-xs text-hud-muted">Sekali jalan</div>
           </div>
         </div>
 

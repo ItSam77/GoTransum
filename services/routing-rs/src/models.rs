@@ -332,13 +332,6 @@ pub struct FareBreakdown {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ReturnTransitCheck {
-    pub ok: bool,
-    pub return_time_str: String,
-    pub closed_lines: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RouteOption {
     pub signature: String,
     pub profile: String,
@@ -359,7 +352,6 @@ pub struct RouteOption {
     pub summary_text: String,
     pub tags: Vec<String>,
     pub fare: FareBreakdown,
-    pub return_check: ReturnTransitCheck,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -503,7 +495,6 @@ pub struct RecommendationItem {
     pub open_status: String,
     pub arr_hhmm: String,
     pub breakdown: ScoreBreakdown,
-    pub return_check: ReturnTransitCheck,
     pub fare: FareBreakdown,
     pub route_text: String,
 }

@@ -1,6 +1,6 @@
 use crate::graph::TransitIndex;
 use crate::models::PlaceSuggestion;
-use crate::router::{format_mode_label, is_within_service_coverage};
+use crate::router::{format_mode_label, haversine_meters, is_within_service_coverage};
 use moka::future::Cache;
 use regex::Regex;
 use rusqlite::{params, Connection, OpenFlags};
@@ -848,6 +848,146 @@ impl GeocodeService {
             out
         })
         .unwrap_or_default()
+    }
+
+    pub fn search_places_near(
+        &self,
+        query: &str,
+        index: &TransitIndex,
+        anchor_lat: f64,
+        anchor_lon: f64,
+        limit: usize,
+    ) -> Vec<(PlaceSuggestion, u32)> {
+        let clean_q = sanitize_query(query);
+        if clean_q.len() < 2 {
+            return vec![];
+        }
+        let expanded = expand_indonesian_query(&clean_q);
+        let q_variants = [expanded.to_lowercase(), clean_q.to_lowercase()];
+        let primary_tokens: Vec<&str> = q_variants[0].split_whitespace().collect();
+        let raw_tokens: Vec<&str> = q_variants[1].split_whitespace().collect();
+
+        let mut candidates: Vec<(PlaceSuggestion, u32)> = Vec::new();
+        let push_dedup = |item: PlaceSuggestion, dist_m: u32, dest: &mut Vec<(PlaceSuggestion, u32)>| {
+            if let Some(pos) = dest
+                .iter()
+                .position(|(ex, _)| haversine_meters(ex.lat, ex.lon, item.lat, item.lon) < 80.0)
+            {
+                let ex_is_poi = dest[pos].0.source == "poi";
+                let new_is_poi = item.source == "poi";
+                if (new_is_poi && !ex_is_poi)
+                    || (new_is_poi == ex_is_poi && item.sublabel.len() > dest[pos].0.sublabel.len())
+                {
+                    dest[pos] = (item, dist_m);
+                }
+                return;
+            }
+            dest.push((item, dist_m));
+        };
+
+        // 1. Curated POIs matching query tokens
+        for parsed_poi in &index.pois {
+            let poi = &parsed_poi.poi;
+            let nl = poi.name.to_lowercase();
+            let matched = (!primary_tokens.is_empty() && primary_tokens.iter().all(|t| nl.contains(t)))
+                || (!raw_tokens.is_empty() && raw_tokens.iter().all(|t| nl.contains(t)));
+            if !matched || !is_within_service_coverage(index, poi.lat, poi.lon) {
+                continue;
+            }
+            let dist_m = haversine_meters(anchor_lat, anchor_lon, poi.lat, poi.lon).round() as u32;
+            push_dedup(
+                PlaceSuggestion {
+                    label: poi.name.clone(),
+                    sublabel: format!("Tempat DKI ({})", poi.category),
+                    lat: poi.lat,
+                    lon: poi.lon,
+                    source: "poi".to_string(),
+                    stop_id: None,
+                },
+                dist_m,
+                &mut candidates,
+            );
+        }
+
+        // 2. Deep SQLite FTS5 places sorted by squared distance to anchor
+        if let Some(ref pool) = self.places_pool {
+            let mut fts_queries = Vec::new();
+            if let Some(fq) = build_fts_query(&expanded) {
+                fts_queries.push(fq);
+            }
+            if expanded.to_lowercase() != clean_q.to_lowercase() {
+                if let Some(rq) = build_fts_query(&clean_q) {
+                    if !fts_queries.contains(&rq) {
+                        fts_queries.push(rq);
+                    }
+                }
+            }
+
+            let sql = "
+                SELECT p.name, p.area, p.category, p.source, p.lat, p.lon
+                FROM places_fts f
+                JOIN places p ON p.id = f.rowid
+                WHERE places_fts MATCH ?1
+                ORDER BY ((p.lat - ?2) * (p.lat - ?2) + (p.lon - ?3) * (p.lon - ?3)) ASC
+                LIMIT 60
+            ";
+
+            let db_hits: Vec<(PlaceSuggestion, u32)> = pool
+                .with_conn(|conn| {
+                    let mut stmt = match conn.prepare_cached(sql) {
+                        Ok(s) => s,
+                        Err(_) => return vec![],
+                    };
+                    let mut out = Vec::new();
+                    for fq in fts_queries {
+                        let rows = match stmt.query_map(params![fq, anchor_lat, anchor_lon], |row| {
+                            let name: String = row.get(0)?;
+                            let area: String = row.get(1)?;
+                            let category: String = row.get(2)?;
+                            let source: String = row.get(3)?;
+                            let lat: f64 = row.get(4)?;
+                            let lon: f64 = row.get(5)?;
+                            Ok((name, area, category, source, lat, lon))
+                        }) {
+                            Ok(r) => r,
+                            Err(_) => continue,
+                        };
+                        for (name, area, category, source, lat, lon) in rows.flatten() {
+                            if !is_within_service_coverage(index, lat, lon) {
+                                continue;
+                            }
+                            let dist_m =
+                                haversine_meters(anchor_lat, anchor_lon, lat, lon).round() as u32;
+                            let sublabel = if area.trim().is_empty() {
+                                category
+                            } else {
+                                format!("{category} · {area}")
+                            };
+                            out.push((
+                                PlaceSuggestion {
+                                    label: name,
+                                    sublabel,
+                                    lat,
+                                    lon,
+                                    source,
+                                    stop_id: None,
+                                },
+                                dist_m,
+                            ));
+                        }
+                    }
+                    out
+                })
+                .unwrap_or_default();
+
+            for (item, dist_m) in db_hits {
+                push_dedup(item, dist_m, &mut candidates);
+            }
+        }
+
+        candidates.sort_by_key(|(_, dist_m)| *dist_m);
+        candidates.truncate(limit);
+        candidates
     }
 
     fn local_cache_key(clean_q: &str, mode: SearchMode) -> String {

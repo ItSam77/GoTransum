@@ -16,8 +16,22 @@ fn read_env_or_dotenv(key: &str) -> Option<String> {
             return Some(trimmed);
         }
     }
-    for candidate in [".env", "../../.env"] {
-        let path = PathBuf::from(candidate);
+    let mut candidates: Vec<PathBuf> = [".env", "../.env", "../../.env", "../../../.env"]
+        .into_iter()
+        .map(PathBuf::from)
+        .collect();
+    if let Ok(exe_path) = std::env::current_exe() {
+        let mut dir = exe_path.parent().map(|p| p.to_path_buf());
+        for _ in 0..5 {
+            if let Some(d) = dir {
+                candidates.push(d.join(".env"));
+                dir = d.parent().map(|p| p.to_path_buf());
+            } else {
+                break;
+            }
+        }
+    }
+    for path in candidates {
         if !path.is_file() {
             continue;
         }
@@ -45,11 +59,13 @@ fn read_env_or_dotenv(key: &str) -> Option<String> {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ParsedTripIntent {
-    pub intent_type: String, // "route" | "explore"
+    pub intent_type: String, // "route" | "explore" | "qa"
     #[serde(default)]
     pub origin_query: Option<String>,
     #[serde(default)]
     pub dest_query: Option<String>,
+    #[serde(default)]
+    pub search_query: Option<String>,
     #[serde(default)]
     pub category: Option<String>, // "all"|"kafe"|"museum"|"taman"|"wisata"|"kuliner"|"mal_belanja"|"budaya"
     #[serde(default)]
@@ -59,9 +75,13 @@ pub struct ParsedTripIntent {
     #[serde(default)]
     pub day_type: Option<String>, // "weekday"|"saturday"|"sunday"
     #[serde(default)]
-    pub return_before: Option<String>, // "HH:MM"
-    #[serde(default)]
     pub prefer_modes: Vec<String>, // "krl","mrt","lrt_jakarta","lrt_jabodebek","tj","mikrotrans"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SuggestedLink {
+    pub label: String,
+    pub href: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,6 +135,7 @@ pub struct AiService {
     plan_cache: Cache<String, (ParsedTripIntent, bool)>,
     rewrite_cache: Cache<String, (Vec<String>, bool)>,
     summary_cache: Cache<String, (String, bool)>,
+    qa_cache: Cache<String, (String, Vec<SuggestedLink>, bool)>,
 }
 
 impl Default for AiService {
@@ -137,7 +158,7 @@ impl AiService {
 
     fn with_config(api_key: Option<String>, model: String) -> Self {
         let client = reqwest::Client::builder()
-            .user_agent("GoTransit-AI/1.0")
+            .user_agent("GoTransum-AI/1.0")
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {
@@ -154,6 +175,10 @@ impl AiService {
                 .build(),
             summary_cache: Cache::builder()
                 .max_capacity(3_000)
+                .time_to_live(Duration::from_secs(3600))
+                .build(),
+            qa_cache: Cache::builder()
+                .max_capacity(2_000)
                 .time_to_live(Duration::from_secs(3600))
                 .build(),
         }
@@ -186,7 +211,8 @@ impl AiService {
             "generationConfig": {
                 "temperature": 0.1,
                 "maxOutputTokens": max_output_tokens,
-                "responseMimeType": "application/json"
+                "responseMimeType": "application/json",
+                "thinkingConfig": { "thinkingBudget": 0 }
             }
         });
 
@@ -201,6 +227,7 @@ impl AiService {
             .ok()?;
 
         if !resp.status().is_success() {
+            tracing::warn!("Gemini API HTTP {}", resp.status());
             return None;
         }
         let parsed: GeminiResponse = resp.json().await.ok()?;
@@ -239,28 +266,30 @@ impl AiService {
         let mut used_ai = false;
 
         if self.is_configured() {
-            let sys = r#"Ekstrak maksud perjalanan transportasi umum Jabodetabek dari kalimat pengguna ke JSON valid saja.
+            let sys = r#"Ekstrak maksud pertanyaan pengguna aplikasi GoTransum (transportasi umum Jabodetabek) ke JSON valid saja.
 Skema JSON:
 {
-  "intent_type": "route" atau "explore",
+  "intent_type": "route" | "explore" | "qa",
   "origin_query": string atau null (nama asal singkat, mis. "Pamulang", "Stasiun Bekasi"),
   "dest_query": string atau null (nama tujuan spesifik jika intent_type="route", mis. "Grand Indonesia", "SCBD"),
+  "search_query": string atau null (nama brand/tempat yang dicari terdekat dari origin_query, mis. "Starbucks", "Kopi Kenangan", "Alfamart"),
   "category": salah satu dari ["all","kafe","museum","taman","wisata","kuliner","mal_belanja","budaya"] atau null (jika intent_type="explore"),
   "budget_idr": integer rupiah atau null (mis. 20000),
   "depart_time": "HH:MM" 24-jam atau null,
   "day_type": "weekday" | "saturday" | "sunday" atau null,
-  "return_before": "HH:MM" 24-jam atau null,
   "prefer_modes": array subset dari ["krl","mrt","lrt_jakarta","lrt_jabodebek","tj","mikrotrans"]
 }
 Aturan:
-- Jika menyebut tujuan spesifik -> intent_type="route".
-- Jika menyebut aktivitas/kategori tempat tanpa nama spesifik (mis. "nongkrong kafe", "cari museum") -> intent_type="explore".
+- Jika bertanya soal kartu pembayaran, tarif, integrasi, cara pakai aplikasi, fitur peta/kalkulator, jadwal AMARI, jangkauan wilayah, atau laporan gangguan -> intent_type="qa".
+- Jika mencari tempat/brand tertentu terdekat dari lokasi/stasiun (mis. "starbucks terdekat mrt setiabudi astra" atau "starbucks near setiabudi astra") -> intent_type="explore", origin_query="MRT Setiabudi Astra", search_query="Starbucks", category="kafe".
+- Jika menyebut tujuan spesifik dari suatu lokasi -> intent_type="route".
+- Jika mencari rekomendasi aktivitas/kategori tempat (mis. "cari kafe dekat MRT", "rekomendasi museum") -> intent_type="explore".
 - Jangan pernah mengarang koordinat atau tarif. Kembalikan JSON saja."#;
 
             let user_msg = format!(
                 "Waktu default: {default_time}, hari default: {default_day}.\nKalimat pengguna: {clean}"
             );
-            if let Some(raw_json) = self.call_gemini_json(sys, &user_msg, 4500, 320).await {
+            if let Some(raw_json) = self.call_gemini_json(sys, &user_msg, 4500, 420).await {
                 if let Ok(raw_intent) = serde_json::from_str::<ParsedTripIntent>(&raw_json) {
                     out = sanitize_trip_intent(raw_intent, &fallback, default_time, default_day);
                     used_ai = true;
@@ -359,7 +388,7 @@ Jangan menyertakan lokasi di luar Jabodetabek/KRL."#;
         let mut used_ai = false;
 
         if self.is_configured() {
-            let sys = r#"Kamu adalah asisten komuter Jabodetabek untuk GoTransit.
+            let sys = r#"Kamu adalah asisten komuter Jabodetabek untuk GoTransum.
 Ringkas perbandingan opsi rute yang diberikan dalam 2 kalimat singkat, jelas, dan natural dalam Bahasa Indonesia (maksimal 240 karakter).
 Aturan ketat:
 - Hanya gunakan angka durasi, tarif, dan jumlah pindah dari data input; jangan mengarang angka baru.
@@ -380,6 +409,54 @@ Aturan ketat:
 
         let res = (summary, used_ai);
         self.summary_cache.insert(cache_key, res.clone()).await;
+        res
+    }
+
+    pub async fn answer_app_question(
+        &self,
+        prompt: &str,
+    ) -> (String, Vec<SuggestedLink>, bool) {
+        let clean = prompt.trim();
+        let cache_key = clean.to_lowercase();
+        if let Some(hit) = self.qa_cache.get(&cache_key).await {
+            return hit;
+        }
+
+        let (fallback_answer, fallback_links) = answer_app_question_fallback(clean);
+        let mut answer = fallback_answer;
+        let mut links = fallback_links;
+        let mut used_ai = false;
+
+        if self.is_configured() {
+            let sys = r#"Kamu adalah asisten serba bisa untuk aplikasi GoTransum (panduan transportasi umum Jabodetabek).
+Fakta produk GoTransum yang akurat:
+- Moda yang didukung: KRL Commuter Line (Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang, Tanjung Priok), MRT Jakarta, LRT Jakarta, LRT Jabodebek, TransJakarta BRT & Non-BRT (termasuk AMARI 24 jam di koridor utama), dan JakLingko Mikrotrans (Rp0, tetap tap kartu).
+- Tarif reguler dasar: TransJakarta Rp3.500 flat (tap ulang jika keluar ke Bus Stop Non-BRT), KRL Rp3.000 untuk 25 km pertama + Rp1.000/10 km berikutnya, MRT Jakarta Rp3.000-Rp14.000, LRT Jakarta Rp5.000 flat, LRT Jabodebek Rp5.000 + Rp700/km (cap Rp10.000 off-peak / Rp20.000 peak), JakLingko Mikrotrans Rp0.
+- Tarif Integrasi (Kepgub DKI 733/2022): gabungan TransJakarta BRT + MRT + LRT Jakarta dalam 180 menit dibatasi maks Rp10.000 (rumus Rp2.500 + Rp250/km). KRL dan LRT Jabodebek tidak masuk tarif integrasi ini.
+- Kartu pembayaran: Kartu JakLingko, e-Money, Flazz, TapCash, BRIZZI, JakCard, QRIS Tap NFC; KMT KAI Commuter tidak berlaku di TransJakarta BRT; beberapa QR terbatas di Non-BRT.
+- Fitur GoTransum: /peta?fromLanding=1 (peta interaktif rute sekali jalan, Pin A/B, akses jalan kaki/ojol), /kalkulator (simulasi tarif halte ke halte), /kartu (panduan kartu pembayaran), /tarif (ringkasan tarif & aturan moda), /berita (info layanan & laporan gangguan warga konsensus >=3 pelapor).
+Jawab ringkas, ramah, dan jelas dalam 2-3 kalimat Bahasa Indonesia (maks 340 karakter).
+Kembalikan JSON valid:
+{"answer": "...", "links": ["/kartu", "/tarif"]}
+Hanya pilih nilai links dari: ["/peta?fromLanding=1", "/kalkulator", "/kartu", "/tarif", "/berita"]."#;
+
+            if let Some(raw_json) = self.call_gemini_json(sys, clean, 4000, 320).await {
+                if let Ok(parsed) = serde_json::from_str::<QaResp>(&raw_json) {
+                    let clean_ans = parsed.answer.trim().to_string();
+                    if clean_ans.chars().count() >= 15 && clean_ans.chars().count() <= 420 {
+                        answer = clean_ans;
+                        let mapped = map_whitelisted_links(&parsed.links);
+                        if !mapped.is_empty() {
+                            links = mapped;
+                        }
+                        used_ai = true;
+                    }
+                }
+            }
+        }
+
+        let res = (answer, links, used_ai);
+        self.qa_cache.insert(cache_key, res.clone()).await;
         res
     }
 
@@ -544,9 +621,17 @@ fn sanitize_trip_intent(
         .map(|s| s.trim().chars().take(80).collect::<String>())
         .filter(|s| s.len() >= 2)
         .or_else(|| fallback.dest_query.clone());
+    let search_query = raw
+        .search_query
+        .map(|s| s.trim().chars().take(80).collect::<String>())
+        .filter(|s| s.len() >= 2)
+        .or_else(|| fallback.search_query.clone());
     let category = sanitize_category(raw.category.as_deref()).or_else(|| fallback.category.clone());
 
-    let intent_type = if raw.intent_type == "explore" || (dest_query.is_none() && category.is_some())
+    let intent_type = if raw.intent_type == "qa" {
+        "qa".to_string()
+    } else if raw.intent_type == "explore"
+        || (dest_query.is_none() && (category.is_some() || search_query.is_some()))
     {
         "explore".to_string()
     } else {
@@ -561,8 +646,6 @@ fn sanitize_trip_intent(
     let depart_time = sanitize_hhmm(raw.depart_time.as_deref())
         .or_else(|| fallback.depart_time.clone())
         .or_else(|| Some(default_time.to_string()));
-    let return_before =
-        sanitize_hhmm(raw.return_before.as_deref()).or_else(|| fallback.return_before.clone());
 
     let day_type = match raw.day_type.as_deref().map(|s| s.trim().to_lowercase()) {
         Some(ref s) if matches!(s.as_str(), "weekday" | "saturday" | "sunday") => Some(s.clone()),
@@ -581,14 +664,21 @@ fn sanitize_trip_intent(
         intent_type,
         origin_query,
         dest_query,
+        search_query,
         category,
         budget_idr,
         depart_time,
         day_type,
-        return_before,
         prefer_modes,
     }
 }
+
+static RE_NEARBY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)^(?:cari|carikan|rekomendasi|info|ada)?\s*([^,.;?!]+?)\s+(?:terdekat(?:\s+(?:dari|di|ke))?|dekat(?:\s+(?:dari|di|ke))?|near(?:\s+(?:to|from))?|di\s+sekitar|disekitar|sekitar)\s+([^,.;?!]+)$",
+    )
+    .unwrap()
+});
 
 static RE_FROM_TO: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\bdari\s+([^,.;?!]+?)\s+(?:ke|menuju|mau ke)\s+([^,.;?!]+)").unwrap()
@@ -609,12 +699,6 @@ static RE_BUDGET_FULL: LazyLock<Regex> = LazyLock::new(|| {
 });
 static RE_TIME_HHMM: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:jam|pukul)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(pagi|siang|sore|malam)?").unwrap()
-});
-static RE_RETURN_BEFORE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?i)pulang\s+(?:sebelum\s+(?:(?:jam|pukul)\s+)?|(?:jam|pukul)\s+)(\d{1,2})(?:[:.](\d{2}))?\s*(pagi|siang|sore|malam)?",
-    )
-    .unwrap()
 });
 static RE_TRAIL_CLAUSE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\s+(?:jam|pukul|sekitar|budget|maks|max|ongkos|pulang|sabtu|minggu|weekend|besok|pagi|siang|sore|malam|naik|pakai|dengan|yang|dekat)\b.*$").unwrap()
@@ -682,6 +766,7 @@ pub fn parse_trip_intent_fallback(
 
     let mut origin_query = None;
     let mut dest_query = None;
+    let mut search_query = None;
     if let Some(caps) = RE_FROM_TO.captures(prompt) {
         origin_query = clean_place_fragment(caps.get(1).map_or("", |m| m.as_str()));
         dest_query = clean_place_fragment(caps.get(2).map_or("", |m| m.as_str()));
@@ -692,6 +777,48 @@ pub fn parse_trip_intent_fallback(
         if category.is_none() {
             if let Some(caps) = RE_TO_ONLY.captures(prompt) {
                 dest_query = clean_place_fragment(caps.get(1).map_or("", |m| m.as_str()));
+            }
+        }
+    }
+
+    if origin_query.is_none() && dest_query.is_none() {
+        if let Some(caps) = RE_NEARBY.captures(prompt.trim()) {
+            let subj_raw = caps.get(1).map_or("", |m| m.as_str()).trim();
+            let anchor_raw = caps.get(2).map_or("", |m| m.as_str()).trim();
+            let subj_clean = clean_place_fragment(subj_raw);
+            let anchor_clean = clean_place_fragment(anchor_raw);
+            if let Some(anchor) = anchor_clean {
+                let al = anchor.to_lowercase();
+                let is_bare_mode = matches!(
+                    al.as_str(),
+                    "mrt" | "krl" | "lrt" | "tj" | "transjakarta" | "busway" | "stasiun" | "halte"
+                );
+                if !is_bare_mode {
+                    origin_query = Some(anchor);
+                }
+            }
+            if let Some(subj) = subj_clean {
+                let sl = subj.to_lowercase();
+                let is_generic = matches!(
+                    sl.as_str(),
+                    "kafe"
+                        | "cafe"
+                        | "kafe estetik"
+                        | "museum"
+                        | "taman"
+                        | "kuliner"
+                        | "wisata"
+                        | "mal"
+                        | "mall"
+                        | "tempat"
+                        | "tempat makan"
+                        | "tempat nongkrong"
+                        | "kopi"
+                        | "ngopi"
+                );
+                if !is_generic && subj.len() >= 2 {
+                    search_query = Some(subj);
+                }
             }
         }
     }
@@ -717,8 +844,10 @@ pub fn parse_trip_intent_fallback(
         dest_query = None;
     }
 
-    let intent_type = if dest_query.is_none() && category.is_some() {
+    let intent_type = if dest_query.is_none() && (category.is_some() || search_query.is_some()) {
         "explore".to_string()
+    } else if origin_query.is_none() && dest_query.is_none() && is_app_qa_prompt(&lower) {
+        "qa".to_string()
     } else {
         "route".to_string()
     };
@@ -734,17 +863,8 @@ pub fn parse_trip_intent_fallback(
         })
         .filter(|&b| (1_000..=500_000).contains(&b));
 
-    let return_before = RE_RETURN_BEFORE.captures(prompt).and_then(|c| {
-        let h: u32 = c.get(1)?.as_str().parse().ok()?;
-        let m: u32 = c.get(2).and_then(|x| x.as_str().parse().ok()).unwrap_or(0);
-        let p = c.get(3).map(|x| x.as_str());
-        let p_eff = p.or(if h <= 11 { Some("malam") } else { None });
-        parse_indo_hour(h, m, p_eff)
-    });
-
-    let prompt_no_return = RE_RETURN_BEFORE.replace(prompt, "");
     let depart_time = RE_TIME_HHMM
-        .captures(&prompt_no_return)
+        .captures(prompt)
         .and_then(|c| {
             let h: u32 = c.get(1)?.as_str().parse().ok()?;
             let m: u32 = c.get(2).and_then(|x| x.as_str().parse().ok()).unwrap_or(0);
@@ -795,11 +915,11 @@ pub fn parse_trip_intent_fallback(
         intent_type,
         origin_query,
         dest_query,
+        search_query,
         category,
         budget_idr,
         depart_time,
         day_type,
-        return_before,
         prefer_modes,
     }
 }
@@ -1117,6 +1237,165 @@ struct SummaryResp {
 }
 
 #[derive(Deserialize)]
+struct QaResp {
+    #[serde(default)]
+    answer: String,
+    #[serde(default)]
+    links: Vec<String>,
+}
+
+fn is_app_qa_prompt(lower: &str) -> bool {
+    const QA_TERMS: &[&str] = &[
+        "kartu",
+        "e-money",
+        "emoney",
+        "flazz",
+        "tapcash",
+        "brizzi",
+        "jakcard",
+        "kmt",
+        "qris",
+        "tarif",
+        "ongkos",
+        "harga",
+        "biaya",
+        "integrasi",
+        "cara",
+        "fitur",
+        "peta",
+        "kalkulator",
+        "pin",
+        "lapor",
+        "gangguan",
+        "berita",
+        "jangkauan",
+        "batas",
+        "amari",
+        "beda",
+        "apa itu",
+        "gimana",
+        "bagaimana",
+        "bisa pakai",
+        "saldo",
+    ];
+    QA_TERMS.iter().any(|t| lower.contains(t))
+}
+
+fn link_for_href(href: &str) -> Option<SuggestedLink> {
+    let label = match href {
+        "/peta?fromLanding=1" | "/peta" => return Some(SuggestedLink {
+            label: "Buka Peta".to_string(),
+            href: "/peta?fromLanding=1".to_string(),
+        }),
+        "/kalkulator" => "Kalkulator Tarif",
+        "/kartu" => "Panduan Kartu",
+        "/tarif" => "Tarif & Moda",
+        "/berita" => "Berita & Laporan",
+        _ => return None,
+    };
+    Some(SuggestedLink {
+        label: label.to_string(),
+        href: href.to_string(),
+    })
+}
+
+fn map_whitelisted_links(raw_links: &[String]) -> Vec<SuggestedLink> {
+    let mut out = Vec::new();
+    for raw in raw_links {
+        if let Some(link) = link_for_href(raw.trim()) {
+            if !out.iter().any(|existing: &SuggestedLink| existing.href == link.href) {
+                out.push(link);
+            }
+        }
+        if out.len() >= 3 {
+            break;
+        }
+    }
+    out
+}
+
+pub fn answer_app_question_fallback(prompt: &str) -> (String, Vec<SuggestedLink>) {
+    let lower = prompt.trim().to_lowercase();
+
+    if [
+        "kartu", "e-money", "emoney", "flazz", "tapcash", "brizzi", "jakcard", "kmt", "qris",
+        "saldo",
+    ]
+    .iter()
+    .any(|k| lower.contains(k))
+    {
+        return (
+            "Untuk KRL, MRT, LRT, TransJakarta, dan JakLingko kamu bisa pakai e-Money, Flazz, TapCash, BRIZZI, JakCard, atau Kartu JakLingko. Catatan: KMT hanya berlaku di KRL/Non-BRT dan QRIS Tap mendukung beberapa gerbang utama—cek daftar lengkapnya di Panduan Kartu.".to_string(),
+            vec![
+                link_for_href("/kartu").unwrap(),
+                link_for_href("/kalkulator").unwrap(),
+            ],
+        );
+    }
+
+    if ["integrasi", "tarif", "ongkos", "harga", "biaya", "10.000", "10000", "10rb", "10 ribu"]
+        .iter()
+        .any(|k| lower.contains(k))
+    {
+        return (
+            "Tarif Integrasi (Kepgub DKI 733/2022) membatasi gabungan TransJakarta BRT, MRT Jakarta, dan LRT Jakarta maksimal Rp10.000 dalam 180 menit (Rp2.500 + Rp250/km). KRL dan LRT Jabodebek dihitung terpisah, sedangkan JakLingko Mikrotrans Rp0 (tetap tap kartu).".to_string(),
+            vec![
+                link_for_href("/tarif").unwrap(),
+                link_for_href("/kalkulator").unwrap(),
+            ],
+        );
+    }
+
+    if ["lapor", "gangguan", "macet", "berita", "info layanan", "infotije"]
+        .iter()
+        .any(|k| lower.contains(k))
+    {
+        return (
+            "Info layanan dan formulir laporan lapangan penumpang tersedia di halaman Berita & Laporan. Laporan akan tampil sebagai peringatan aktif di saran rute setelah dikonfirmasi minimal 3 pelapor berbeda dalam 90 menit.".to_string(),
+            vec![
+                link_for_href("/berita").unwrap(),
+                link_for_href("/peta?fromLanding=1").unwrap(),
+            ],
+        );
+    }
+
+    if ["jangkauan", "batas", "karawang", "rangkas", "cikarang", "bogor", "tangerang"]
+        .iter()
+        .any(|k| lower.contains(k))
+    {
+        return (
+            "GoTransum mencakup seluruh Jabodetabek hingga ujung jalur KRL: Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang, dan Tanjung Priok, lengkap dengan TransJakarta, MRT, LRT, dan JakLingko Mikrotrans.".to_string(),
+            vec![
+                link_for_href("/peta?fromLanding=1").unwrap(),
+                link_for_href("/tarif").unwrap(),
+            ],
+        );
+    }
+
+    if ["cara", "fitur", "peta", "kalkulator", "pin", "pakai", "gunakan", "amari"]
+        .iter()
+        .any(|k| lower.contains(k))
+    {
+        return (
+            "Di GoTransum kamu bisa mencari rute sekali jalan di Peta Interaktif (ketik alamat atau geser pin di peta), simulasi ongkos antar-halte di Kalkulator Tarif, cek kecocokan e-money di Panduan Kartu, dan pantau info layanan di Berita & Laporan.".to_string(),
+            vec![
+                link_for_href("/peta?fromLanding=1").unwrap(),
+                link_for_href("/kalkulator").unwrap(),
+            ],
+        );
+    }
+
+    (
+        "Aku bisa bantu carikan rute A ke B, rekomendasi tempat nongkrong/wisata beserta rutenya, serta info kartu pembayaran, tarif integrasi, atau fitur GoTransum. Contoh: \"Dari Blok M cari kafe dekat MRT\" atau \"Kartu apa yang bisa dipakai di MRT?\"".to_string(),
+        vec![
+            link_for_href("/peta?fromLanding=1").unwrap(),
+            link_for_href("/kartu").unwrap(),
+            link_for_href("/tarif").unwrap(),
+        ],
+    )
+}
+
+#[derive(Deserialize)]
 struct RawReportClass {
     #[serde(default)]
     is_spam: bool,
@@ -1137,7 +1416,7 @@ mod tests {
     #[test]
     fn fallback_trip_parser_extracts_route_and_explore_intents() {
         let p1 = parse_trip_intent_fallback(
-            "Dari Pamulang mau ke kafe estetik dekat MRT sekitar jam 3 sore, budget 20 ribu, pulang sebelum jam 8",
+            "Dari Pamulang mau ke kafe estetik dekat MRT sekitar jam 3 sore, budget 20 ribu",
             "10:00",
             "weekday",
         );
@@ -1146,7 +1425,6 @@ mod tests {
         assert_eq!(p1.category.as_deref(), Some("kafe"));
         assert_eq!(p1.budget_idr, Some(20_000));
         assert_eq!(p1.depart_time.as_deref(), Some("15:00"));
-        assert_eq!(p1.return_before.as_deref(), Some("20:00"));
         assert!(p1.prefer_modes.contains(&"mrt".to_string()));
 
         let p2 = parse_trip_intent_fallback(
@@ -1158,6 +1436,45 @@ mod tests {
         assert_eq!(p2.origin_query.as_deref(), Some("Bekasi"));
         assert_eq!(p2.dest_query.as_deref(), Some("Grand Indonesia"));
         assert_eq!(p2.depart_time.as_deref(), Some("07:30"));
+
+        let p3 = parse_trip_intent_fallback(
+            "Kartu apa yang bisa dipakai di KRL, MRT, dan TJ?",
+            "10:00",
+            "weekday",
+        );
+        assert_eq!(p3.intent_type, "qa");
+
+        let p4 = parse_trip_intent_fallback(
+            "starbucks terdekat mrt setiabudi astra",
+            "13:45",
+            "weekday",
+        );
+        assert_eq!(p4.intent_type, "explore");
+        assert_eq!(p4.origin_query.as_deref(), Some("mrt setiabudi astra"));
+        assert_eq!(p4.search_query.as_deref(), Some("starbucks"));
+
+        let p5 = parse_trip_intent_fallback(
+            "starbucks near setiabudi astra",
+            "13:45",
+            "weekday",
+        );
+        assert_eq!(p5.intent_type, "explore");
+        assert_eq!(p5.origin_query.as_deref(), Some("setiabudi astra"));
+        assert_eq!(p5.search_query.as_deref(), Some("starbucks"));
+    }
+
+    #[test]
+    fn fallback_app_qa_returns_relevant_links() {
+        let (card_ans, card_links) =
+            answer_app_question_fallback("Kartu apa yang bisa dipakai di KRL, MRT, dan TJ?");
+        assert!(card_ans.to_lowercase().contains("e-money"));
+        assert!(card_links.iter().any(|l| l.href == "/kartu"));
+
+        let (fare_ans, fare_links) =
+            answer_app_question_fallback("Cara kerja tarif integrasi Rp10.000?");
+        assert!(fare_ans.contains("10.000"));
+        assert!(fare_links.iter().any(|l| l.href == "/tarif"));
+        assert!(fare_links.iter().any(|l| l.href == "/kalkulator"));
     }
 
     #[test]

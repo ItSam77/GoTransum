@@ -43,7 +43,7 @@ export function SiteShell({
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
             <GoTransitMark className="w-8 h-8" />
             <span className="font-display text-lg font-bold text-[#111c33] tracking-tight">
-              GoTransit
+              GoTransum
             </span>
           </Link>
 
@@ -87,7 +87,7 @@ export function SiteShell({
           <Link href="/" className="flex items-center gap-2 min-w-0">
             <GoTransitMark className="w-7 h-7 shrink-0" />
             <span className="font-display text-base font-bold text-[#111c33] tracking-tight truncate">
-              GoTransit
+              GoTransum
             </span>
           </Link>
         </div>
@@ -98,7 +98,7 @@ export function SiteShell({
       {/* Sub-page Bottom App Invitation CTA (omitted on Beranda) */}
       {pathname !== "/" && (
         <section
-          aria-label="Coba Peta Interaktif GoTransit"
+          aria-label="Coba Peta Interaktif GoTransum"
           className="border-t border-[#dce6f2] bg-[#ebf3fa]"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -107,7 +107,7 @@ export function SiteShell({
                 Siap cari rute terbaik di Jabodetabek?
               </h2>
               <p className="text-xs sm:text-sm text-[#354b66] leading-relaxed text-pretty">
-                Coba langsung peta interaktif GoTransit untuk membandingkan rute KRL, MRT,
+                Coba langsung peta interaktif GoTransum untuk membandingkan rute KRL, MRT,
                 LRT, TransJakarta, dan JakLingko beserta estimasi ongkosnya.
               </p>
             </div>
@@ -116,7 +116,7 @@ export function SiteShell({
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-sm font-bold shadow-xs transition-colors shrink-0"
             >
               <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Coba Peta GoTransit</span>
+              <span>Coba Peta GoTransum</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </Link>
           </div>
@@ -128,7 +128,7 @@ export function SiteShell({
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#42546e]">
           <div className="flex items-center gap-2 font-semibold text-[#111c33]">
             <GoTransitMark className="w-5 h-5" />
-            <span>GoTransit — Panduan Transportasi Umum Jabodetabek</span>
+            <span>GoTransum — Panduan Transportasi Umum Jabodetabek</span>
           </div>
           <div>
             Peta &amp; Data ©{" "}

@@ -1473,7 +1473,7 @@ async fn test_service_coverage_boundaries_krl_ends_vs_karawang() {
     let body_json: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap();
     let err_msg = body_json["error"].as_str().unwrap_or("");
     assert!(
-        err_msg.contains("luar jangkauan layanan GoTransit"),
+        err_msg.contains("luar jangkauan layanan GoTransum"),
         "Expected Indonesian boundary error, got: {err_msg}"
     );
 
@@ -2118,6 +2118,107 @@ async fn test_ai_plan_and_explain_endpoints_offline_fallback() {
     let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(val["mode"], "explore");
     assert!(val["recommendations"].as_array().is_some_and(|a| !a.is_empty()));
+
+    // 3b. All-rounder QA intent: cards question
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/plan")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "prompt": "Kartu apa yang bisa dipakai di KRL, MRT, dan TJ?",
+                        "depart_time": "10:00",
+                        "day_type": "weekday"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(val["mode"], "answer");
+    assert!(val["suggested_links"]
+        .as_array()
+        .is_some_and(|arr| arr.iter().any(|l| l["href"] == "/kartu")));
+
+    // 3c. Explore intent without explicit origin falls back to central Jakarta
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/plan")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "prompt": "Cari kafe dekat MRT",
+                        "depart_time": "14:00",
+                        "day_type": "weekday"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(val["mode"], "explore");
+    assert!(val["origin"].is_object());
+    assert!(val["recommendations"].as_array().is_some_and(|a| !a.is_empty()));
+
+    // 3d. Nearby brand search: "starbucks terdekat mrt setiabudi astra"
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/ai/plan")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "prompt": "starbucks terdekat mrt setiabudi astra",
+                        "depart_time": "13:45",
+                        "day_type": "weekday"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
+    let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(val["mode"], "explore");
+    assert!(
+        val["origin"]["label"]
+            .as_str()
+            .unwrap_or("")
+            .to_lowercase()
+            .contains("setiabudi"),
+        "Expected origin near Setiabudi Astra, got: {}",
+        val["origin"]
+    );
+    let near = val["nearby_places"].as_array().cloned().unwrap_or_default();
+    assert!(!near.is_empty(), "Expected nearby Starbucks hits near MRT Setiabudi Astra");
+    assert!(
+        near[0]["name"].as_str().unwrap_or("").to_lowercase().contains("starbucks"),
+        "Expected first nearby hit to be Starbucks, got: {}",
+        near[0]
+    );
+    assert!(
+        near[0]["distance_m"].as_u64().unwrap_or(u64::MAX) <= 1_500,
+        "Expected closest Starbucks within 1500m of MRT Setiabudi Astra, got: {}",
+        near[0]
+    );
 
     // 4. Explain route endpoint
     let resp = app

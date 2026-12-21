@@ -1,4 +1,4 @@
-# GoTransit — AI Engineering Roadmap (`TASK.MD`)
+# GoTransum — AI Engineering Roadmap (`TASK.MD`)
 
 Prinsip utama: **jangan pakai LLM untuk hal yang sudah cepat & pasti di Rust** (graph routing, hitung tarif, filter jam operasi). Gunakan AI hanya pada lapisan **bahasa natural, pemahaman konteks, dan pengolahan/audit data offline**, supaya tetap akurat, cepat, hemat biaya, dan aman dari sisi TnC.
 
@@ -68,7 +68,7 @@ Prinsip utama: **jangan pakai LLM untuk hal yang sudah cepat & pasti di Rust** (
 ## Guardrail Keamanan, Biaya & TnC
 - [x] Simpan API key hanya di `.env` (lokal, sudah di-`.gitignore` & `.dockerignore`) atau env var container di server (`.env.example` & `docker-compose.yml`); tidak pernah diekspos ke client bundle.
 - [x] Pasang rate limit ketat (`gotransit_ai` di Nginx & `GovernorLayer` khusus AI/report di Rust) & batas panjang input pada semua endpoint AI.
-- [x] Gunakan timeout pendek + graceful fallback sehingga jika provider AI lambat/down, routing inti GoTransit tetap normal 100%.
+- [x] Gunakan timeout pendek + graceful fallback sehingga jika provider AI lambat/down, routing inti GoTransum tetap normal 100%.
 - [x] Jangan tambahkan scraping sumber tertutup yang melanggar Terms & Conditions.
 - [x] Selalu pisahkan **kalkulasi deterministik (Rust)** dari **interpretasi bahasa (LLM)**.
 

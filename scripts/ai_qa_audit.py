@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline AI QA / Anomaly Detection audit script for GoTransit.
+"""Offline AI QA / Anomaly Detection audit script for GoTransum.
 
 Checks representative Jabodetabek OD pairs against ROUTING_API_URL:
 - Non-empty routes & Pareto cheapest-first ordering
@@ -69,7 +69,7 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 def http_json(url: str, payload: dict[str, Any] | None = None, timeout: int = 15) -> Any:
     data = None
-    headers = {"User-Agent": "GoTransit-QA/1.0"}
+    headers = {"User-Agent": "GoTransum-QA/1.0"}
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         headers["Content-Type"] = "application/json"
@@ -102,7 +102,7 @@ def summarize_with_gemini(anomalies: list[str]) -> str | None:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     prompt = (
         "Ringkas akar masalah yang paling mungkin dan prioritas perbaikan untuk daftar "
-        "anomali QA GoTransit berikut dalam 3-5 poin singkat Bahasa Indonesia:\n"
+        "anomali QA GoTransum berikut dalam 3-5 poin singkat Bahasa Indonesia:\n"
         + "\n".join(f"- {a}" for a in anomalies[:25])
     )
     body = {
@@ -124,7 +124,7 @@ def summarize_with_gemini(anomalies: list[str]) -> str | None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="GoTransit offline QA & anomaly audit")
+    parser = argparse.ArgumentParser(description="GoTransum offline QA & anomaly audit")
     parser.add_argument(
         "--base-url",
         default=os.environ.get("ROUTING_API_URL", "http://127.0.0.1:8080"),
@@ -260,7 +260,7 @@ def main() -> int:
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# GoTransit QA & Anomaly Audit Report",
+        "# GoTransum QA & Anomaly Audit Report",
         "",
         f"- Endpoint: `{base}`",
         f"- OD Pairs tested: **{len(OD_PAIRS)}**",

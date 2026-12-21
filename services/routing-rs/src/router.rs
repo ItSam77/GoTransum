@@ -2,7 +2,7 @@ use crate::fares::{calculate_point_to_point_fare, estimate_ojol_trip};
 use crate::graph::{mode_to_code, TransitIndex};
 use crate::models::{
     AccessMile, AccessStopSummary, AltLineInfo, FareBreakdown, FareItem, GeoPointInput, Line,
-    OjolEstimate, ReturnTransitCheck, RouteLeg, RouteOption, Stop, TransitRoute,
+    OjolEstimate, RouteLeg, RouteOption, Stop, TransitRoute,
 };
 use crate::shapes::{slice_shape_coords, to_geojson_coords};
 use std::cmp::Ordering;
@@ -169,7 +169,7 @@ pub fn check_service_coverage(index: &TransitIndex, lat: f64, lon: f64) -> Resul
             return Ok(());
         }
         return Err(format!(
-            "Lokasi di luar jangkauan layanan GoTransit (~{:.1} km dari {}). Batas akses hanya sampai ujung jaringan KRL & Jabodetabek (Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang).",
+            "Lokasi di luar jangkauan layanan GoTransum (~{:.1} km dari {}). Batas akses hanya sampai ujung jaringan KRL & Jabodetabek (Rangkasbitung, Tangerang, Bogor/Nambo, hingga Cikarang).",
             nearest_m / 1000.0,
             stop_name
         ));
@@ -178,7 +178,7 @@ pub fn check_service_coverage(index: &TransitIndex, lat: f64, lon: f64) -> Resul
     if in_bbox {
         Ok(())
     } else {
-        Err("Lokasi di luar batas jangkauan layanan GoTransit (Jabodetabek & ujung KRL: Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang).".to_string())
+        Err("Lokasi di luar batas jangkauan layanan GoTransum (Jabodetabek & ujung KRL: Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang).".to_string())
     }
 }
 
@@ -1058,52 +1058,6 @@ fn run_transit_dijkstra(
     routes
 }
 
-pub fn check_return_transit(
-    route: &TransitRoute,
-    index: &TransitIndex,
-    depart_hhmm: &str,
-    stay_min: i32,
-    day_type: &str,
-) -> ReturnTransitCheck {
-    if route.lines_used.is_empty() {
-        return ReturnTransitCheck {
-            ok: true,
-            return_time_str: depart_hhmm.to_string(),
-            closed_lines: vec![],
-        };
-    }
-    let dep_min = time_to_minutes(depart_hhmm);
-    let return_start_min = dep_min + route.total_mid.round() as i32 + stay_min;
-    let rem = return_start_min.rem_euclid(1440);
-    let hh = rem / 60;
-    let mm = rem % 60;
-    let return_time_str = format!("{hh:02}:{mm:02}");
-
-    let mut closed_lines = Vec::new();
-    for lid in &route.lines_used {
-        if let Some(line) = index.get_line(lid) {
-            if !is_line_operating_at(Some(line), Some(rem), day_type, 10) {
-                let reason = if let Some(ref note) = line.schedule_note {
-                    format!("{} ({})", line.name, note)
-                } else {
-                    format!(
-                        "{} (tutup {})",
-                        line.name,
-                        line.last_dep.as_deref().unwrap_or("22:00")
-                    )
-                };
-                closed_lines.push(reason);
-            }
-        }
-    }
-
-    ReturnTransitCheck {
-        ok: closed_lines.is_empty(),
-        return_time_str,
-        closed_lines,
-    }
-}
-
 pub fn format_route_description(
     route: &TransitRoute,
     stop_name: &str,
@@ -1688,11 +1642,7 @@ pub struct P2PAlternativesOutput {
     pub has_optional_short_walk: bool,
 }
 
-fn build_direct_ojol_option(
-    direct_ojol: &OjolEstimate,
-    direct_street_m: u32,
-    depart_hhmm: &str,
-) -> RouteOption {
+fn build_direct_ojol_option(direct_ojol: &OjolEstimate, direct_street_m: u32) -> RouteOption {
     let empty_tr = TransitRoute {
         stop_id: String::new(),
         ride_min: 0.0,
@@ -1760,11 +1710,6 @@ fn build_direct_ojol_option(
         ),
         tags: vec!["Ojol Langsung".to_string()],
         fare,
-        return_check: ReturnTransitCheck {
-            ok: true,
-            return_time_str: depart_hhmm.to_string(),
-            closed_lines: vec![],
-        },
     }
 }
 
@@ -1830,11 +1775,6 @@ pub fn compute_point_to_point_alternatives(
             ),
             tags: vec!["Jalan Kaki".to_string()],
             fare,
-            return_check: ReturnTransitCheck {
-                ok: true,
-                return_time_str: depart_hhmm.to_string(),
-                closed_lines: vec![],
-            },
         };
         return P2PAlternativesOutput {
             routes: vec![walk_opt],
@@ -2007,8 +1947,6 @@ pub fn compute_point_to_point_alternatives(
                 }
             };
             if replace {
-                let return_check =
-                    check_return_transit(&res.transit_route, index, depart_hhmm, 90, day_type);
                 unique_map.insert(
                     sig.clone(),
                     RouteOption {
@@ -2028,7 +1966,6 @@ pub fn compute_point_to_point_alternatives(
                         summary_text: res.summary_text,
                         tags: vec![],
                         fare,
-                        return_check,
                     },
                 );
             }
@@ -2052,11 +1989,7 @@ pub fn compute_point_to_point_alternatives(
         .collect();
     if raw_pool.is_empty() {
         let fallback_routes = if direct_street_m <= 15_000 {
-            vec![build_direct_ojol_option(
-                &direct_ojol,
-                direct_street_m,
-                depart_hhmm,
-            )]
+            vec![build_direct_ojol_option(&direct_ojol, direct_street_m)]
         } else {
             vec![]
         };
@@ -2309,11 +2242,7 @@ pub fn compute_point_to_point_alternatives(
         && direct_street_m <= 6_000
         && fastest_transit_mid >= (direct_ojol.time_high as f64) * 1.5
     {
-        selected.push(build_direct_ojol_option(
-            &direct_ojol,
-            direct_street_m,
-            depart_hhmm,
-        ));
+        selected.push(build_direct_ojol_option(&direct_ojol, direct_street_m));
     }
 
     let has_optional_short_walk = has_optional_short_walk_access(&selected);

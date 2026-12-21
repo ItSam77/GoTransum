@@ -169,7 +169,7 @@ export function RouteComposer({
 
   return (
     <section
-      aria-label="Navigasi rute GoTransit"
+      aria-label="Navigasi rute GoTransum"
       className="maps-surface rounded-2xl p-2.5 sm:p-3.5 relative z-30 shrink-0 space-y-2 sm:space-y-2.5"
     >
       {showCompactMobile && origin && dest && (
@@ -229,12 +229,12 @@ export function RouteComposer({
       )}
 
       <div className={showCompactMobile ? "hidden md:block space-y-2.5" : "space-y-2 sm:space-y-2.5"}>
-      {/* Top Bar: GoTransit Brand + Quick Actions */}
+      {/* Top Bar: GoTransum Brand + Quick Actions */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <GoTransitMark className="w-6 h-6 shrink-0" />
           <h1 className="font-display text-sm font-bold text-hud-navy tracking-tight truncate">
-            GoTransit
+            GoTransum
           </h1>
           {latencyMs !== null && (
             <span className="hidden sm:inline-flex whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full bg-hud-inset border border-hud-border text-xs font-bold text-hud-muted tabular-nums">
@@ -246,7 +246,7 @@ export function RouteComposer({
         <div className="flex items-center gap-1 shrink-0">
           <Link
             href="/"
-            title="Kembali ke Beranda & Berita GoTransit"
+            title="Kembali ke Beranda & Berita GoTransum"
             className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep transition-colors"
           >
             <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
