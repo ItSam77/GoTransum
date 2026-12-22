@@ -1,8 +1,16 @@
 import type { NextConfig } from "next";
 import path from "path";
 
-const routingApiUrl = process.env.ROUTING_API_URL || "http://127.0.0.1:8080";
+const rawRoutingApiUrl = (process.env.ROUTING_API_URL || "http://127.0.0.1:8080").trim();
+const routingApiUrl = rawRoutingApiUrl.replace(/\/+$/, "");
 const isDev = process.env.NODE_ENV !== "production";
+const isVercel = Boolean(process.env.VERCEL);
+
+if (isVercel && !process.env.ROUTING_API_URL) {
+  console.warn(
+    "[GoTransum] ROUTING_API_URL belum diset di Vercel Environment Variables; rewrite /api/* akan mengarah ke http://127.0.0.1:8080."
+  );
+}
 
 const cspDirectives = [
   "default-src 'self'",
@@ -20,8 +28,12 @@ const cspDirectives = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  output: "standalone",
-  outputFileTracingRoot: path.resolve(__dirname),
+  ...(isVercel
+    ? {}
+    : {
+        output: "standalone",
+        outputFileTracingRoot: path.resolve(__dirname),
+      }),
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
