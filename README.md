@@ -2,6 +2,17 @@
 
 Aplikasi web perencana rute transportasi umum multimoda untuk wilayah **Jabodetabek** (dari Rangkasbitung hingga Cikarang, Tangerang hingga Bogor/Nambo). GoTransum menggabungkan engine routing & geocoding berkinerja tinggi berbasis **Rust (Axum)** dengan antarmuka mobile-first berbasis **Next.js 15** dan **MapLibre GL JS**.
 
+**Live Demo:** [go-transum.vercel.app](https://go-transum.vercel.app)
+
+## Demo
+
+<p align="center">
+  <img src="docs/media/demo-mobile.webp" alt="Demo GoTransum di Mobile — Rute Depok ke Monumen Nasional" width="300" />
+</p>
+<p align="center">
+  <sub>Alur pencarian rute multimoda <b>Depok → Monumen Nasional</b> (KRL Commuter Line + Skybridge Juanda + TransJakarta · Rp7.500) di <a href="https://go-transum.vercel.app">go-transum.vercel.app</a>.</sub>
+</p>
+
 ## Skala Data & Cakupan
 
 | Metrik | Cakupan |

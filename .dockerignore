@@ -13,6 +13,7 @@ services/routing-rs/target
 data/raw
 data/curated
 scripts
+docs
 __pycache__
 *.pyc
 *.log

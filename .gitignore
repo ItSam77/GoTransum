@@ -16,6 +16,9 @@ data/build/places_index.db
 data/build/*.db-wal
 data/build/*.db-shm
 
+# Raw/heavy media (only lightweight webp previews are tracked)
+docs/media/*.mp4
+
 # Local environment & logs
 .env
 .env*.local
