@@ -13,8 +13,8 @@
   --color-hud-border: #cbd5e1;
   --color-hud-ink: #0f172a;
   --color-hud-muted: #475569;
-  --font-sans: "M PLUS 1p", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Chakra Petch", "M PLUS 1p", system-ui, sans-serif;
+  --font-sans: var(--font-m-plus-1p), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-chakra-petch), var(--font-m-plus-1p), system-ui, sans-serif;
 }
 
 @layer base {

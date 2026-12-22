@@ -11,11 +11,13 @@ import {
   Newspaper,
   ShieldCheck,
 } from "lucide-react";
-import { fetchMeta } from "@/lib/api";
-import type { GeoPoint, MetaResponse } from "@/lib/types";
+import type { GeoPoint } from "@/lib/types";
 import { LocationInput } from "./LocationInput";
 import { SiteShell } from "./SiteShell";
-import { GoTransitMark, PreloaderOverlay } from "./WelcomeFlow";
+import { GoTransitMark } from "./WelcomeFlow";
+
+const STOPS_COUNT = 7462;
+const LINES_COUNT = 222;
 
 const QUICK_DESTINATIONS: GeoPoint[] = [
   { label: "Monas, Jakarta Pusat", lat: -6.1754, lon: 106.8272, stop_id: null },
@@ -150,39 +152,16 @@ function buildMapHref(dest: GeoPoint | null): string {
 
 export function LandingPage() {
   const router = useRouter();
-  const [meta, setMeta] = useState<MetaResponse | null>(null);
-  const [showPreloader, setShowPreloader] = useState(true);
   const [selectedDest, setSelectedDest] = useState<GeoPoint | null>(null);
   const [factIndex, setFactIndex] = useState(0);
   const [isFactVisible, setIsFactVisible] = useState(true);
 
   useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem("gotransit_fact_idx");
-      const prev = stored !== null ? Number(stored) : -1;
-      let next = Math.floor(Math.random() * TRANSIT_FACTS.length);
-      if (TRANSIT_FACTS.length > 1 && next === prev) {
-        next = (next + 1) % TRANSIT_FACTS.length;
-      }
-      sessionStorage.setItem("gotransit_fact_idx", String(next));
-      setFactIndex(next);
-    } catch {
-      setFactIndex(Math.floor(Math.random() * TRANSIT_FACTS.length));
-    }
-
     let fadeTimer: ReturnType<typeof setTimeout> | null = null;
     const interval = setInterval(() => {
       setIsFactVisible(false);
       fadeTimer = setTimeout(() => {
-        setFactIndex((prev) => {
-          const next = (prev + 1) % TRANSIT_FACTS.length;
-          try {
-            sessionStorage.setItem("gotransit_fact_idx", String(next));
-          } catch {
-            // ignore storage failure
-          }
-          return next;
-        });
+        setFactIndex((prev) => (prev + 1) % TRANSIT_FACTS.length);
         setIsFactVisible(true);
       }, 280);
     }, 4500);
@@ -193,43 +172,16 @@ export function LandingPage() {
     };
   }, []);
 
-  useEffect(() => {
-    let alreadyVisited = false;
-    try {
-      alreadyVisited = sessionStorage.getItem("gotransit_loaded") === "1";
-      sessionStorage.setItem("gotransit_loaded", "1");
-    } catch {
-      // ignore storage failure
-    }
-
-    if (alreadyVisited) {
-      setShowPreloader(false);
-    } else {
-      const timer = setTimeout(() => setShowPreloader(false), 350);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchMeta()
-      .then((m) => setMeta(m))
-      .catch(() => {});
-  }, []);
-
   const handleGoToMap = (destOverride?: GeoPoint | null) => {
     const targetDest = destOverride !== undefined ? destOverride : selectedDest;
     router.push(buildMapHref(targetDest));
   };
 
-  const stopsCount = meta?.stops_count ?? 7462;
-  const linesCount = meta?.lines_count ?? 222;
   const mapHref = buildMapHref(selectedDest);
   const currentFact = TRANSIT_FACTS[factIndex] ?? TRANSIT_FACTS[0];
 
   return (
     <>
-      <PreloaderOverlay visible={showPreloader} stopsCount={meta?.stops_count ?? 7462} />
-
       <SiteShell mapHref={mapHref} hideMobileBackLink>
         {/* Hero: Calm Daylight Sky Canvas */}
         <section className="relative border-b border-[#dce6f2] bg-gradient-to-b from-[#ebf4fc] via-[#f4f8fd] to-[#f6f9fc]">
@@ -314,7 +266,7 @@ export function LandingPage() {
               <div className="grid grid-cols-2 gap-4 divide-x divide-[#e5edf6]">
                 <div>
                   <strong className="block font-display text-4xl sm:text-[2.5rem] font-bold tracking-[-0.03em] text-[#0369a1] tabular-nums leading-none">
-                    {stopsCount.toLocaleString("id-ID")}
+                    {STOPS_COUNT.toLocaleString("id-ID")}
                   </strong>
                   <span className="mt-1.5 block text-xs text-[#42546e] leading-snug">
                     Halte &amp; stasiun aktif di Jabodetabek
@@ -322,7 +274,7 @@ export function LandingPage() {
                 </div>
                 <div className="pl-4">
                   <strong className="block font-display text-4xl sm:text-[2.5rem] font-bold tracking-[-0.03em] text-[#111c33] tabular-nums leading-none">
-                    {linesCount.toLocaleString("id-ID")}
+                    {LINES_COUNT.toLocaleString("id-ID")}
                   </strong>
                   <span className="mt-1.5 block text-xs text-[#42546e] leading-snug">
                     Koridor dari Rangkasbitung{" "}
@@ -349,7 +301,7 @@ export function LandingPage() {
                 </div>
                 <p
                   aria-live="polite"
-                  className={`min-h-[4.25rem] text-xs sm:text-[0.8125rem] text-[#42546e] leading-relaxed text-pretty transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+                  className={`min-h-[6.25rem] sm:min-h-[5rem] text-xs sm:text-[0.8125rem] text-[#42546e] leading-relaxed text-pretty transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
                     isFactVisible
                       ? "opacity-100 translate-y-0"
                       : "opacity-0 translate-y-1"
