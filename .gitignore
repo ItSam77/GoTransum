@@ -22,6 +22,9 @@ data/build/*.db-shm
 *.log
 audit.md
 123.md
+DESIGN.md
+PRODUCT.md
+TASK.MD
 test_result.txt
 
 # Local E2E & load test suite
