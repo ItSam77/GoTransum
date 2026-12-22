@@ -1,14 +1,12 @@
 import type { NextConfig } from "next";
 import path from "path";
 
-const rawRoutingApiUrl = (process.env.ROUTING_API_URL || "http://127.0.0.1:8080").trim();
-const routingApiUrl = rawRoutingApiUrl.replace(/\/+$/, "");
 const isDev = process.env.NODE_ENV !== "production";
 const isVercel = Boolean(process.env.VERCEL);
 
 if (isVercel && !process.env.ROUTING_API_URL) {
   console.warn(
-    "[GoTransum] ROUTING_API_URL belum diset di Vercel Environment Variables; rewrite /api/* akan mengarah ke http://127.0.0.1:8080."
+    "[GoTransum] ROUTING_API_URL belum diset di Vercel Environment Variables; proxy /api/* dan /healthz akan mengembalikan HTTP 503."
   );
 }
 
@@ -36,18 +34,6 @@ const nextConfig: NextConfig = {
       }),
   experimental: {
     optimizePackageImports: ["lucide-react"],
-  },
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${routingApiUrl}/api/:path*`,
-      },
-      {
-        source: "/healthz",
-        destination: `${routingApiUrl}/healthz`,
-      },
-    ];
   },
   async headers() {
     return [
