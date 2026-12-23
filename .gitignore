@@ -25,6 +25,7 @@ docs/media/*.mp4
 *.log
 audit.md
 security-audit.md
+conclusion.md
 123.md
 DESIGN.md
 PRODUCT.md
