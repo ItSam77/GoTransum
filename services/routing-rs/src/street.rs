@@ -259,27 +259,62 @@ impl StreetCacheService {
         straight_m: f64,
         is_transfer: bool,
     ) -> Option<CachedStreetSegment> {
+        let osrm_profile = if is_transfer { "transfer" } else { "walk" };
         let osrm_url = format!(
             "https://routing.openstreetmap.de/routed-foot/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
             from.lon, from.lat, to.lon, to.lat
         );
-        if let Some(res) = self
-            .query_osrm_route(&osrm_url, "walk", straight_m, "osrm_foot", from, to)
-            .await
-        {
-            return Some(res);
-        }
         let fb_url = format!(
             "https://router.project-osrm.org/route/v1/foot/{},{};{},{}?overview=full&geometries=geojson&steps=true",
             from.lon, from.lat, to.lon, to.lat
         );
+
+        if is_transfer {
+            if let Some(res) = self
+                .query_valhalla_pedestrian(from, to, straight_m, true)
+                .await
+            {
+                return Some(res);
+            }
+            if let Some(res) = self
+                .query_osrm_route(&osrm_url, osrm_profile, straight_m, "osrm_foot", from, to)
+                .await
+            {
+                return Some(res);
+            }
+            if let Some(res) = self
+                .query_osrm_route(&fb_url, osrm_profile, straight_m, "osrm_fallback", from, to)
+                .await
+            {
+                return Some(res);
+            }
+            if straight_m <= 400.0 {
+                let est_dist = (straight_m * 1.2).round() as u32;
+                let duration_min = (((est_dist as f64 / 70.0) * 10.0).round() / 10.0).max(1.0);
+                return Some(CachedStreetSegment {
+                    geometry: vec![[from.lon, from.lat], [to.lon, to.lat]],
+                    distance_m: est_dist,
+                    duration_min,
+                    street_names: vec![],
+                    source: "direct_transfer".to_string(),
+                });
+            }
+            return None;
+        }
+
         if let Some(res) = self
-            .query_osrm_route(&fb_url, "walk", straight_m, "osrm_fallback", from, to)
+            .query_osrm_route(&osrm_url, osrm_profile, straight_m, "osrm_foot", from, to)
             .await
         {
             return Some(res);
         }
-        self.query_valhalla_pedestrian(from, to, straight_m, is_transfer)
+        if let Some(res) = self
+            .query_osrm_route(&fb_url, osrm_profile, straight_m, "osrm_fallback", from, to)
+            .await
+        {
+            return Some(res);
+        }
+        self.query_valhalla_pedestrian(from, to, straight_m, false)
             .await
     }
 
@@ -459,7 +494,7 @@ impl StreetCacheService {
         let leg = trip.legs.into_iter().next()?;
         let raw_lat_lon = decode_polyline6(&leg.shape, 1e6);
         let distance_m = (trip.summary.length * 1000.0).round() as u32;
-        if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
+        if !is_sane_walk_route(&raw_lat_lon, distance_m, straight_m, is_transfer) {
             return None;
         }
         let snap_limit = if straight_m > 800.0 { 260.0 } else { 220.0 };
@@ -532,14 +567,17 @@ impl StreetCacheService {
             })
             .collect();
         let distance_m = route.distance.round().max(0.0) as u32;
-        if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
-            return None;
-        }
-        if profile == "walk" {
+        let is_pedestrian = profile == "walk" || profile == "transfer";
+        if is_pedestrian {
+            if !is_sane_walk_route(&raw_lat_lon, distance_m, straight_m, profile == "transfer") {
+                return None;
+            }
             let snap_limit = if straight_m > 800.0 { 260.0 } else { 220.0 };
             if has_excessive_snap_jump(&raw_lat_lon, from, to, snap_limit) {
                 return None;
             }
+        } else if !is_sane_route(&raw_lat_lon, distance_m, straight_m) {
+            return None;
         }
         let anchored = anchor_endpoints(raw_lat_lon, from, to);
 
@@ -553,7 +591,7 @@ impl StreetCacheService {
         }
         let has_toll = contains_toll_road_name(&step_names);
         let street_names = normalize_street_names(step_names);
-        let duration_min = if profile == "walk" {
+        let duration_min = if is_pedestrian {
             (((distance_m as f64 / 70.0) * 10.0).round() / 10.0).max(1.0)
         } else if route.duration > 0.0 {
             ((route.duration / 60.0).round()).max(2.0)
@@ -696,6 +734,23 @@ fn is_sane_route(coords: &[[f64; 2]], distance_m: u32, straight_m: f64) -> bool 
     true
 }
 
+fn is_sane_walk_route(
+    coords: &[[f64; 2]],
+    distance_m: u32,
+    straight_m: f64,
+    is_transfer: bool,
+) -> bool {
+    if !is_sane_route(coords, distance_m, straight_m) {
+        return false;
+    }
+    let max_walk_m = if is_transfer {
+        (straight_m * 3.5).max(450.0)
+    } else {
+        (straight_m * 4.0).max(600.0)
+    };
+    (distance_m as f64) <= max_walk_m
+}
+
 fn anchor_endpoints(mut coords: Vec<[f64; 2]>, from: &LatLon, to: &LatLon) -> Vec<[f64; 2]> {
     if !coords.is_empty()
         && haversine_meters(coords[0][0], coords[0][1], from.lat, from.lon) > 12.0
@@ -784,7 +839,7 @@ struct ValhallaManeuver {
 
 #[cfg(test)]
 mod tests {
-    use super::contains_toll_road_name;
+    use super::{contains_toll_road_name, is_sane_walk_route};
 
     #[test]
     fn detects_indonesian_toll_road_names_without_false_positives() {
@@ -800,5 +855,14 @@ mod tests {
             "Jalan Otista Raya".to_string(),
         ]));
         assert!(!contains_toll_road_name(&["Jalan Botol".to_string()]));
+    }
+
+    #[test]
+    fn rejects_extreme_pedestrian_transfer_detours() {
+        let coords = [[-6.207, 106.797], [-6.208, 106.796]];
+        // 2,247 m loop for a 138 m station transfer must be rejected
+        assert!(!is_sane_walk_route(&coords, 2_247, 138.0, true));
+        // Clean 324 m walkway for a 138 m station transfer must be accepted
+        assert!(is_sane_walk_route(&coords, 324, 138.0, true));
     }
 }

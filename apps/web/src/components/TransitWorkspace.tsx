@@ -266,6 +266,10 @@ export function TransitWorkspace() {
 
   useEffect(() => {
     insightAbortRef.current?.abort();
+    if (process.env.NEXT_PUBLIC_ENABLE_AI !== "true") {
+      setRouteInsight(null);
+      return;
+    }
     if (!routeResp || routeResp.routes.length < 2 || !origin || !dest) {
       setRouteInsight(null);
       return;

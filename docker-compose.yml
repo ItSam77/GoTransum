@@ -7,7 +7,9 @@ services:
       - DATA_DIR=/app/data/build
       - PORT=8080
       - RUST_LOG=info
-      - TRUST_PROXY=true
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - ENABLE_AI_ENDPOINTS=${ENABLE_AI_ENDPOINTS:-false}
+      - PROXY_SHARED_SECRET=${PROXY_SHARED_SECRET:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
     expose:
@@ -29,6 +31,8 @@ services:
     environment:
       - ROUTING_API_URL=http://routing-rs:8080
       - PORT=3000
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - PROXY_SHARED_SECRET=${PROXY_SHARED_SECRET:-}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

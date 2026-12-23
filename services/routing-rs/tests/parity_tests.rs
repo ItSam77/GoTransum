@@ -1,7 +1,7 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use routing_rs::ai::AiService;
-use routing_rs::api::{build_app, AppState};
+use routing_rs::api::{build_app, build_app_with_ai_enabled, AppState};
 use routing_rs::fares::calculate_transit_legs_fare;
 use routing_rs::geocode::{search_local_places, GeocodeService};
 use routing_rs::graph::TransitIndex;
@@ -2048,7 +2048,28 @@ async fn test_ai_plan_and_explain_endpoints_offline_fallback() {
         ai: AiService::new_offline(),
         reports: ReportService::new(),
     });
-    let app = build_app(state);
+    let app_disabled = build_app_with_ai_enabled(state.clone(), false);
+    for uri in ["/api/ai/plan", "/api/ai/explain-route"] {
+        let resp = app_disabled
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(uri)
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"prompt":"halo"}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            StatusCode::NOT_FOUND,
+            "AI endpoint {uri} must return 404 when disabled"
+        );
+    }
+
+    let app = build_app_with_ai_enabled(state, true);
 
     // 1. Overlong prompt rejected with 400
     let long_prompt = "a".repeat(250);
@@ -2349,5 +2370,118 @@ async fn test_geocode_typo_fallback_and_community_report_consensus() {
             .iter()
             .any(|a| a["line_id"] == "TJ_1" && a["report_count"] == 3),
         "Expected active consensus alert for TJ_1 with 3 reports, got: {alerts:?}"
+    );
+}
+
+#[test]
+fn test_rempoa_jalan_flamboyan_to_jalan_praja_includes_tj_1q() {
+    let idx = load_index();
+    for (dest_label, dlat, dlon) in [
+        ("Kantor Camat Kebayoran Lama", -6.2494979, 106.7785206),
+        ("Jalan Praja, Kebayoran Lama Selatan", -6.2470, 106.7795),
+    ] {
+        let out = compute_point_to_point_alternatives(
+            &idx,
+            &GeoPointInput {
+                label: Some("Jalan Flamboyan Cantik".into()),
+                lat: -6.284726,
+                lon: 106.7580792,
+                stop_id: None,
+            },
+            &GeoPointInput {
+                label: Some(dest_label.into()),
+                lat: dlat,
+                lon: dlon,
+                stop_id: None,
+            },
+            "offpeak",
+            "11:53",
+            "weekday",
+            false,
+            false,
+            None,
+            None,
+            3,
+        );
+        let has_direct_1q = out.routes.iter().any(|r| {
+            !r.direct_ojol_only
+                && r.transit_route.transfers == 0
+                && r.transit_route.lines_used.iter().any(|l| l == "TJ_1Q")
+        });
+        assert!(
+            has_direct_1q,
+            "Expected direct TJ_1Q option for Jalan Flamboyan Cantik -> {dest_label}, got: {:?}",
+            out.routes
+                .iter()
+                .map(|r| (
+                    &r.signature,
+                    r.fare.total_low,
+                    r.total_low,
+                    r.total_high,
+                    &r.tags
+                ))
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn test_cisauk_to_shelter_pik2_includes_tj_9e_alternative() {
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Cisauk".into()),
+            lat: -6.324445,
+            lon: 106.641626,
+            stop_id: Some("krl_rail_node_7249140957".into()),
+        },
+        &GeoPointInput {
+            label: Some("Shelter PIK 2".into()),
+            lat: -6.039902,
+            lon: 106.696259,
+            stop_id: Some("tj_non_brt_B08123P".into()),
+        },
+        "offpeak",
+        "15:22",
+        "weekday",
+        false,
+        false,
+        None,
+        None,
+        3,
+    );
+    let debug_routes: Vec<_> = out
+        .routes
+        .iter()
+        .map(|r| {
+            (
+                &r.signature,
+                r.fare.total_low,
+                r.total_low,
+                r.total_high,
+                &r.tags,
+            )
+        })
+        .collect();
+
+    let has_9e_t31 = out.routes.iter().any(|r| {
+        r.transit_route.lines_used.iter().any(|l| l == "KRL_R")
+            && r.transit_route.lines_used.iter().any(|l| l == "TJ_9E")
+            && r.transit_route.lines_used.iter().any(|l| l == "TJ_T31")
+    });
+    let has_jak11_t31 = out.routes.iter().any(|r| {
+        r.transit_route.lines_used.iter().any(|l| l == "KRL_R")
+            && r.transit_route.lines_used.iter().any(|l| l == "TJ_JAK.11")
+            && r.transit_route.lines_used.iter().any(|l| l == "TJ_T31")
+    });
+
+    assert!(
+        has_9e_t31,
+        "Expected Cisauk -> Shelter PIK 2 to include KRL_R + TJ_9E + TJ_T31 alternative, got: {debug_routes:?}"
+    );
+    assert!(
+        has_jak11_t31,
+        "Expected Cisauk -> Shelter PIK 2 to keep cheaper KRL_R + TJ_JAK.11 + TJ_T31 option, got: {debug_routes:?}"
     );
 }

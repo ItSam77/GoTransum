@@ -56,6 +56,71 @@ fn trust_proxy() -> bool {
     })
 }
 
+pub fn ai_endpoints_enabled() -> bool {
+    std::env::var("ENABLE_AI_ENDPOINTS")
+        .ok()
+        .map(|v| {
+            let low = v.trim().to_ascii_lowercase();
+            low == "1" || low == "true" || low == "yes"
+        })
+        .unwrap_or(false)
+}
+
+fn proxy_shared_secret() -> Option<&'static str> {
+    static SECRET: OnceLock<Option<String>> = OnceLock::new();
+    SECRET
+        .get_or_init(|| {
+            std::env::var("PROXY_SHARED_SECRET")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
+        .as_deref()
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn extract_client_ip_with_config(
+    headers: &HeaderMap,
+    conn_ip: Option<String>,
+    trust_proxy_flag: bool,
+    required_secret: Option<&str>,
+) -> String {
+    let secret_ok = match required_secret {
+        None => true,
+        Some(expected) => headers
+            .get("x-proxy-secret")
+            .and_then(|v| v.to_str().ok())
+            .map(|v| constant_time_eq(v.trim().as_bytes(), expected.as_bytes()))
+            .unwrap_or(false),
+    };
+
+    if trust_proxy_flag && secret_ok {
+        if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+            let trimmed = xri.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+            // Take the rightmost proxy-appended IP, never the client-spoofable leftmost value.
+            if let Some(last) = xff.split(',').rev().map(|s| s.trim()).find(|s| !s.is_empty()) {
+                return last.to_string();
+            }
+        }
+    }
+    conn_ip.unwrap_or_else(|| "local".to_string())
+}
+
 #[derive(Clone, Debug)]
 pub struct SafeIpKeyExtractor;
 
@@ -63,24 +128,16 @@ impl KeyExtractor for SafeIpKeyExtractor {
     type Key = String;
 
     fn extract<T>(&self, req: &Request<T>) -> Result<Self::Key, GovernorError> {
-        if trust_proxy() {
-            if let Some(xri) = req.headers().get("x-real-ip").and_then(|v| v.to_str().ok()) {
-                let trimmed = xri.trim();
-                if !trimmed.is_empty() {
-                    return Ok(trimmed.to_string());
-                }
-            }
-            if let Some(xff) = req.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-                // Take the rightmost proxy-appended IP, never the client-spoofable leftmost value.
-                if let Some(last) = xff.split(',').rev().map(|s| s.trim()).find(|s| !s.is_empty()) {
-                    return Ok(last.to_string());
-                }
-            }
-        }
-        if let Some(ci) = req.extensions().get::<ConnectInfo<SocketAddr>>() {
-            return Ok(ci.0.ip().to_string());
-        }
-        Ok("local".to_string())
+        let conn_ip = req
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ci| ci.0.ip().to_string());
+        Ok(extract_client_ip_with_config(
+            req.headers(),
+            conn_ip,
+            trust_proxy(),
+            proxy_shared_secret(),
+        ))
     }
 }
 
@@ -473,23 +530,8 @@ fn extract_client_key(
     headers: &HeaderMap,
     conn_info: Option<&Extension<ConnectInfo<SocketAddr>>>,
 ) -> String {
-    if trust_proxy() {
-        if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
-            let trimmed = xri.trim();
-            if !trimmed.is_empty() {
-                return trimmed.to_string();
-            }
-        }
-        if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-            if let Some(last) = xff.split(',').rev().map(|s| s.trim()).find(|s| !s.is_empty()) {
-                return last.to_string();
-            }
-        }
-    }
-    if let Some(Extension(ConnectInfo(addr))) = conn_info {
-        return addr.ip().to_string();
-    }
-    "local".to_string()
+    let conn_ip = conn_info.map(|Extension(ConnectInfo(addr))| addr.ip().to_string());
+    extract_client_ip_with_config(headers, conn_ip, trust_proxy(), proxy_shared_secret())
 }
 
 async fn resolve_place_with_ai_fallback(state: &Arc<AppState>, query: &str) -> Option<GeoPointInput> {
@@ -972,6 +1014,10 @@ async fn post_report(
 }
 
 pub fn build_app(state: Arc<AppState>) -> Router {
+    build_app_with_ai_enabled(state, ai_endpoints_enabled())
+}
+
+pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Router {
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
             .per_millisecond(125)
@@ -990,11 +1036,13 @@ pub fn build_app(state: Arc<AppState>) -> Router {
             .expect("valid ai governor config"),
     );
 
-    let ai_and_report_routes = Router::new()
-        .route("/api/ai/plan", post(post_ai_plan))
-        .route("/api/ai/explain-route", post(post_ai_explain_route))
-        .route("/api/reports", post(post_report))
-        .layer(GovernorLayer::new(ai_governor_conf));
+    let mut ai_and_report_routes = Router::new().route("/api/reports", post(post_report));
+    if enable_ai {
+        ai_and_report_routes = ai_and_report_routes
+            .route("/api/ai/plan", post(post_ai_plan))
+            .route("/api/ai/explain-route", post(post_ai_explain_route));
+    }
+    let ai_and_report_routes = ai_and_report_routes.layer(GovernorLayer::new(ai_governor_conf));
 
     Router::new()
         .route("/healthz", get(healthz))
@@ -1011,5 +1059,60 @@ pub fn build_app(state: Arc<AppState>) -> Router {
         .layer(CompressionLayer::new())
         .layer(GovernorLayer::new(governor_conf))
         .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ignores_spoofed_headers_when_trust_proxy_disabled() {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-real-ip", HeaderValue::from_static("1.2.3.4"));
+        headers.insert("x-forwarded-for", HeaderValue::from_static("5.6.7.8"));
+
+        let ip = extract_client_ip_with_config(
+            &headers,
+            Some("203.0.113.10".to_string()),
+            false,
+            None,
+        );
+        assert_eq!(ip, "203.0.113.10");
+    }
+
+    #[test]
+    fn requires_matching_proxy_secret_when_configured() {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-real-ip", HeaderValue::from_static("198.51.100.7"));
+
+        // Missing secret -> falls back to direct socket IP
+        let ip_missing = extract_client_ip_with_config(
+            &headers,
+            Some("203.0.113.10".to_string()),
+            true,
+            Some("super-secret"),
+        );
+        assert_eq!(ip_missing, "203.0.113.10");
+
+        // Wrong secret -> falls back to direct socket IP
+        headers.insert("x-proxy-secret", HeaderValue::from_static("wrong-secret"));
+        let ip_wrong = extract_client_ip_with_config(
+            &headers,
+            Some("203.0.113.10".to_string()),
+            true,
+            Some("super-secret"),
+        );
+        assert_eq!(ip_wrong, "203.0.113.10");
+
+        // Matching secret -> trusts forwarded IP
+        headers.insert("x-proxy-secret", HeaderValue::from_static("super-secret"));
+        let ip_ok = extract_client_ip_with_config(
+            &headers,
+            Some("203.0.113.10".to_string()),
+            true,
+            Some("super-secret"),
+        );
+        assert_eq!(ip_ok, "198.51.100.7");
+    }
 }
 

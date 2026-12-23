@@ -72,11 +72,38 @@ export async function proxyToRoutingBackend(
 
   upstreamHeaders.set("user-agent", req.headers.get("user-agent") || "GoTransum-Web/2.0");
 
-  const xff = req.headers.get("x-forwarded-for");
-  if (xff) upstreamHeaders.set("x-forwarded-for", xff);
+  // Forward client IP only when running behind a trusted platform/reverse proxy.
+  // Never blindly forward spoofable raw x-real-ip headers from the public client.
+  const proxySecret = (process.env.PROXY_SHARED_SECRET || "").trim();
+  const isVercel = Boolean(process.env.VERCEL);
+  const trustProxy = (process.env.TRUST_PROXY || "").trim().toLowerCase() === "true";
 
-  const xRealIp = req.headers.get("x-real-ip");
-  if (xRealIp) upstreamHeaders.set("x-real-ip", xRealIp);
+  if (isVercel) {
+    const vercelIp = (req.headers.get("x-vercel-forwarded-for") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .find(Boolean);
+    const fallbackXff = (req.headers.get("x-forwarded-for") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .pop();
+    const clientIp = vercelIp || fallbackXff;
+    if (clientIp) {
+      upstreamHeaders.set("x-real-ip", clientIp);
+      if (proxySecret) {
+        upstreamHeaders.set("x-proxy-secret", proxySecret);
+      }
+    }
+  } else if (trustProxy) {
+    const xRealIp = (req.headers.get("x-real-ip") || "").trim();
+    const xff = (req.headers.get("x-forwarded-for") || "").trim();
+    if (xRealIp) upstreamHeaders.set("x-real-ip", xRealIp);
+    if (xff) upstreamHeaders.set("x-forwarded-for", xff);
+    if (proxySecret && (xRealIp || xff)) {
+      upstreamHeaders.set("x-proxy-secret", proxySecret);
+    }
+  }
 
   upstreamHeaders.set(PROXY_HOP_HEADER, String((Number.isFinite(hop) ? hop : 0) + 1));
 

@@ -1883,6 +1883,15 @@ pub fn compute_point_to_point_alternatives(
             ])),
             exclude_modes: Some(HashSet::from(["krl", "mrt", "lrt_jakarta", "lrt_jabodebek"])),
         },
+        ProfileDef {
+            name: "no_mikrotrans",
+            max_access_stops: 18,
+            within_meters: 2000,
+            transfer_penalty: 5.0,
+            ojol_penalty: 12.0,
+            mode_multipliers: None,
+            exclude_modes: Some(HashSet::from(["mikrotrans"])),
+        },
     ];
 
     let mut unique_map: HashMap<String, RouteOption> = HashMap::new();
@@ -1973,6 +1982,9 @@ pub fn compute_point_to_point_alternatives(
     }
 
     let direct_ojol_mid = (direct_ojol.time_low as f64 + direct_ojol.time_high as f64) / 2.0;
+    let has_walkable_transit = unique_map
+        .values()
+        .any(|r| total_ojol_meters(r.first_mile.as_ref(), r.last_mile.as_ref()) == 0);
     let raw_pool: Vec<RouteOption> = unique_map
         .into_values()
         .filter(|r| {
@@ -1982,7 +1994,8 @@ pub fn compute_point_to_point_alternatives(
             }
             let excessive_ojol_ratio =
                 direct_street_m > 0 && (ojol_access_m as f64) >= (direct_street_m as f64) * 0.70;
-            let worse_than_direct_ojol = r.fare.total_low >= direct_ojol.fare_low
+            let worse_than_direct_ojol = has_walkable_transit
+                && r.fare.total_low >= direct_ojol.fare_low
                 && r.total_mid >= direct_ojol_mid + 5.0;
             !(excessive_ojol_ratio || worse_than_direct_ojol)
         })
@@ -2238,9 +2251,14 @@ pub fn compute_point_to_point_alternatives(
         .iter()
         .map(|r| r.total_mid)
         .fold(f64::INFINITY, f64::min);
+    let all_worse_than_direct_ojol = !selected.is_empty()
+        && selected
+            .iter()
+            .all(|r| r.fare.total_low >= direct_ojol.fare_low && r.total_mid >= direct_ojol_mid + 5.0);
     if selected.len() < max_routes
         && direct_street_m <= 6_000
-        && fastest_transit_mid >= (direct_ojol.time_high as f64) * 1.5
+        && (fastest_transit_mid >= (direct_ojol.time_high as f64) * 1.5
+            || all_worse_than_direct_ojol)
     {
         selected.push(build_direct_ojol_option(&direct_ojol, direct_street_m));
     }

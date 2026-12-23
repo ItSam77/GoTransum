@@ -24,6 +24,7 @@ docs/media/*.mp4
 .env*.local
 *.log
 audit.md
+security-audit.md
 123.md
 DESIGN.md
 PRODUCT.md
