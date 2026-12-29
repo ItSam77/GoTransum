@@ -373,3 +373,77 @@ export interface SubmitReportResponse {
   used_ai: boolean;
 }
 
+export type BanjirkuStatusSiaga = "normal" | "siaga_3" | "siaga_2" | "siaga_1";
+export type BanjirkuTrend = "naik_cepat" | "naik" | "stabil" | "turun";
+
+export interface BanjirkuWaterLevelProperties {
+  stationId: number;
+  nama: string;
+  sungai: string | null;
+  kota: string | null;
+  tinggiCm: number;
+  deltaCm: number | null;
+  trend: BanjirkuTrend;
+  statusSiaga: BanjirkuStatusSiaga;
+  statusLabel: string;
+  statusSymbol: "▲" | "◆" | "●" | "✓" | string;
+  markerColor: string;
+  measuredAt: string;
+  fetchedAt: string;
+  isStale: boolean;
+  isMock: boolean;
+  osmUrl?: string | null;
+}
+
+export interface BanjirkuWaterLevelsMetadata {
+  mode?: string;
+  lastFetchedAt?: string | null;
+  latestMeasuredAt?: string | null;
+  isStale?: boolean;
+  isMock?: boolean;
+  staleMessage?: string | null;
+  attribution?: string | null;
+  totalFeatures?: number;
+}
+
+export interface BanjirkuWaterLevelsGeoJson
+  extends GeoJSON.FeatureCollection<GeoJSON.Point, BanjirkuWaterLevelProperties> {
+  metadata?: BanjirkuWaterLevelsMetadata;
+}
+
+export interface BanjirkuNearbyPoint {
+  lat: number;
+  lon: number;
+  label?: string;
+}
+
+export interface BanjirkuNearbyMatch {
+  stationId: number;
+  nama: string;
+  sungai: string | null;
+  tinggiCm: number;
+  deltaCm: number | null;
+  trend: BanjirkuTrend;
+  statusSiaga: BanjirkuStatusSiaga;
+  measuredAt: string;
+  minDistanceKm: number;
+  nearestPointLabel?: string | null;
+  osmUrl?: string | null;
+}
+
+export interface BanjirkuNearbyRouteResponse {
+  mode?: string;
+  meta?: {
+    latestMeasuredAt?: string | null;
+    lastFetchedAt?: string | null;
+    isStale?: boolean;
+    isMock?: boolean;
+    staleMessage?: string | null;
+  };
+  radiusKm: number;
+  hasAlert: boolean;
+  alertCount: number;
+  highestStatus: BanjirkuStatusSiaga | null;
+  matches: BanjirkuNearbyMatch[];
+}
+

@@ -3,8 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { ChevronDown, ChevronUp, Layers, RefreshCw } from "lucide-react";
-import { fetchNetworkLayer } from "@/lib/api";
+import { ChevronDown, ChevronUp, Layers, RefreshCw, X } from "lucide-react";
+import { fetchBanjirkuWaterLevels, fetchNetworkLayer } from "@/lib/api";
+import {
+  formatBanjirkuTrend,
+  formatBanjirkuWib,
+  formatStatusSiagaLabel,
+  formatWaterCm,
+} from "@/lib/banjirku-format";
 import {
   buildCartoVoyagerRasterStyle,
   buildCleanVectorStyle,
@@ -12,6 +18,8 @@ import {
 } from "@/lib/map-style";
 import { formatDistance, formatModeLabel, isLightHexColor } from "@/lib/format";
 import type {
+  BanjirkuWaterLevelProperties,
+  BanjirkuWaterLevelsGeoJson,
   GeoPoint,
   MapFocusSegment,
   RouteOption,
@@ -219,6 +227,8 @@ export default function TransitMap({
   const [showNonBrt, setShowNonBrt] = useState(false);
   const [showMikrotrans, setShowMikrotrans] = useState(false);
   const [showStops, setShowStops] = useState(false);
+  const [showWaterLevels, setShowWaterLevels] = useState(false);
+  const [waterLevelsNotice, setWaterLevelsNotice] = useState<string | null>(null);
   const [useOsmBasemap, setUseOsmBasemap] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -228,6 +238,11 @@ export default function TransitMap({
   const [isPickDragging, setIsPickDragging] = useState(false);
 
   const layerCacheRef = useRef<Record<string, GeoJSON.FeatureCollection>>({});
+  const waterLevelsCacheRef = useRef<{
+    data: BanjirkuWaterLevelsGeoJson;
+    fetchedAt: number;
+  } | null>(null);
+  const waterPopupRef = useRef<maplibregl.Popup | null>(null);
   const abMarkersRef = useRef<{ origin?: maplibregl.Marker; dest?: maplibregl.Marker }>({});
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const mapReadySignaledRef = useRef(false);
@@ -475,6 +490,7 @@ export default function TransitMap({
     ensureSource("jtg-net-non-brt");
     ensureSource("jtg-net-mikrotrans");
     ensureSource("jtg-net-stops");
+    ensureSource("banjirku-tma");
     ensureSource("jtg-route-transit");
     ensureSource("jtg-route-street");
     ensureSource("jtg-route-nodes");
@@ -623,6 +639,174 @@ export default function TransitMap({
       });
     }
 
+    if (!map.getLayer("banjirku-tma-circle")) {
+      map.addLayer({
+        id: "banjirku-tma-circle",
+        type: "circle",
+        source: "banjirku-tma",
+        layout: { visibility: "none" },
+        paint: {
+          "circle-radius": [
+            "match",
+            ["get", "statusSiaga"],
+            "siaga_1",
+            9,
+            "siaga_2",
+            8.5,
+            "siaga_3",
+            8,
+            5.5,
+          ],
+          "circle-color": ["coalesce", ["get", "markerColor"], "#0284c7"],
+          "circle-stroke-color": "#0f172a",
+          "circle-stroke-width": [
+            "case",
+            ["==", ["get", "statusSiaga"], "normal"],
+            1.5,
+            2.2,
+          ],
+          "circle-opacity": 0.95,
+        },
+      });
+
+      const openWaterPopup = (e: maplibregl.MapLayerMouseEvent) => {
+        if (pickModeRef.current) return;
+        const feat = e.features?.[0];
+        if (!feat || feat.geometry.type !== "Point") return;
+        const rawProps = (feat.properties || {}) as Record<string, unknown>;
+        const coords = feat.geometry.coordinates as [number, number];
+
+        const nama = String(rawProps.nama || "Pos Pintu Air");
+        const sungai = rawProps.sungai ? String(rawProps.sungai) : "";
+        const kota = rawProps.kota ? String(rawProps.kota) : "";
+        const statusSiaga = String(rawProps.statusSiaga || "normal") as BanjirkuWaterLevelProperties["statusSiaga"];
+        const statusLabel = formatStatusSiagaLabel(
+          statusSiaga,
+          typeof rawProps.statusLabel === "string" ? rawProps.statusLabel : null
+        );
+        const statusSymbol = String(rawProps.statusSymbol || "✓");
+        const markerColor = String(rawProps.markerColor || "#0284c7");
+        const tinggiCm = Number(rawProps.tinggiCm);
+        const deltaCm =
+          rawProps.deltaCm === null || rawProps.deltaCm === undefined || rawProps.deltaCm === ""
+            ? null
+            : Number(rawProps.deltaCm);
+        const trend = String(rawProps.trend || "stabil");
+        const measuredAt = typeof rawProps.measuredAt === "string" ? rawProps.measuredAt : null;
+        const isStale = rawProps.isStale === true || rawProps.isStale === "true";
+
+        // Build popup DOM strictly with createElement + textContent (zero innerHTML / XSS safe)
+        const wrap = document.createElement("div");
+        wrap.className = "space-y-1.5 text-xs text-slate-800 max-w-[240px]";
+
+        const title = document.createElement("strong");
+        title.className = "block text-[13px] font-bold text-slate-900 leading-snug";
+        title.textContent = nama;
+        wrap.appendChild(title);
+
+        const locParts = [sungai, kota].filter(Boolean).join(" · ");
+        if (locParts) {
+          const sub = document.createElement("div");
+          sub.className = "text-[11px] text-slate-600";
+          sub.textContent = locParts;
+          wrap.appendChild(sub);
+        }
+
+        const badgeRow = document.createElement("div");
+        badgeRow.className = "flex flex-wrap items-center gap-1.5 pt-0.5";
+
+        const badge = document.createElement("span");
+        const isLightMarker = isLightHexColor(markerColor);
+        badge.style.backgroundColor = markerColor;
+        badge.style.color = isLightMarker ? "#0f172a" : "#ffffff";
+        badge.className =
+          "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border border-slate-900/20";
+        badge.textContent = `${statusSymbol} ${statusLabel}`;
+        badgeRow.appendChild(badge);
+
+        if (isStale) {
+          const staleBadge = document.createElement("span");
+          staleBadge.className =
+            "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300";
+          staleBadge.textContent = "Data mungkin usang";
+          badgeRow.appendChild(staleBadge);
+        }
+        wrap.appendChild(badgeRow);
+
+        const levelRow = document.createElement("div");
+        levelRow.className = "font-semibold text-slate-900 tabular-nums";
+        levelRow.textContent = `Tinggi air: ${formatWaterCm(tinggiCm)}`;
+        wrap.appendChild(levelRow);
+
+        const trendRow = document.createElement("div");
+        trendRow.className = "text-[11px] text-slate-700 tabular-nums";
+        trendRow.textContent = `Tren: ${formatBanjirkuTrend(trend, deltaCm)}`;
+        wrap.appendChild(trendRow);
+
+        const timeRow = document.createElement("div");
+        timeRow.className = "text-[11px] text-slate-600 tabular-nums";
+        timeRow.textContent = `Diukur: ${formatBanjirkuWib(measuredAt)}`;
+        wrap.appendChild(timeRow);
+
+        const attr = document.createElement("div");
+        attr.className = "text-[10px] text-slate-500 pt-1 border-t border-slate-200";
+        attr.textContent = "Dinas SDA DKI Jakarta · BanjirKu";
+        wrap.appendChild(attr);
+
+        popupRef.current?.remove();
+        waterPopupRef.current?.remove();
+        waterPopupRef.current = new maplibregl.Popup({ offset: 10 })
+          .setLngLat(coords)
+          .setDOMContent(wrap)
+          .addTo(map);
+      };
+
+      map.on("click", "banjirku-tma-circle", openWaterPopup);
+      map.on("mouseenter", "banjirku-tma-circle", () => {
+        if (!pickModeRef.current) map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "banjirku-tma-circle", () => {
+        map.getCanvas().style.cursor = pickModeRef.current ? "crosshair" : "";
+      });
+
+      const styleObj = map.getStyle();
+      if (styleObj?.glyphs && !map.getLayer("banjirku-tma-label")) {
+        map.addLayer({
+          id: "banjirku-tma-label",
+          type: "symbol",
+          source: "banjirku-tma",
+          minzoom: 11.5,
+          layout: {
+            visibility: "none",
+            "text-field": [
+              "concat",
+              ["coalesce", ["get", "statusSymbol"], ""],
+              " ",
+              ["coalesce", ["get", "nama"], ""],
+            ],
+            "text-font": ["Noto Sans Bold"],
+            "text-size": 11,
+            "text-offset": [0, 1.35],
+            "text-anchor": "top",
+            "text-max-width": 10,
+            "text-padding": 3,
+          },
+          paint: {
+            "text-color": "#0f172a",
+            "text-halo-color": "#ffffff",
+            "text-halo-width": 1.6,
+          },
+        });
+        map.on("click", "banjirku-tma-label", openWaterPopup);
+        map.on("mouseenter", "banjirku-tma-label", () => {
+          if (!pickModeRef.current) map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "banjirku-tma-label", () => {
+          map.getCanvas().style.cursor = pickModeRef.current ? "crosshair" : "";
+        });
+      }
+    }
+
     if (!map.getLayer("jtg-route-transit-casing")) {
       map.addLayer({
         id: "jtg-route-transit-casing",
@@ -760,6 +944,66 @@ export default function TransitMap({
     loadAndSet("mikrotrans", "jtg-net-mikrotrans", "jtg-net-mikrotrans-line", showMikrotrans);
     loadAndSet("stops", "jtg-net-stops", "jtg-net-stops-circle", showStops);
   }, [showLines, showNonBrt, showMikrotrans, showStops, styleReadySeq]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleLoadedRef.current || styleReadySeq === 0) return;
+
+    const vis = showWaterLevels ? "visible" : "none";
+    if (map.getLayer("banjirku-tma-circle")) {
+      map.setLayoutProperty("banjirku-tma-circle", "visibility", vis);
+    }
+    if (map.getLayer("banjirku-tma-label")) {
+      map.setLayoutProperty("banjirku-tma-label", "visibility", vis);
+    }
+
+    if (!showWaterLevels) {
+      setWaterLevelsNotice(null);
+      waterPopupRef.current?.remove();
+      waterPopupRef.current = null;
+      return;
+    }
+
+    const src = map.getSource("banjirku-tma") as maplibregl.GeoJSONSource | undefined;
+    const cached = waterLevelsCacheRef.current;
+    if (cached && Date.now() - cached.fetchedAt < 120_000) {
+      setWaterLevelsNotice(null);
+      src?.setData(cached.data);
+      return;
+    }
+
+    const controller = new AbortController();
+    fetchBanjirkuWaterLevels(controller.signal)
+      .then((fc) => {
+        if (controller.signal.aborted) return;
+        const metaStale = Boolean(fc.metadata?.isStale);
+        const normalized: BanjirkuWaterLevelsGeoJson =
+          metaStale && Array.isArray(fc.features)
+            ? {
+                ...fc,
+                features: fc.features.map((f) => ({
+                  ...f,
+                  properties: {
+                    ...f.properties,
+                    isStale: Boolean(f.properties?.isStale || metaStale),
+                  },
+                })),
+              }
+            : fc;
+        waterLevelsCacheRef.current = { data: normalized, fetchedAt: Date.now() };
+        setWaterLevelsNotice(null);
+        const liveSrc = map.getSource("banjirku-tma") as maplibregl.GeoJSONSource | undefined;
+        liveSrc?.setData(normalized);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        const liveSrc = map.getSource("banjirku-tma") as maplibregl.GeoJSONSource | undefined;
+        liveSrc?.setData(EMPTY_FC);
+        setWaterLevelsNotice("Data pintu air sedang tidak tersedia");
+      });
+
+    return () => controller.abort();
+  }, [showWaterLevels, styleReadySeq]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1178,8 +1422,12 @@ export default function TransitMap({
         </div>
       )}
 
-      {/* Desktop Map Layers Popover (hidden on mobile) */}
-      <div className="hidden md:flex fixed top-3 right-3 z-20 flex-col items-end gap-1.5">
+      {/* Map Layers Popover (desktop always; mobile while viewing map) */}
+      <div
+        className={`${
+          mobileActive && !pickMode && !detailOpen ? "flex" : "hidden md:flex"
+        } fixed top-3 right-3 z-20 flex-col items-end gap-1.5`}
+      >
         <button
           type="button"
           onClick={() => {
@@ -1236,12 +1484,39 @@ export default function TransitMap({
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
+                checked={showWaterLevels}
+                onChange={(e) => setShowWaterLevels(e.target.checked)}
+                className="accent-sky-600"
+              />
+              <span>Pintu Air</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
                 checked={useOsmBasemap}
                 onChange={(e) => setUseOsmBasemap(e.target.checked)}
                 className="accent-sky-600"
               />
               <span>Peta detail OSM</span>
             </label>
+          </div>
+        )}
+
+        {waterLevelsNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="max-w-[240px] rounded-xl bg-amber-50/95 border border-amber-300 text-amber-950 px-3 py-1.5 text-[11px] font-semibold shadow-md flex items-center gap-2"
+          >
+            <span>{waterLevelsNotice}</span>
+            <button
+              type="button"
+              onClick={() => setWaterLevelsNotice(null)}
+              aria-label="Tutup catatan pintu air"
+              className="p-0.5 rounded hover:bg-amber-200/60 cursor-pointer shrink-0"
+            >
+              <X className="w-3 h-3" aria-hidden="true" />
+            </button>
           </div>
         )}
       </div>

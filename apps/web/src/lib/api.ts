@@ -1,6 +1,9 @@
 import type {
   ActiveReportsResponse,
   AiPlanResponse,
+  BanjirkuNearbyPoint,
+  BanjirkuNearbyRouteResponse,
+  BanjirkuWaterLevelsGeoJson,
   ExplainRoutePayload,
   ExplainRouteResponse,
   GeocodeResponse,
@@ -165,6 +168,32 @@ export async function submitCommunityReport(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal,
+  });
+}
+
+export async function fetchBanjirkuWaterLevels(
+  signal?: AbortSignal
+): Promise<BanjirkuWaterLevelsGeoJson> {
+  return jsonFetch<BanjirkuWaterLevelsGeoJson>(
+    "/api/banjirku/water-levels?format=geojson",
+    { signal, cache: "no-store" }
+  );
+}
+
+export async function fetchBanjirkuNearbyRoute(
+  payload: {
+    radiusKm?: number;
+    onlySiaga?: boolean;
+    points: BanjirkuNearbyPoint[];
+  },
+  signal?: AbortSignal
+): Promise<BanjirkuNearbyRouteResponse> {
+  return jsonFetch<BanjirkuNearbyRouteResponse>("/api/banjirku/nearby-route", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+    cache: "no-store",
   });
 }
 

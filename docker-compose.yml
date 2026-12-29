@@ -30,6 +30,7 @@ services:
         - ROUTING_API_URL=http://routing-rs:8080
     environment:
       - ROUTING_API_URL=http://routing-rs:8080
+      - BANJIRKU_API_URL=${BANJIRKU_API_URL:-}
       - PORT=3000
       - TRUST_PROXY=${TRUST_PROXY:-false}
       - PROXY_SHARED_SECRET=${PROXY_SHARED_SECRET:-}

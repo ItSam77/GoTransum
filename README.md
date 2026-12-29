@@ -27,7 +27,8 @@ Aplikasi web perencana rute transportasi umum multimoda untuk wilayah **Jabodeta
 
 - **Perencana Rute Multimoda (`/peta`)** — Rute A → B dengan ranking **Pareto-optimal** (mendahulukan opsi termurah dan tercepat), estimasi headway/waktu berbasis jam & hari, akses first-/last-mile jalan kaki atau ojol (**OSRM** + fallback **Valhalla** non-tol), toggle akses jalan pendek vs. ojol, serta UX mobile-first (bottom navigation, gesture bottom sheet, dan mode pinpoint peta).
 - **Pencarian Lokasi Cepat & Geocoding** — Pencarian offline instan via **SQLite FTS5**, deteksi intent halte/stasiun langsung, deduplikasi berbasis OSM-verified vs. Overture, dan reverse geocoding.
-- **Kalkulator Tarif (`/kalkulator`)** & **Ringkasan Tarif (`/tarif`)** — Simulasi ongkos antar-halte lintas moda termasuk tarif reguler, batas tarif integrasi **Rp10.000**, dan **JakLingko Mikrotrans Rp0**.
+- **Kalkulator Tarif (`/kalkulator`)** & **Ringkasan Tarif (`/tarif`)** — Simulasi ongkos antar-halte lintas moda sesuai **Pergub DKI Jakarta No. 31 Tahun 2026** (Mikrotrans **Rp2.000**, intramoda TransJakarta **Rp5.000**, integrasi antarmoda maks **Rp10.000** + info cashback Aplikasi JakLingko).
+- **Layer Pintu Air / TMA DKI Jakarta (BanjirKu)** — Toggle opsional **Pintu Air** di `/peta` (lazy-load, popup aman berbasis DOM tanpa `innerHTML`, label status Siaga & indikator *Data mungkin usang*) serta callout fail-open di detail rute (`RouteDetailSheet`) untuk pos Siaga terdekat.
 - **Panduan Kartu Pembayaran (`/kartu`)** — Kompatibilitas **Kartu JakLingko, e-Money, Flazz, TapCash, BRIZZI, JakCard, KMT, dan QRIS Tap NFC** beserta rekomendasi saldo aman.
 - **Berita, Kanal Resmi & Laporan Komunitas (`/berita`)** — Tautan langsung ke kanal resmi operator (KAI Commuter, TransJakarta, MRT Jakarta, LRT Jabodebek) dan sistem laporan gangguan crowdsourced (hash pelapor FNV-1a, TTL 90 menit, konsensus >= 3 pelapor unik).
 
@@ -98,12 +99,13 @@ Frontend `apps/web` dapat dideploy ke **Vercel** sementara backend `routing-rs` 
 1. Di Vercel, atur **Root Directory** ke `apps/web`.
 2. Tambahkan Environment Variable:
    - `ROUTING_API_URL` = URL publik VPS kamu (mis. `http://<IP_VPS>:3000` atau `https://domain-vps.com`, tanpa trailing slash).
+   - `BANJIRKU_API_URL` *(opsional)* = URL API **BanjirKu** (mis. `http://<IP_VPS>:3005` atau `https://domain-banjirku`, tanpa trailing slash) untuk mengaktifkan layer **Pintu Air** & peringatan TMA di `/peta` via proxy `/api/banjirku/*`. Jika kosong atau tidak terjangkau, aplikasi tetap **fail-open** dan routing berjalan normal.
 3. Deploy — Route Handler runtime (`apps/web/src/app/api/[...path]/route.ts` & `apps/web/src/app/healthz/route.ts`) akan meneruskan request `/api/*` ke VPS tanpa isu CORS atau Mixed Content.
 
 ## Pengujian
 
 ```powershell
-# Rust unit tests (6) & end-to-end parity tests (29)
+# Rust unit tests (10) & end-to-end parity tests (34)
 cd services/routing-rs
 cargo test
 
@@ -134,3 +136,4 @@ npx tsc --noEmit
 ## Atribusi
 
 Data peta dan jaringan dasar © OpenStreetMap contributors (ODbL).
+Data Tinggi Muka Air (TMA) © Dinas Sumber Daya Air (SDA) Provinsi DKI Jakarta · BanjirKu.

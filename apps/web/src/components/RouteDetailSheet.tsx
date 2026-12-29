@@ -10,8 +10,16 @@ import {
   ExternalLink,
   Footprints,
   Info,
+  Waves,
   X,
 } from "lucide-react";
+import { fetchBanjirkuNearbyRoute } from "@/lib/api";
+import {
+  formatBanjirkuWib,
+  formatKmId,
+  formatStatusSiagaLabel,
+  formatWaterCm,
+} from "@/lib/banjirku-format";
 import {
   formatDistance,
   formatModeLabel,
@@ -20,7 +28,14 @@ import {
   formatRupiahRange,
   isLightHexColor,
 } from "@/lib/format";
-import type { MapFocusSegment, RouteLeg, RouteOption, StreetSegmentResult } from "@/lib/types";
+import type {
+  BanjirkuNearbyPoint,
+  BanjirkuNearbyRouteResponse,
+  MapFocusSegment,
+  RouteLeg,
+  RouteOption,
+  StreetSegmentResult,
+} from "@/lib/types";
 import { RideLineBadges } from "./RouteCard";
 
 interface LatLonPoint {
@@ -266,6 +281,8 @@ export function RouteDetailSheet({
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
   const [expandedAltsLegs, setExpandedAltsLegs] = useState<Record<string, boolean>>({});
+  const [nearbyWaterAlert, setNearbyWaterAlert] =
+    useState<BanjirkuNearbyRouteResponse | null>(null);
   useEffect(() => {
     setExpandedAltsLegs({});
   }, [selectedIdx]);
@@ -436,6 +453,69 @@ export function RouteDetailSheet({
 
   const option = routes[selectedIdx] ?? routes[0];
   const { fare } = option;
+
+  const routeWaterCheckPoints = useMemo<BanjirkuNearbyPoint[]>(() => {
+    const out: BanjirkuNearbyPoint[] = [];
+    const seen = new Set<string>();
+    const pushPoint = (lat: number, lon: number, label?: string) => {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || out.length >= 50) return;
+      const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(label ? { lat, lon, label } : { lat, lon });
+    };
+
+    // Prioritize boarding/alighting stops with human-readable labels, then origin/dest
+    for (const leg of option.transit_route.legs) {
+      if (leg.kind !== "ride") continue;
+      if (leg.coords.length >= 1) {
+        pushPoint(leg.coords[0][0], leg.coords[0][1], leg.from_name);
+      }
+      if (leg.coords.length >= 2) {
+        const last = leg.coords[leg.coords.length - 1];
+        pushPoint(last[0], last[1], leg.to_name);
+      }
+    }
+
+    pushPoint(originCoords.lat, originCoords.lon, originLabel);
+    pushPoint(destCoords.lat, destCoords.lon, destLabel);
+
+    // Sample intermediate route coordinates up to 50 points
+    for (const leg of option.transit_route.legs) {
+      if (leg.kind !== "ride" || out.length >= 50) break;
+      const step = Math.max(1, Math.ceil(leg.coords.length / 8));
+      for (let i = step; i < leg.coords.length - 1 && out.length < 50; i += step) {
+        pushPoint(leg.coords[i][0], leg.coords[i][1], leg.display_line_name || leg.line_name);
+      }
+    }
+
+    return out;
+  }, [option, originCoords.lat, originCoords.lon, originLabel, destCoords.lat, destCoords.lon, destLabel]);
+
+  useEffect(() => {
+    if (routeWaterCheckPoints.length === 0) {
+      setNearbyWaterAlert(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetchBanjirkuNearbyRoute(
+      { radiusKm: 2.5, onlySiaga: true, points: routeWaterCheckPoints },
+      controller.signal
+    )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (res.hasAlert && Array.isArray(res.matches) && res.matches.length > 0) {
+          setNearbyWaterAlert(res);
+        } else {
+          setNearbyWaterAlert(null);
+        }
+      })
+      .catch(() => {
+        // Strictly fail-open: never disturb routing or show a red error
+        if (!controller.signal.aborted) setNearbyWaterAlert(null);
+      });
+    return () => controller.abort();
+  }, [routeWaterCheckPoints]);
 
   const timeSegments = useMemo<TimeSegment[]>(() => {
     if (option.direct_walk_only) {
@@ -670,6 +750,61 @@ export function RouteDetailSheet({
             armada.
           </span>
         </div>
+
+        {nearbyWaterAlert?.hasAlert && nearbyWaterAlert.matches.length > 0 && (() => {
+          const lead = nearbyWaterAlert.matches[0];
+          const extraMatches = nearbyWaterAlert.matches.slice(1, 3);
+          const statusLabel = formatStatusSiagaLabel(lead.statusSiaga);
+          const isHighAlert =
+            lead.statusSiaga === "siaga_1" || lead.statusSiaga === "siaga_2";
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`rounded-xl border px-3 py-2 flex items-start gap-2 text-xs leading-relaxed ${
+                isHighAlert
+                  ? "bg-orange-50/90 border-orange-300 text-orange-950"
+                  : "bg-sky-50/90 border-sky-300 text-sky-950"
+              }`}
+            >
+              <Waves
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  isHighAlert ? "text-orange-700" : "text-sky-700"
+                }`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-1">
+                <p>
+                  <strong>Info Pintu Air Terdekat:</strong> {lead.nama} (
+                  <span className="tabular-nums">{formatKmId(lead.minDistanceKm)} km</span>
+                  {lead.nearestPointLabel ? ` dari ${lead.nearestPointLabel}` : ""}) berstatus{" "}
+                  <strong>{statusLabel}</strong> —{" "}
+                  <span className="tabular-nums">{formatWaterCm(lead.tinggiCm)}</span> (ukur{" "}
+                  <span className="tabular-nums">
+                    {formatBanjirkuWib(lead.measuredAt, true)}
+                  </span>
+                  ).
+                </p>
+                {extraMatches.length > 0 && (
+                  <p className="text-[11px] opacity-90">
+                    Pos Siaga lain:{" "}
+                    {extraMatches
+                      .map((m) => `${m.nama} (${formatStatusSiagaLabel(m.statusSiaga)})`)
+                      .join(" · ")}
+                    {nearbyWaterAlert.matches.length > 3
+                      ? ` +${nearbyWaterAlert.matches.length - 3} pos`
+                      : ""}
+                  </p>
+                )}
+                {nearbyWaterAlert.meta?.isStale && (
+                  <p className="text-[11px] font-semibold text-amber-900">
+                    Data pintu air mungkin usang.
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* 2. Proportional Stacked Time Bar */}
         {timeSegments.length > 0 && (
