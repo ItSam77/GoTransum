@@ -325,7 +325,24 @@ fn find_equivalent_lines_for_leg(
     }
 
     let is_tj_family = leg_mode == "tj" || leg_mode == "tj_non_brt";
-    let leg_is_special_tj = leg.fare_idr.unwrap_or(3500) > 3500;
+    let both_brt = (leg.from_stop_type.as_deref() == Some("brt")
+        || (leg.from_stop_type.is_none() && leg.from_stop_id.starts_with("tj_brt_")))
+        && (leg.to_stop_type.as_deref() == Some("brt")
+            || (leg.to_stop_type.is_none() && leg.to_stop_id.starts_with("tj_brt_")));
+    let effective_tj_fare =
+        |mode: &str, service_type: Option<&str>, fare_idr: Option<u32>| -> u32 {
+            let raw = fare_idr.unwrap_or_else(|| match (mode, service_type) {
+                ("mikrotrans", _) | (_, Some("mikrotrans")) => 2_000,
+                (_, Some("transjabodetabek")) => 10_000,
+                _ => 5_000,
+            });
+            if both_brt && service_type == Some("transjabodetabek") && raw <= 10_000 {
+                5_000
+            } else {
+                raw
+            }
+        };
+    let leg_fare = effective_tj_fare(leg_mode, leg.service_type.as_deref(), leg.fare_idr);
 
     if let (Some(from_dirs), Some(to_dirs)) = (
         index.stop_to_line_dirs.get(&leg.from_stop_id),
@@ -344,7 +361,15 @@ fn find_equivalent_lines_for_leg(
             {
                 continue;
             }
-            if !index.headway_map.contains_key(&format!("{cand_line_id}|{period}")) {
+            let has_hw = index
+                .headway_map
+                .contains_key(&format!("{cand_line_id}|{period}"))
+                || (period == "night"
+                    && depart_min.is_some()
+                    && index
+                        .headway_map
+                        .contains_key(&format!("{cand_line_id}|offpeak")));
+            if !has_hw {
                 continue;
             }
             let cand_line = match index.get_line(cand_line_id) {
@@ -358,8 +383,12 @@ fn find_equivalent_lines_for_leg(
                 if cand_line.mode != "tj" && cand_line.mode != "tj_non_brt" {
                     continue;
                 }
-                let cand_is_special_tj = cand_line.fare_idr.unwrap_or(3500) > 3500;
-                if cand_is_special_tj != leg_is_special_tj {
+                let cand_fare = effective_tj_fare(
+                    &cand_line.mode,
+                    cand_line.service_type.as_deref(),
+                    cand_line.fare_idr,
+                );
+                if cand_fare != leg_fare {
                     continue;
                 }
             } else if cand_line.mode != leg_mode {
@@ -973,6 +1002,13 @@ fn run_transit_dijkstra(
                     continue;
                 }
                 let hw_pair = match period_idx {
+                    Some(2) => index.headway_by_line_period[line_idx][2].or_else(|| {
+                        if depart_min.is_some() {
+                            index.headway_by_line_period[line_idx][1]
+                        } else {
+                            None
+                        }
+                    }),
                     Some(pi) => index.headway_by_line_period[line_idx][pi],
                     None => index
                         .headway_map

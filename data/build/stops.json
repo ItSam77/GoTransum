@@ -74,7 +74,7 @@
     "lon": 107.018105,
     "osm_id": "node/5155429394",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "osm"
   },
   {
@@ -1075,7 +1075,7 @@
     "lon": 106.990424,
     "osm_id": "node/8174072563",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "osm"
   },
   {
@@ -1179,7 +1179,7 @@
     "lon": 106.887287,
     "osm_id": "node/9761865798",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "osm"
   },
   {
@@ -67882,7 +67882,7 @@
     "lon": 106.873696,
     "osm_id": null,
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta"
   },
   {
@@ -68376,7 +68376,7 @@
     "lon": 106.81632,
     "osm_id": "node/9935012717",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -68753,7 +68753,7 @@
     "lon": 106.9235,
     "osm_id": "node/11922088961",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -70014,7 +70014,7 @@
     "lon": 106.83303,
     "osm_id": "node/11652050764",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -70924,7 +70924,7 @@
     "lon": 106.790025,
     "osm_id": "node/11017585849",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -71652,7 +71652,7 @@
     "lon": 106.82059,
     "osm_id": "node/1847920730",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -71730,7 +71730,7 @@
     "lon": 107.01686,
     "osm_id": null,
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta"
   },
   {
@@ -72029,7 +72029,7 @@
     "lon": 106.79979,
     "osm_id": "node/12029431547",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -72471,7 +72471,7 @@
     "lon": 106.83506,
     "osm_id": "node/8581688117",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -73472,7 +73472,7 @@
     "lon": 106.79658,
     "osm_id": "node/6282000195",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -75656,7 +75656,7 @@
     "lon": 106.800758,
     "osm_id": "node/9933344317",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -76319,7 +76319,7 @@
     "lon": 106.76966,
     "osm_id": null,
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta"
   },
   {
@@ -76722,7 +76722,7 @@
     "lon": 106.834433,
     "osm_id": "node/9520895617",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -76748,7 +76748,7 @@
     "lon": 106.7978,
     "osm_id": "node/9933297619",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -78256,7 +78256,7 @@
     "lon": 106.64456,
     "osm_id": null,
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta"
   },
   {
@@ -78399,7 +78399,7 @@
     "lon": 106.84292,
     "osm_id": "node/11627399947",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -79244,7 +79244,7 @@
     "lon": 106.8324,
     "osm_id": "node/11956298118",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -80531,7 +80531,7 @@
     "lon": 106.86019,
     "osm_id": "node/11649983074",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -80609,7 +80609,7 @@
     "lon": 106.83381,
     "osm_id": "node/9610573317",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -80739,7 +80739,7 @@
     "lon": 106.833394,
     "osm_id": "node/9520847518",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -81324,7 +81324,7 @@
     "lon": 106.84064,
     "osm_id": "node/9935097117",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -82208,7 +82208,7 @@
     "lon": 106.84025,
     "osm_id": "node/9417559222",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -83833,7 +83833,7 @@
     "lon": 106.77718,
     "osm_id": "node/11953396572",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -84652,7 +84652,7 @@
     "lon": 106.78445,
     "osm_id": "node/11756936779",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -84717,7 +84717,7 @@
     "lon": 106.901141,
     "osm_id": "node/11747691074",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -85068,7 +85068,7 @@
     "lon": 106.83229,
     "osm_id": "node/11956298120",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -85276,7 +85276,7 @@
     "lon": 106.90703,
     "osm_id": "node/11656000863",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -85614,7 +85614,7 @@
     "lon": 106.88179,
     "osm_id": "node/11691482537",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -86264,7 +86264,7 @@
     "lon": 106.84358,
     "osm_id": "node/11666657635",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -88071,7 +88071,7 @@
     "lon": 106.81892,
     "osm_id": "node/11652063688",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -89215,7 +89215,7 @@
     "lon": 106.9002,
     "osm_id": "node/11747681653",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -90359,7 +90359,7 @@
     "lon": 106.784487,
     "osm_id": "node/11756936781",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -90541,7 +90541,7 @@
     "lon": 106.88167,
     "osm_id": "node/11691482537",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -92114,7 +92114,7 @@
     "lon": 106.812169,
     "osm_id": "node/11998271478",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -92686,7 +92686,7 @@
     "lon": 106.990605,
     "osm_id": "node/12646523971",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -92907,7 +92907,7 @@
     "lon": 106.844109,
     "osm_id": "node/11645349999",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -93531,7 +93531,7 @@
     "lon": 106.78198,
     "osm_id": "node/9949166117",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -93544,7 +93544,7 @@
     "lon": 106.885494,
     "osm_id": "node/11245275020",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -93648,7 +93648,7 @@
     "lon": 106.794354,
     "osm_id": "node/11017585850",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -95416,7 +95416,7 @@
     "lon": 106.84213,
     "osm_id": "way/499210700",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -95715,7 +95715,7 @@
     "lon": 106.82295,
     "osm_id": "node/11642086741",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -95793,7 +95793,7 @@
     "lon": 106.81165,
     "osm_id": "node/6180702186",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {
@@ -95871,7 +95871,7 @@
     "lon": 106.847711,
     "osm_id": "node/4548974734",
     "parent_id": null,
-    "is_interchange": false,
+    "is_interchange": true,
     "source": "gtfs_transjakarta+osm"
   },
   {

@@ -2,7 +2,7 @@ use crate::models::{
     AccessMile, FareBreakdown, FareItem, OjolEstimate, RouteLeg, TransitRoute,
 };
 use crate::router::haversine_meters;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 const MRT_ORDERED_KEYWORDS: [&str; 13] = [
     "lebak bulus",
@@ -96,33 +96,80 @@ pub fn estimate_ojol_trip(street_meters: u32) -> OjolEstimate {
     }
 }
 
-fn infer_stop_type<'a>(leg: &'a RouteLeg, is_from: bool) -> &'a str {
-    let explicit = if is_from {
-        leg.from_stop_type.as_deref()
+const MIKROTRANS_FARE_IDR: u32 = 2_000;
+const TJ_INTRAMODA_CAP_IDR: u32 = 5_000;
+const TRANSJABODETABEK_FARE_IDR: u32 = 10_000;
+const INTERMODA_CAP_IDR: u32 = 10_000;
+
+fn effective_tj_family_fare(leg: &RouteLeg) -> u32 {
+    if let Some(f) = leg.fare_idr {
+        return f;
+    }
+    match (leg.mode.as_deref(), leg.service_type.as_deref()) {
+        (Some("mikrotrans"), _) | (_, Some("mikrotrans")) => MIKROTRANS_FARE_IDR,
+        (_, Some("transjabodetabek")) => TRANSJABODETABEK_FARE_IDR,
+        _ => TJ_INTRAMODA_CAP_IDR,
+    }
+}
+
+fn is_brt_endpoint(stop_type: Option<&str>, stop_id: &str) -> bool {
+    match stop_type {
+        Some("brt") => true,
+        Some(_) => false,
+        None => stop_id.starts_with("tj_brt_"),
+    }
+}
+
+fn is_transjabo_leg(leg: &RouteLeg) -> bool {
+    // Naik & turun di Halte BRT pada rute Transjabodetabek dikenai tarif BRT Rp5.000
+    if is_brt_endpoint(leg.from_stop_type.as_deref(), &leg.from_stop_id)
+        && is_brt_endpoint(leg.to_stop_type.as_deref(), &leg.to_stop_id)
+    {
+        return false;
+    }
+    let f = effective_tj_family_fare(leg);
+    leg.service_type.as_deref() == Some("transjabodetabek") && f <= TRANSJABODETABEK_FARE_IDR
+        || f == TRANSJABODETABEK_FARE_IDR
+}
+
+fn is_mikro_leg(leg: &RouteLeg) -> bool {
+    leg.mode.as_deref() == Some("mikrotrans") || leg.service_type.as_deref() == Some("mikrotrans")
+}
+
+fn is_airport_tj_leg(leg: &RouteLeg) -> bool {
+    let mode = leg.mode.as_deref().unwrap_or("");
+    matches!(mode, "tj" | "tj_non_brt" | "mikrotrans")
+        && effective_tj_family_fare(leg) > TRANSJABODETABEK_FARE_IDR
+}
+
+fn tj_family_label(
+    has_transjabo: bool,
+    has_regular_tj: bool,
+    has_mikro: bool,
+    service_types: &HashSet<&str>,
+    expired: bool,
+) -> String {
+    let suffix = if expired { "" } else { " (maks 3 jam)" };
+    if has_transjabo {
+        if has_regular_tj || has_mikro {
+            format!("Transjabodetabek + TransJakarta{suffix}")
+        } else if expired {
+            "Transjabodetabek (flat)".to_string()
+        } else {
+            "Transjabodetabek (maks 3 jam, termasuk integrasi)".to_string()
+        }
+    } else if has_regular_tj {
+        if has_mikro {
+            format!("TransJakarta & Mikrotrans (intramoda{suffix})")
+        } else if service_types.len() == 1 && service_types.contains("brt") {
+            format!("TransJakarta BRT{suffix}")
+        } else if service_types.len() == 1 && service_types.contains("non_brt") {
+            format!("TransJakarta Non-BRT{suffix}")
+        } else {
+            format!("TransJakarta BRT/Non-BRT{suffix}")
+        }
     } else {
-        leg.to_stop_type.as_deref()
-    };
-    if let Some(st @ ("brt" | "non_brt" | "rail" | "mikrotrans")) = explicit {
-        return st;
-    }
-    let sid = if is_from {
-        leg.from_stop_id.as_str()
-    } else {
-        leg.to_stop_id.as_str()
-    };
-    if sid.starts_with("mikrotrans_") {
-        return "mikrotrans";
-    }
-    if sid.starts_with("tj_non_brt_") {
-        return "non_brt";
-    }
-    if sid.starts_with("tj_brt_") {
-        return "brt";
-    }
-    if leg.mode.as_deref() == Some("tj") {
-        "brt"
-    } else {
-        "non_brt"
+        format!("JakLingko Mikrotrans{suffix}")
     }
 }
 
@@ -132,8 +179,6 @@ struct Session<'a> {
     to_name: String,
     legs: Vec<&'a RouteLeg>,
     km: f64,
-    re_tap_at_bus_stop: bool,
-    re_tap_from_bus_stop_to_halte: bool,
 }
 
 pub fn calculate_transit_legs_fare(
@@ -146,37 +191,87 @@ pub fn calculate_transit_legs_fare(
         return empty_fare_breakdown();
     }
 
+    let leg_duration_min: f64 = legs
+        .iter()
+        .map(|leg| leg.ride_min + leg.walk_min + (leg.wait_low + leg.wait_high) / 2.0)
+        .sum();
+    let trip_duration_min = total_duration_min.unwrap_or(leg_duration_min);
+    let within_3h = trip_duration_min <= 180.0;
+
     let mut sessions: Vec<Session> = Vec::new();
-    let mut leg_duration_min = 0.0;
+    let mut airport_lines_seen: HashSet<String> = HashSet::new();
+    let mut airport_items: Vec<FareItem> = Vec::new();
+    let mut transit_total: u32 = 0;
+
+    // Consolidated TJ-family intramoda tracking (used when within_3h == true)
+    let mut tj_has_transjabo = false;
+    let mut tj_has_regular = false;
+    let mut tj_has_mikro = false;
+    let mut tj_km = 0.0f64;
+    let mut tj_service_types: HashSet<&str> = HashSet::new();
+    let mut tj_item_slot: Option<usize> = None;
 
     for leg in legs {
-        leg_duration_min += leg.ride_min + leg.walk_min + (leg.wait_low + leg.wait_high) / 2.0;
         if leg.kind != "ride" {
             continue;
         }
         let leg_mode = leg.mode.as_deref().unwrap_or("tj");
-        let group_mode = if leg_mode == "tj" || leg_mode == "tj_non_brt" {
-            "tj"
-        } else {
-            leg_mode
-        };
 
-        let mut can_merge = sessions.last().is_some_and(|p| p.mode == group_mode);
-        let mut re_tap_at_bus_stop = false;
-        let mut re_tap_from_bus_stop_to_halte = false;
-
-        if can_merge && group_mode == "tj" {
-            let prev = sessions.last().unwrap();
-            let prev_last_leg = *prev.legs.last().unwrap();
-            let prev_exit_type = infer_stop_type(prev_last_leg, false);
-            let next_board_type = infer_stop_type(leg, true);
-            if prev_exit_type != "brt" || next_board_type != "brt" {
-                can_merge = false;
-                re_tap_at_bus_stop = true;
-                re_tap_from_bus_stop_to_halte = prev_exit_type != "brt" && next_board_type == "brt";
+        if is_airport_tj_leg(leg) {
+            let f_idr = effective_tj_family_fare(leg);
+            let lid = leg.line_id.clone().unwrap_or_else(|| "TJ_SH2".to_string());
+            if airport_lines_seen.insert(lid.clone()) {
+                let code = lid.strip_prefix("TJ_").unwrap_or(&lid);
+                airport_items.push(FareItem {
+                    mode: "tj".to_string(),
+                    label: format!("Transbandara {code} (Bandara)"),
+                    amount: Some(f_idr as i64),
+                    amount_low: None,
+                    amount_high: None,
+                    is_discount: false,
+                    is_estimated: false,
+                });
+                transit_total += f_idr;
             }
+            continue;
         }
 
+        let is_tj_family = matches!(leg_mode, "tj" | "tj_non_brt" | "mikrotrans");
+        let group_mode = if is_tj_family { "tj" } else { leg_mode };
+
+        if within_3h && is_tj_family {
+            let st = leg.service_type.as_deref().unwrap_or_else(|| match leg_mode {
+                "mikrotrans" => "mikrotrans",
+                "tj" => "brt",
+                _ => "non_brt",
+            });
+            tj_service_types.insert(st);
+            if is_transjabo_leg(leg) {
+                tj_has_transjabo = true;
+            } else if is_mikro_leg(leg) {
+                tj_has_mikro = true;
+            } else {
+                tj_has_regular = true;
+            }
+            tj_km += leg_distance_km(leg, 1.12);
+
+            if tj_item_slot.is_none() {
+                tj_item_slot = Some(sessions.len());
+                sessions.push(Session {
+                    mode: "tj_consolidated".to_string(),
+                    from_name: leg.from_name.clone(),
+                    to_name: leg.to_name.clone(),
+                    legs: vec![leg],
+                    km: 0.0,
+                });
+            } else if let Some(slot) = tj_item_slot {
+                sessions[slot].legs.push(leg);
+                sessions[slot].to_name = leg.to_name.clone();
+            }
+            continue;
+        }
+
+        let can_merge = sessions.last().is_some_and(|p| p.mode == group_mode);
         if can_merge {
             let prev = sessions.last_mut().unwrap();
             prev.legs.push(leg);
@@ -189,23 +284,20 @@ pub fn calculate_transit_legs_fare(
                 to_name: leg.to_name.clone(),
                 legs: vec![leg],
                 km: leg_distance_km(leg, 1.12),
-                re_tap_at_bus_stop,
-                re_tap_from_bus_stop_to_halte,
             });
         }
     }
 
     let mut items: Vec<FareItem> = Vec::new();
-    let mut transit_total: u32 = 0;
     let mut jaklingko_part: u32 = 0;
     let mut jaklingko_km: f64 = 0.0;
-    let mut has_non_brt_tap_out_tj = false;
     let mut jaklingko_modes_seen: HashSet<&'static str> = HashSet::new();
     let mut non_integrated_modes_seen: HashSet<&'static str> = HashSet::new();
 
     for ses in &sessions {
         let mut amount: u32 = 0;
         let mut label = String::new();
+        let mut item_mode = ses.mode.clone();
 
         match ses.mode.as_str() {
             "krl" => {
@@ -256,109 +348,79 @@ pub fn calculate_transit_legs_fare(
                 label = format!("LRT Jabodebek ({p_lbl}, ~{:.1} km)", ses.km);
                 non_integrated_modes_seen.insert("lrt_jabodebek");
             }
-            "mikrotrans" => {
-                amount = 0;
-                label = "JakLingko Mikrotrans (gratis, tap kartu e-money)".to_string();
+            "tj_consolidated" => {
+                let is_mikro_only = tj_has_mikro && !tj_has_regular && !tj_has_transjabo;
+                item_mode = if is_mikro_only {
+                    "mikrotrans".to_string()
+                } else {
+                    "tj".to_string()
+                };
+                amount = if tj_has_transjabo {
+                    TRANSJABODETABEK_FARE_IDR
+                } else if tj_has_regular {
+                    TJ_INTRAMODA_CAP_IDR
+                } else {
+                    MIKROTRANS_FARE_IDR
+                };
+                label = tj_family_label(
+                    tj_has_transjabo,
+                    tj_has_regular,
+                    tj_has_mikro,
+                    &tj_service_types,
+                    false,
+                );
+                jaklingko_part += amount;
+                jaklingko_km += tj_km;
+                jaklingko_modes_seen.insert("tj");
             }
             "tj" => {
-                let mut special_fares: HashMap<String, u32> = HashMap::new();
-                let mut special_order: Vec<String> = Vec::new();
-                let mut has_regular_tj = false;
-                let mut regular_tj_km = 0.0;
-                let mut service_types: HashSet<&str> = HashSet::new();
-
+                // Only reached when trip_duration_min > 180.0 (expired 3-hour window)
+                let mut s_transjabo = false;
+                let mut s_regular = false;
+                let mut s_mikro = false;
+                let mut s_types: HashSet<&str> = HashSet::new();
                 for l in &ses.legs {
                     let st = l.service_type.as_deref().unwrap_or_else(|| {
-                        if l.mode.as_deref() == Some("tj") {
-                            "brt"
-                        } else {
-                            "non_brt"
+                        match l.mode.as_deref() {
+                            Some("mikrotrans") => "mikrotrans",
+                            Some("tj") => "brt",
+                            _ => "non_brt",
                         }
                     });
-                    service_types.insert(st);
-                    let f_idr = l.fare_idr.unwrap_or(3500);
-                    if f_idr > 3500 {
-                        if let Some(ref lid) = l.line_id {
-                            if !special_fares.contains_key(lid) {
-                                special_fares.insert(lid.clone(), f_idr);
-                                special_order.push(lid.clone());
-                            }
-                        }
+                    s_types.insert(st);
+                    if is_transjabo_leg(l) {
+                        s_transjabo = true;
+                        tj_has_transjabo = true;
+                    } else if is_mikro_leg(l) {
+                        s_mikro = true;
                     } else {
-                        has_regular_tj = true;
-                        regular_tj_km += leg_distance_km(l, 1.12);
+                        s_regular = true;
                     }
                 }
-
-                let exit_stop_type = infer_stop_type(ses.legs.last().unwrap(), false);
-                let eligible_for_jaklingko = exit_stop_type == "brt";
-
-                if !special_fares.is_empty() {
-                    let special_total: u32 = special_fares.values().sum();
-                    amount = special_total + if has_regular_tj { 3500 } else { 0 };
-                    if has_regular_tj {
-                        if eligible_for_jaklingko {
-                            jaklingko_part += 3500;
-                            jaklingko_km += regular_tj_km;
-                            jaklingko_modes_seen.insert("tj");
-                        } else {
-                            has_non_brt_tap_out_tj = true;
-                            non_integrated_modes_seen.insert("tj_non_brt_tapout");
-                        }
-                    }
-                    let codes = special_order
-                        .iter()
-                        .map(|k| k.strip_prefix("TJ_").unwrap_or(k))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    let base_label = if has_regular_tj {
-                        format!("Transjabodetabek {codes} (Bandara) + TransJakarta")
-                    } else {
-                        format!("Transjabodetabek {codes} (Bandara)")
-                    };
-                    label = if ses.re_tap_at_bus_stop {
-                        format!("{base_label} · tap ulang di Bus Stop")
-                    } else {
-                        base_label
-                    };
+                let is_mikro_only = s_mikro && !s_regular && !s_transjabo;
+                item_mode = if is_mikro_only {
+                    "mikrotrans".to_string()
                 } else {
-                    amount = 3500;
-                    if ses.re_tap_at_bus_stop {
-                        label = if ses.re_tap_from_bus_stop_to_halte {
-                            "TransJakarta BRT (tap masuk Halte setelah turun di Bus Stop)".to_string()
-                        } else if service_types.len() == 1 && service_types.contains("transjabodetabek") {
-                            "Transjabodetabek (tap ulang di Bus Stop)".to_string()
-                        } else if service_types.len() == 1 && service_types.contains("non_brt") {
-                            "TransJakarta Non-BRT (tap ulang di Bus Stop)".to_string()
-                        } else {
-                            "TransJakarta (tap ulang di Bus Stop)".to_string()
-                        };
-                    } else if service_types.len() == 1 && service_types.contains("brt") {
-                        label = "TransJakarta BRT (flat)".to_string();
-                    } else if service_types.len() == 1 && service_types.contains("transjabodetabek") {
-                        label = "Transjabodetabek (flat)".to_string();
-                    } else if service_types.len() == 1 && service_types.contains("non_brt") {
-                        label = "TransJakarta Non-BRT (flat)".to_string();
-                    } else {
-                        label = "TransJakarta BRT/Non-BRT (flat)".to_string();
-                    }
-
-                    if eligible_for_jaklingko {
-                        jaklingko_part += amount;
-                        jaklingko_km += regular_tj_km;
-                        jaklingko_modes_seen.insert("tj");
-                    } else {
-                        has_non_brt_tap_out_tj = true;
-                        non_integrated_modes_seen.insert("tj_non_brt_tapout");
-                    }
-                }
+                    "tj".to_string()
+                };
+                amount = if s_transjabo {
+                    TRANSJABODETABEK_FARE_IDR
+                } else if s_regular {
+                    TJ_INTRAMODA_CAP_IDR
+                } else {
+                    MIKROTRANS_FARE_IDR
+                };
+                label = tj_family_label(s_transjabo, s_regular, s_mikro, &s_types, true);
+                jaklingko_part += amount;
+                jaklingko_km += ses.km;
+                jaklingko_modes_seen.insert("tj");
             }
             _ => {}
         }
 
         transit_total += amount;
         items.push(FareItem {
-            mode: ses.mode.clone(),
+            mode: item_mode,
             label,
             amount: Some(amount as i64),
             amount_low: None,
@@ -368,18 +430,21 @@ pub fn calculate_transit_legs_fare(
         });
     }
 
-    // Tarif Integrasi JakLingko (Kepgub DKI Jakarta No. 733 Tahun 2022)
-    let trip_duration_min = total_duration_min.unwrap_or(leg_duration_min);
+    items.extend(airport_items);
+
+    // Tarif Integrasi Antarmoda (Pergub DKI Jakarta No. 31 Tahun 2026)
     let has_two_modes = jaklingko_modes_seen.len() >= 2;
-    let jaklingko_expired_180 = has_two_modes && trip_duration_min > 180.0;
-    let jaklingko_blocked_non_brt_tap_out = !has_two_modes
-        && has_non_brt_tap_out_tj
-        && (jaklingko_modes_seen.contains("mrt") || jaklingko_modes_seen.contains("lrt_jakarta"));
+    let jaklingko_expired_180 = has_two_modes && !within_3h;
+    let jaklingko_blocked_non_brt_tap_out = false;
 
     let rounded_km = (jaklingko_km * 10.0).round() / 10.0;
-    let raw_integrated = 2500 + (jaklingko_km.ceil() as u32) * 250;
     let jaklingko_integrated_part = if has_two_modes {
-        raw_integrated.min(10_000).min(jaklingko_part)
+        if tj_has_transjabo {
+            INTERMODA_CAP_IDR.min(jaklingko_part)
+        } else {
+            let raw_integrated = 2500 + (jaklingko_km.ceil() as u32) * 250;
+            raw_integrated.min(INTERMODA_CAP_IDR).min(jaklingko_part)
+        }
     } else {
         jaklingko_part
     };
@@ -404,12 +469,17 @@ pub fn calculate_transit_legs_fare(
     };
 
     if jaklingko_applied {
+        let discount_label = if tj_has_transjabo {
+            "Potongan Integrasi Transjabodetabek (maks Rp10.000 / 3 jam)".to_string()
+        } else {
+            format!(
+                "Potongan Tarif Integrasi (Rp2.500 + Rp250/km, maks Rp10.000, ~{:.1} km)",
+                rounded_km
+            )
+        };
         items.push(FareItem {
             mode: "jaklingko".to_string(),
-            label: format!(
-                "Potongan Tarif Integrasi JakLingko (Rp2.500 + Rp250/km, ~{:.1} km)",
-                rounded_km
-            ),
+            label: discount_label,
             amount: Some(-(jaklingko_savings as i64)),
             amount_low: None,
             amount_high: None,
@@ -420,7 +490,7 @@ pub fn calculate_transit_legs_fare(
 
     fn integrated_labels(m: &str) -> &str {
         match m {
-            "tj" => "TransJakarta",
+            "tj" => "TransJakarta / Mikrotrans",
             "mrt" => "MRT Jakarta",
             "lrt_jakarta" => "LRT Jakarta",
             other => other,
@@ -430,7 +500,6 @@ pub fn calculate_transit_legs_fare(
         match m {
             "krl" => "KRL",
             "lrt_jabodebek" => "LRT Jabodebek",
-            "tj_non_brt_tapout" => "TransJakarta (Bus Stop Non-BRT)",
             other => other,
         }
     }
@@ -447,7 +516,7 @@ pub fn calculate_transit_legs_fare(
         }
     }
 
-    let non_integrated_modes: Vec<String> = ["krl", "lrt_jabodebek", "tj_non_brt_tapout"]
+    let non_integrated_modes: Vec<String> = ["krl", "lrt_jabodebek"]
         .into_iter()
         .filter(|m| non_integrated_modes_seen.contains(m))
         .map(|m| separate_labels(m).to_string())

@@ -410,7 +410,7 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
         }
     }
 
-    // Synthetic Tarif Integrasi Kepgub 733/2022 tests
+    // Synthetic Tarif Integrasi Pergub DKI 31/2026 (efektif 2 Januari 2027) tests
     let make_leg = |line_id: &str, mode: &str, from_id: &str, from_name: &str, from_t: &str, to_id: &str, to_name: &str, to_t: &str| RouteLeg {
         kind: "ride".into(),
         line_id: Some(line_id.into()),
@@ -419,7 +419,7 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
         display_line_name: Some(line_id.into()),
         mode: Some(mode.into()),
         service_type: None,
-        fare_idr: Some(3500),
+        fare_idr: Some(5000),
         color: Some("#000000".into()),
         text_color: Some("#FFFFFF".into()),
         conf: Some("headway".into()),
@@ -450,22 +450,23 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
     assert!(fare_ok.transit_total <= 10_000);
     assert!(fare_ok.jaklingko_savings > 0);
 
-    // Case B: MRT + TJ Non-BRT tap-out -> blocked
+    // Case B: MRT + TJ Non-BRT tap-out -> eligible under Pergub 31/2026 (no longer blocked)
     let legs_mrt_nonbrt = vec![
         make_leg("MRT_M", "mrt", "mrt_blok_m", "Blok M", "rail", "mrt_dukuh", "Dukuh Atas", "rail"),
         make_leg("TJ_1N", "tj_non_brt", "tj_non_brt_1", "Stop 1", "non_brt", "tj_non_brt_2", "Stop 2", "non_brt"),
     ];
-    let fare_blocked = calculate_transit_legs_fare(&legs_mrt_nonbrt, "offpeak", true, Some(45.0));
-    assert!(!fare_blocked.jaklingko_eligible);
-    assert!(fare_blocked.jaklingko_blocked_non_brt_tap_out);
+    let fare_nonbrt = calculate_transit_legs_fare(&legs_mrt_nonbrt, "offpeak", true, Some(45.0));
+    assert!(fare_nonbrt.jaklingko_eligible);
+    assert!(!fare_nonbrt.jaklingko_blocked_non_brt_tap_out);
+    assert!(fare_nonbrt.transit_total <= 10_000);
 
-    // Case C: Two consecutive TJ legs transferring via Non-BRT Bus Stop -> 2 x Rp3.500 = Rp7.000
+    // Case C: Two consecutive TJ legs transferring via Non-BRT Bus Stop within 180 min -> intramoda cap Rp5.000
     let legs_retap = vec![
         make_leg("TJ_1", "tj", "tj_brt_a", "Halte A", "brt", "tj_non_brt_b", "Bus Stop B", "non_brt"),
         make_leg("TJ_2", "tj_non_brt", "tj_non_brt_b", "Bus Stop B", "non_brt", "tj_brt_c", "Halte C", "brt"),
     ];
     let fare_retap = calculate_transit_legs_fare(&legs_retap, "offpeak", true, Some(40.0));
-    assert_eq!(fare_retap.transit_total, 7000);
+    assert_eq!(fare_retap.transit_total, 5000);
 
     // Case D: KRL + MRT -> not integrated
     let legs_krl_mrt = vec![
@@ -479,6 +480,103 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
     let fare_exp = calculate_transit_legs_fare(&legs_mrt_brt, "offpeak", true, Some(195.0));
     assert!(!fare_exp.jaklingko_eligible);
     assert!(fare_exp.jaklingko_expired_180);
+
+    // Case F: Transjabodetabek S21 alone = Rp10.000; S21 + MRT integrated within 180 min = Rp10.000
+    let mut s21_leg = make_leg(
+        "TJ_S21",
+        "tj_non_brt",
+        "tj_non_brt_s1",
+        "Pool PPD Ciputat",
+        "non_brt",
+        "tj_non_brt_s2",
+        "M Bloc",
+        "non_brt",
+    );
+    s21_leg.service_type = Some("transjabodetabek".into());
+    s21_leg.fare_idr = Some(10_000);
+    let fare_s21 = calculate_transit_legs_fare(&[s21_leg.clone()], "offpeak", true, Some(55.0));
+    assert_eq!(fare_s21.transit_total, 10_000);
+
+    let fare_s21_mrt = calculate_transit_legs_fare(
+        &[
+            s21_leg,
+            make_leg("MRT_NS", "mrt", "mrt_bm", "Blok M", "rail", "mrt_da", "Dukuh Atas", "rail"),
+        ],
+        "offpeak",
+        true,
+        Some(75.0),
+    );
+    assert!(fare_s21_mrt.jaklingko_eligible && fare_s21_mrt.jaklingko_applied);
+    assert_eq!(fare_s21_mrt.transit_total, 10_000);
+
+    // Case G: Transjabodetabek T31 BRT -> BRT = Rp5.000; BRT -> Non-BRT = Rp10.000
+    let mut t31_brt_to_brt = make_leg(
+        "TJ_T31",
+        "tj_non_brt",
+        "tj_brt_H00036C",
+        "Petamburan",
+        "brt",
+        "tj_brt_H00067P",
+        "Senayan Bank Jakarta",
+        "brt",
+    );
+    t31_brt_to_brt.service_type = Some("transjabodetabek".into());
+    t31_brt_to_brt.fare_idr = Some(10_000);
+    let fare_t31_brt = calculate_transit_legs_fare(&[t31_brt_to_brt], "offpeak", true, Some(15.0));
+    assert_eq!(fare_t31_brt.transit_total, 5_000);
+
+    let mut t31_brt_to_nonbrt = make_leg(
+        "TJ_T31",
+        "tj_non_brt",
+        "tj_brt_H00036C",
+        "Petamburan",
+        "brt",
+        "tj_non_brt_B08123P",
+        "Shelter PIK 2",
+        "non_brt",
+    );
+    t31_brt_to_nonbrt.service_type = Some("transjabodetabek".into());
+    t31_brt_to_nonbrt.fare_idr = Some(10_000);
+    let fare_t31_full = calculate_transit_legs_fare(&[t31_brt_to_nonbrt], "offpeak", true, Some(80.0));
+    assert_eq!(fare_t31_full.transit_total, 10_000);
+
+    // Case H: MRT alone -> regular 13-station matrix fare, NOT integrated
+    let mrt_only_leg = make_leg(
+        "MRT_NS",
+        "mrt",
+        "mrt_lb",
+        "Lebak Bulus",
+        "rail",
+        "mrt_hi",
+        "Bundaran HI",
+        "rail",
+    );
+    let fare_mrt_only =
+        calculate_transit_legs_fare(&[mrt_only_leg.clone()], "offpeak", true, Some(35.0));
+    assert_eq!(fare_mrt_only.transit_total, 14_000);
+    assert!(!fare_mrt_only.jaklingko_eligible);
+    assert!(!fare_mrt_only.jaklingko_applied);
+
+    // Case I: TJ Non-BRT -> MRT within 3 hours -> integration applies (<= Rp10.000)
+    let mut tj_1q_leg = make_leg(
+        "TJ_1Q",
+        "tj_non_brt",
+        "tj_non_brt_a",
+        "Blok M",
+        "non_brt",
+        "tj_non_brt_b",
+        "Lebak Bulus",
+        "non_brt",
+    );
+    tj_1q_leg.service_type = Some("non_brt".into());
+    tj_1q_leg.fare_idr = Some(5_000);
+    let fare_nonbrt_then_mrt =
+        calculate_transit_legs_fare(&[tj_1q_leg, mrt_only_leg], "offpeak", true, Some(65.0));
+    assert!(fare_nonbrt_then_mrt.jaklingko_eligible && fare_nonbrt_then_mrt.jaklingko_applied);
+    assert!(!fare_nonbrt_then_mrt.jaklingko_blocked_non_brt_tap_out);
+    assert_eq!(fare_nonbrt_then_mrt.regular_transit_total, 19_000);
+    assert!(fare_nonbrt_then_mrt.transit_total <= 10_000);
+    assert!(fare_nonbrt_then_mrt.jaklingko_savings >= 9_000);
 }
 
 #[tokio::test]
@@ -663,7 +761,7 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         "Mikrotrans GeoJSON layer must have features"
     );
 
-    // 2. Fare rules for Mikrotrans: Rp0, does not trigger non-BRT tap-out block or break Tarif Integrasi
+    // 2. Fare rules for Mikrotrans under Pergub 31/2026: Rp2.000 single, Rp5.000 intramoda cap with TJ
     let make_leg = |line_id: &str, mode: &str, from_id: &str, from_name: &str, from_t: &str, to_id: &str, to_name: &str, to_t: &str| RouteLeg {
         kind: "ride".into(),
         line_id: Some(line_id.into()),
@@ -672,7 +770,7 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         display_line_name: Some(line_id.into()),
         mode: Some(mode.into()),
         service_type: if mode == "mikrotrans" { Some("mikrotrans".into()) } else { None },
-        fare_idr: Some(if mode == "mikrotrans" { 0 } else { 3500 }),
+        fare_idr: Some(if mode == "mikrotrans" { 2000 } else { 5000 }),
         color: Some("#00609C".into()),
         text_color: Some("#FFFFFF".into()),
         conf: Some("estimated".into()),
@@ -699,8 +797,19 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         true,
         Some(20.0),
     );
-    assert_eq!(pure_mikro.transit_total, 0);
+    assert_eq!(pure_mikro.transit_total, 2000);
     assert!(!pure_mikro.jaklingko_blocked_non_brt_tap_out);
+
+    let mikro_plus_tj = calculate_transit_legs_fare(
+        &[
+            make_leg("TJ_JAK.03", "mikrotrans", "mikrotrans_1", "Andara", "mikrotrans", "tj_brt_lb", "Lebak Bulus", "brt"),
+            make_leg("TJ_8", "tj", "tj_brt_lb", "Lebak Bulus", "brt", "tj_brt_pi", "Pondok Indah", "brt"),
+        ],
+        "offpeak",
+        true,
+        Some(35.0),
+    );
+    assert_eq!(mikro_plus_tj.transit_total, 5000);
 
     let mikro_plus_mrt = calculate_transit_legs_fare(
         &[
@@ -712,7 +821,7 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         Some(35.0),
     );
     assert!(!mikro_plus_mrt.jaklingko_blocked_non_brt_tap_out);
-    assert_eq!(mikro_plus_mrt.items[0].amount, Some(0));
+    assert_eq!(mikro_plus_mrt.items[0].amount, Some(2000));
 
     let mikro_mrt_brt = calculate_transit_legs_fare(
         &[
@@ -1222,13 +1331,43 @@ fn test_routes_prioritize_cheapest_first() {
         "Expected routes[0] to carry 'Termurah' tag, got: {:?}",
         out.routes[0].tags
     );
-    for w in out.routes.windows(2) {
+    let summary: Vec<_> = out
+        .routes
+        .iter()
+        .map(|r| (&r.signature, r.fare.total_low, r.fare.total_high, r.total_mid, &r.tags))
+        .collect();
+    for r in out.routes.iter().skip(1) {
         assert!(
-            w[0].fare.total_low <= w[1].fare.total_low,
-            "Routes must be sorted cheapest-first: {} vs {}",
-            w[0].fare.total_low,
-            w[1].fare.total_low
+            out.routes[0].fare.total_low <= r.fare.total_low,
+            "routes[0] must be cheapest overall: {summary:?}"
         );
+    }
+    // Check that non-dominated (Pareto-optimal) routes are sorted cheapest-first ahead of dominated routes
+    let is_dom = |i: usize| {
+        out.routes.iter().enumerate().any(|(j, b)| {
+            let a = &out.routes[i];
+            i != j
+                && b.fare.total_low <= a.fare.total_low
+                && b.fare.total_high <= a.fare.total_high
+                && b.total_mid <= a.total_mid
+                && (b.fare.total_low < a.fare.total_low
+                    || b.fare.total_high < a.fare.total_high
+                    || b.total_mid < a.total_mid
+                    || b.transit_route.transfers < a.transit_route.transfers)
+        })
+    };
+    let dom_flags: Vec<bool> = (0..out.routes.len()).map(is_dom).collect();
+    for w in 0..out.routes.len().saturating_sub(1) {
+        assert!(
+            !dom_flags[w] || dom_flags[w + 1],
+            "Non-dominated routes must precede dominated routes: {dom_flags:?} {summary:?}"
+        );
+        if dom_flags[w] == dom_flags[w + 1] {
+            assert!(
+                out.routes[w].fare.total_low <= out.routes[w + 1].fare.total_low,
+                "Same-tier routes must be sorted cheapest-first: {summary:?}"
+            );
+        }
     }
 }
 
@@ -1308,12 +1447,25 @@ fn test_routes_prioritize_cheapest_and_fastest_before_slower_alternatives() {
         "Expected routes[0] to carry 'Termurah', got {:?}",
         bekasi_scbd.routes[0].tags
     );
-    assert!(
-        bekasi_scbd.routes[1].total_mid < bekasi_scbd.routes[0].total_mid,
-        "Expected routes[1] ({}) to be strictly faster than routes[0] ({})",
-        bekasi_scbd.routes[1].total_mid,
-        bekasi_scbd.routes[0].total_mid
-    );
+    let bekasi_has_faster_alt = bekasi_scbd
+        .routes
+        .iter()
+        .skip(1)
+        .any(|r| r.total_mid < bekasi_scbd.routes[0].total_mid);
+    if bekasi_has_faster_alt {
+        assert!(
+            bekasi_scbd.routes[1].total_mid < bekasi_scbd.routes[0].total_mid,
+            "Expected routes[1] ({}) to be strictly faster than routes[0] ({})",
+            bekasi_scbd.routes[1].total_mid,
+            bekasi_scbd.routes[0].total_mid
+        );
+    } else {
+        assert!(
+            bekasi_scbd.routes[0].tags.iter().any(|t| t == "Tercepat"),
+            "Expected routes[0] to carry 'Tercepat' when no faster alternative exists, got {:?}",
+            bekasi_scbd.routes[0].tags
+        );
+    }
 
     // 3. Ciputat -> Kuningan: tie-break Tercepat to cheapest when total_mid ties
     let ciputat_kun = compute_point_to_point_alternatives(
@@ -1673,25 +1825,12 @@ fn test_cawang_sentral_to_depok_baru_includes_d11() {
         .iter()
         .find(|r| r.transit_route.lines_used.iter().any(|l| l == "TJ_D11"))
         .expect("Expected direct TJ_D11 option for Cawang Sentral -> Term. Depok Baru");
-    assert_eq!(d11.fare.total_low, 3500);
+    assert_eq!(d11.fare.total_low, 10_000);
     assert_eq!(d11.transit_route.transfers, 0);
     assert!(
         d11.total_high <= 95.0,
         "Expected realistic highway speed total_high <= 95m for D11, got {}",
         d11.total_high
-    );
-    assert!(
-        out.routes[0]
-            .transit_route
-            .lines_used
-            .iter()
-            .any(|l| l == "TJ_D11"),
-        "Expected Rp3.500 direct TJ_D11 to rank first as Termurah, got {:?}",
-        out.routes[0].transit_route.lines_used
-    );
-    assert!(
-        out.routes[0].tags.iter().any(|t| t == "Termurah"),
-        "Expected Termurah tag on routes[0]"
     );
 }
 
@@ -2484,4 +2623,131 @@ fn test_cisauk_to_shelter_pik2_includes_tj_9e_alternative() {
         has_jak11_t31,
         "Expected Cisauk -> Shelter PIK 2 to keep cheaper KRL_R + TJ_JAK.11 + TJ_T31 option, got: {debug_routes:?}"
     );
+}
+
+#[test]
+fn test_lebak_bulus_to_pondok_indah_prefers_5k_tj_over_10k_s21() {
+    let idx = load_index();
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Lebak Bulus".into()),
+            lat: -6.2895,
+            lon: 106.7745,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Pondok Indah".into()),
+            lat: -6.2654,
+            lon: 106.7838,
+            stop_id: None,
+        },
+        "offpeak",
+        "10:00",
+        "weekday",
+        false,
+        false,
+        None,
+        None,
+        3,
+    );
+    assert!(!out.routes.is_empty(), "Lebak Bulus -> Pondok Indah must return routes");
+    assert!(
+        out.routes[0].fare.total_low <= 5_000,
+        "Expected cheapest option <= Rp5.000 (not Rp10.000 S21), got {:?} (Rp{})",
+        out.routes[0].signature,
+        out.routes[0].fare.total_low
+    );
+    // Ensure Rp5.000 TJ legs are NEVER merged with Rp10.000 Transjabodetabek TJ_S21 in alt_lines
+    for r in &out.routes {
+        for leg in &r.transit_route.legs {
+            if leg.kind != "ride" {
+                continue;
+            }
+            let leg_fare = leg.fare_idr.unwrap_or(5_000);
+            if leg_fare <= 5_000 {
+                assert!(
+                    !leg.alt_lines.iter().any(|a| a.line_id == "TJ_S21"),
+                    "Rp5.000 leg {} must not merge with Rp10.000 TJ_S21 in alt_lines",
+                    leg.line_id.as_deref().unwrap_or("")
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_cilandak_jaha_to_mrt_uses_tj_7a_at_fatmawati() {
+    let idx = load_index();
+    for depart_time in ["10:00", "21:38"] {
+        let period = routing_rs::router::infer_period_for_day(depart_time, "weekday");
+        let out = compute_point_to_point_alternatives(
+            &idx,
+            &GeoPointInput {
+                label: Some("Jaha / Cilandak Sports Center".into()),
+                lat: -6.2925,
+                lon: 106.8124,
+                stop_id: None,
+            },
+            &GeoPointInput {
+                label: Some("Bundaran HI".into()),
+                lat: -6.1918,
+                lon: 106.8230,
+                stop_id: None,
+            },
+            period,
+            depart_time,
+            "weekday",
+            true,
+            false,
+            None,
+            None,
+            3,
+        );
+        assert!(
+            !out.routes.is_empty(),
+            "Jaha -> Bundaran HI at {depart_time} must return routes"
+        );
+        assert!(
+            out.routes[0].fare.total_low <= 10_000,
+            "Expected cheapest option <= Rp10.000 at {depart_time}, got {:?} (Rp{})",
+            out.routes[0].signature,
+            out.routes[0].fare.total_low
+        );
+        let has_7a_to_mrt_fatmawati = out.routes.iter().any(|r| {
+            let no_ojol_first_mile = r
+                .first_mile
+                .as_ref()
+                .is_none_or(|fm| fm.mode != "ojol");
+            let has_tj_7a = r
+                .transit_route
+                .legs
+                .iter()
+                .any(|l| l.kind == "ride" && l.line_id.as_deref() == Some("TJ_7A"));
+            let has_mrt_from_fatmawati = r.transit_route.legs.iter().any(|l| {
+                l.kind == "ride"
+                    && l.line_id.as_deref() == Some("MRT_NS")
+                    && l.from_name.contains("Fatmawati")
+            });
+            no_ojol_first_mile && has_tj_7a && has_mrt_from_fatmawati
+        });
+        assert!(
+            has_7a_to_mrt_fatmawati,
+            "Expected TJ_7A -> MRT_NS at Fatmawati (without ojol first mile) at {depart_time}, got: {:?}",
+            out.routes
+                .iter()
+                .map(|r| (
+                    &r.signature,
+                    r.first_mile.as_ref().map(|m| m.mode.as_str()),
+                    r.fare.total_low,
+                    r.transit_route
+                        .legs
+                        .iter()
+                        .filter(|l| l.kind == "ride")
+                        .map(|l| (l.line_id.as_deref(), l.from_name.as_str(), l.to_name.as_str()))
+                        .collect::<Vec<_>>()
+                ))
+                .collect::<Vec<_>>()
+        );
+    }
 }

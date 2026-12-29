@@ -839,7 +839,12 @@ def build_tj_brt_network(
 
         color = normalize_tj_color(raw_color, service_type)
         text_color = normalize_tj_text_color(raw_text_color, color)
-        fare_idr = fare_by_route.get(rid, 0 if service_type == "mikrotrans" else 3500)
+        default_fare = (
+            2000
+            if service_type == "mikrotrans"
+            else (10000 if service_type == "transjabodetabek" else 5000)
+        )
+        fare_idr = fare_by_route.get(rid, default_fare)
 
         variant_specs: list[tuple[str, str, str, dict[int, dict[str, Any]], str | None]] = []
         if rid == "12" and desc == "BRT":
@@ -1254,7 +1259,7 @@ def build_interchanges_and_transfers(
     deg_250m = 250.0 / 111000.0
     deg_175m = 175.0 / 111000.0
     deg_150m = 150.0 / 111000.0
-    deg_200m = 200.0 / 111000.0
+    deg_300m = 300.0 / 111000.0
     deg_100m = 100.0 / 111000.0
     deg_80m = 80.0 / 111000.0
 
@@ -1289,13 +1294,13 @@ def build_interchanges_and_transfers(
                     w = round(max(2.0, d * 1.25 / 70.0 + 1.0), 1)
                     add_pair(bs1["id"], bs2["id"], w, "auto_proximity_brt")
 
-    # 3b. Rail <-> Non-BRT (<= 200 m) & BRT <-> Non-BRT (<= 150 m)
+    # 3b. Rail <-> Non-BRT (<= 300 m) & BRT <-> Non-BRT (<= 150 m)
     if nonbrt_tree is not None:
         for rs in rail_stops:
-            for idx in nonbrt_tree.query(Point(rs["lon"], rs["lat"]).buffer(deg_200m)):
+            for idx in nonbrt_tree.query(Point(rs["lon"], rs["lat"]).buffer(deg_300m)):
                 ns = nonbrt_stops[int(idx)]
                 d = haversine_m(rs["lat"], rs["lon"], ns["lat"], ns["lon"])
-                if d <= 200.0 and (rs["id"], ns["id"]) not in transfer_map:
+                if d <= 300.0 and (rs["id"], ns["id"]) not in transfer_map:
                     w = round(min(10.0, max(3.0, d / 75.0 + 2.0)), 1)
                     add_pair(rs["id"], ns["id"], w, "auto_proximity_nonbrt")
                     rs["is_interchange"] = True

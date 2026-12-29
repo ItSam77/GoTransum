@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bike,
+  ChevronDown,
   Clock,
   ExternalLink,
   Footprints,
@@ -17,6 +18,7 @@ import {
   formatRange,
   formatRupiah,
   formatRupiahRange,
+  isLightHexColor,
 } from "@/lib/format";
 import type { MapFocusSegment, RouteLeg, RouteOption, StreetSegmentResult } from "@/lib/types";
 import { RideLineBadges } from "./RouteCard";
@@ -263,6 +265,10 @@ export function RouteDetailSheet({
 }: RouteDetailSheetProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
+  const [expandedAltsLegs, setExpandedAltsLegs] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    setExpandedAltsLegs({});
+  }, [selectedIdx]);
   const mobileExpandedRef = useRef(mobileExpanded);
   mobileExpandedRef.current = mobileExpanded;
 
@@ -928,6 +934,8 @@ export function RouteDetailSheet({
                       : leg.coords.map(([lat, lon]) => [lon, lat] as [number, number]),
                 };
                 const isRideFocused = focusedSegmentId === rideFocusSeg.id;
+                const altKey = `${selectedIdx}-${legIdx}`;
+                const isAltsOpen = Boolean(expandedAltsLegs[altKey]);
                 return (
                   <React.Fragment key={`ride-${legIdx}`}>
                     {/* Boarding Node */}
@@ -981,13 +989,79 @@ export function RouteDetailSheet({
                           }`}
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <RideLineBadges leg={leg} />
+                            <RideLineBadges leg={leg} showAll />
                             {leg.alt_lines.length > 1 && (
-                              <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-semibold text-hud-muted">
-                                Bisa salah satu
-                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExpandedAltsLegs((prev) => ({
+                                    ...prev,
+                                    [altKey]: !prev[altKey],
+                                  }));
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.stopPropagation();
+                                  }
+                                }}
+                                aria-expanded={isAltsOpen}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-sky-200 text-xs font-semibold text-hud-cyan-deep hover:border-hud-cyan hover:bg-sky-50 transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hud-cyan"
+                              >
+                                Bisa salah satu ({leg.alt_lines.length} rute)
+                                <ChevronDown
+                                  className={`w-3 h-3 transition-transform ${
+                                    isAltsOpen ? "rotate-180" : ""
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </button>
                             )}
                           </div>
+
+                          {leg.alt_lines.length > 1 && isAltsOpen && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="rounded-lg bg-white border border-slate-200 p-2 space-y-1.5"
+                            >
+                              <div className="text-[11px] font-semibold text-hud-muted">
+                                Semua rute searah dari {leg.from_name} ke {leg.to_name}:
+                              </div>
+                              <ul className="space-y-1">
+                                {leg.alt_lines.map((alt, ai) => {
+                                  const isWidePill =
+                                    alt.mode === "mikrotrans" || alt.code.length > 4;
+                                  const bg =
+                                    alt.color ||
+                                    (alt.mode === "mikrotrans" ? "#00609C" : "#2F489C");
+                                  const light = isLightHexColor(bg);
+                                  const fg =
+                                    alt.text_color || (light ? "#000000" : "#FFFFFF");
+                                  return (
+                                    <li
+                                      key={alt.line_id + ai}
+                                      className="flex items-center gap-2 text-xs text-hud-ink"
+                                    >
+                                      <span
+                                        style={{ backgroundColor: bg, color: fg }}
+                                        className={`inline-flex items-center justify-center h-[20px] text-[11px] font-extrabold leading-none shrink-0 ${
+                                          isWidePill
+                                            ? "px-1.5 rounded"
+                                            : "min-w-[20px] px-1 rounded-full"
+                                        } ${light ? "ring-1 ring-slate-900/60" : ""}`}
+                                      >
+                                        {alt.code}
+                                      </span>
+                                      <span className="min-w-0 truncate">
+                                        {alt.line_name || alt.code}
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          )}
 
                           <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
                             <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-hud-ink">

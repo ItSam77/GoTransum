@@ -83,12 +83,12 @@ export const TRANSIT_CARDS: TransitCardInfo[] = [
     shortName: "Kartu JakLingko",
     issuers: "Bank DKI · Mandiri · BNI · BRI · BCA berlogo JakLingko",
     icon: "card",
-    badge: "Tarif Integrasi + Flat TJ Rp5.000",
+    badge: "Tarif Integrasi + Intramoda Rp5.000",
     integrationBenefit: true,
     flatTjBenefit: true,
     description:
-      "Bisa dipakai di semua moda Jabodetabek sekaligus otomatis mendapat Tarif Integrasi maks Rp10.000 dan plafon flat TransJakarta Rp5.000/3 jam.",
-    safeBalanceLabel: "Min. Rp10.000 (Rp15.000 untuk MRT/LRT)",
+      "Bisa dipakai di semua moda Jabodetabek sekaligus otomatis mendapat Tarif Integrasi maks Rp10.000 dan plafon intramoda TransJakarta Rp5.000/3 jam (Pergub DKI No. 31/2026).",
+    safeBalanceLabel: "Min. Rp10.000 (Rp15.000 untuk MRT/LRT/Transjabodetabek)",
     note: "Paling lengkap untuk transit antar-halte TransJakarta maupun lintas MRT/LRT.",
     support: {
       krl: "full",
@@ -305,6 +305,8 @@ export function evaluateRouteCards(option: RouteOption): RouteCardRecommendation
     minRequired = 15000;
   } else if (seenModes.has("tj") || seenModes.has("tj_non_brt") || seenModes.has("lrt_jakarta")) {
     minRequired = 10000;
+  } else if (seenModes.has("mikrotrans")) {
+    minRequired = 5000;
   }
 
   const safeBalanceIdr = mikrotransOnlyFree

@@ -49,7 +49,18 @@ function shortLineCode(leg: RouteLeg): string {
   return leg.line_id || "";
 }
 
-export function RideLineBadges({ leg }: { leg: RouteLeg }) {
+export function RideLineBadges({
+  leg,
+  showAll = false,
+}: {
+  leg: RouteLeg;
+  showAll?: boolean;
+}) {
+  const [expanded, setExpanded] = React.useState(false);
+  React.useEffect(() => {
+    setExpanded(false);
+  }, [leg.line_id, leg.from_stop_id, leg.to_stop_id, leg.alt_lines?.length]);
+
   const isEst = leg.conf === "estimated";
   if (leg.mode === "tj" || leg.mode === "tj_non_brt" || leg.mode === "mikrotrans") {
     const alts =
@@ -66,7 +77,9 @@ export function RideLineBadges({ leg }: { leg: RouteLeg }) {
               text_color: leg.text_color || "#FFFFFF",
             },
           ];
-    const shown = alts.slice(0, 3);
+    const extraCount = Math.max(0, alts.length - 3);
+    const isShowingAll = showAll || expanded;
+    const shown = isShowingAll ? alts : alts.slice(0, 3);
     const allMikro = alts.every((a) => a.mode === "mikrotrans");
     const allTransjabo = alts.every((a) => a.service_type === "transjabodetabek");
     const svcLabel = allMikro ? "JakLingko" : allTransjabo ? "Transjabo" : "TJ";
@@ -74,10 +87,10 @@ export function RideLineBadges({ leg }: { leg: RouteLeg }) {
       <span
         title={
           alts.length > 1
-            ? `Bisa naik: ${alts.map((a) => a.code).join(" / ")}`
+            ? `Bisa naik salah satu (${alts.length} rute searah): ${alts.map((a) => a.code).join(" / ")}`
             : leg.line_name
         }
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-hud-inset border ${
+        className={`inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded bg-hud-inset border ${
           isEst ? "border-dashed border-sky-500" : "border-hud-border"
         }`}
       >
@@ -90,6 +103,7 @@ export function RideLineBadges({ leg }: { leg: RouteLeg }) {
             <React.Fragment key={alt.line_id + ai}>
               {ai > 0 && <span className="text-xs font-bold text-hud-muted">/</span>}
               <span
+                title={alt.line_name || alt.code}
                 style={{ backgroundColor: bg, color: fg }}
                 className={`inline-flex items-center justify-center h-[22px] text-xs font-extrabold leading-none ${
                   isWidePill ? "px-1.5 rounded" : "min-w-[22px] px-1 rounded-full"
@@ -100,10 +114,45 @@ export function RideLineBadges({ leg }: { leg: RouteLeg }) {
             </React.Fragment>
           );
         })}
-        {alts.length > 3 && (
-          <span className="text-xs font-semibold text-hud-muted">+{alts.length - 3}</span>
+        {!showAll && extraCount > 0 && !expanded && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+            }}
+            aria-expanded={false}
+            aria-label={`Tampilkan ${extraCount} rute ${svcLabel} alternatif lainnya`}
+            title={`Klik untuk lihat ${extraCount} rute ${svcLabel} lain yang searah: ${alts
+              .slice(3)
+              .map((a) => a.code)
+              .join(", ")}`}
+            className="px-1.5 py-0.5 rounded-full bg-white border border-sky-300 text-[11px] font-bold text-hud-cyan-deep hover:border-hud-cyan hover:bg-sky-50 transition-colors cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hud-cyan"
+          >
+            +{extraCount} rute
+          </button>
         )}
         <span className="text-xs font-bold text-hud-ink">{svcLabel}</span>
+        {!showAll && extraCount > 0 && expanded && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setExpanded(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+            }}
+            aria-expanded={true}
+            aria-label="Ringkas daftar rute alternatif"
+            className="px-1.5 py-0.5 rounded-full bg-white border border-slate-300 text-[11px] font-semibold text-hud-muted hover:text-hud-ink hover:border-slate-400 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hud-cyan"
+          >
+            Ringkas
+          </button>
+        )}
       </span>
     );
   }

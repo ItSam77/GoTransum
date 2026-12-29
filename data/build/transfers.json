@@ -81,6 +81,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_3056674105",
+    "to_stop_id": "tj_non_brt_B02282P",
+    "walk_min": 5.1
+  },
+  {
+    "from_stop_id": "krl_rail_node_3056674105",
     "to_stop_id": "tj_non_brt_B05510P",
     "walk_min": 3.2
   },
@@ -88,6 +93,11 @@
     "from_stop_id": "krl_rail_node_3056674105",
     "to_stop_id": "tj_non_brt_H00227P",
     "walk_min": 3.4
+  },
+  {
+    "from_stop_id": "krl_rail_node_316739060",
+    "to_stop_id": "tj_non_brt_B01894P",
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "krl_rail_node_316739060",
@@ -146,6 +156,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_3865048155",
+    "to_stop_id": "tj_non_brt_B00195P",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "krl_rail_node_3865048155",
     "to_stop_id": "tj_non_brt_B00368P",
     "walk_min": 4.0
   },
@@ -200,6 +215,11 @@
     "walk_min": 3.2
   },
   {
+    "from_stop_id": "krl_rail_node_4149368915",
+    "to_stop_id": "tj_non_brt_B06306P",
+    "walk_min": 5.3
+  },
+  {
     "from_stop_id": "krl_rail_node_4797813240",
     "to_stop_id": "mikrotrans_B00920P",
     "walk_min": 3.1
@@ -238,6 +258,11 @@
     "from_stop_id": "krl_rail_node_4798377262",
     "to_stop_id": "tj_non_brt_B02291P",
     "walk_min": 4.5
+  },
+  {
+    "from_stop_id": "krl_rail_node_4798377262",
+    "to_stop_id": "tj_non_brt_B02292P",
+    "walk_min": 4.9
   },
   {
     "from_stop_id": "krl_rail_node_4798377262",
@@ -306,6 +331,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_4815286700",
+    "to_stop_id": "tj_non_brt_B07313P",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "krl_rail_node_4815286700",
     "to_stop_id": "tj_non_brt_H00271P",
     "walk_min": 3.6
   },
@@ -321,6 +351,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_4817686767",
+    "to_stop_id": "tj_non_brt_B02994P",
+    "walk_min": 5.5
+  },
+  {
+    "from_stop_id": "krl_rail_node_4817686767",
     "to_stop_id": "tj_non_brt_B05431P",
     "walk_min": 3.8
   },
@@ -333,6 +368,11 @@
     "from_stop_id": "krl_rail_node_4836555990",
     "to_stop_id": "mikrotrans_H00079P",
     "walk_min": 3.0
+  },
+  {
+    "from_stop_id": "krl_rail_node_4836555990",
+    "to_stop_id": "tj_non_brt_B00825P",
+    "walk_min": 4.9
   },
   {
     "from_stop_id": "krl_rail_node_4836555990",
@@ -366,8 +406,23 @@
   },
   {
     "from_stop_id": "krl_rail_node_4849162195",
+    "to_stop_id": "tj_non_brt_B01945P",
+    "walk_min": 5.8
+  },
+  {
+    "from_stop_id": "krl_rail_node_4849162195",
     "to_stop_id": "tj_non_brt_B02664P",
     "walk_min": 3.7
+  },
+  {
+    "from_stop_id": "krl_rail_node_4849162195",
+    "to_stop_id": "tj_non_brt_B05157P",
+    "walk_min": 5.0
+  },
+  {
+    "from_stop_id": "krl_rail_node_4849162195",
+    "to_stop_id": "tj_non_brt_B05725P",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "krl_rail_node_4877432803",
@@ -506,6 +561,16 @@
   },
   {
     "from_stop_id": "krl_rail_node_4900932061",
+    "to_stop_id": "tj_non_brt_B02633P",
+    "walk_min": 4.8
+  },
+  {
+    "from_stop_id": "krl_rail_node_4900932061",
+    "to_stop_id": "tj_non_brt_B03745P",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "krl_rail_node_4900932061",
     "to_stop_id": "tj_non_brt_B04157P",
     "walk_min": 4.0
   },
@@ -611,6 +676,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_4910182667",
+    "to_stop_id": "tj_non_brt_B06836P",
+    "walk_min": 5.1
+  },
+  {
+    "from_stop_id": "krl_rail_node_4910182667",
     "to_stop_id": "tj_non_brt_B08215P",
     "walk_min": 4.2
   },
@@ -698,6 +768,16 @@
     "from_stop_id": "krl_rail_node_4925555833",
     "to_stop_id": "tj_non_brt_B05611P",
     "walk_min": 3.9
+  },
+  {
+    "from_stop_id": "krl_rail_node_4925555833",
+    "to_stop_id": "tj_non_brt_B05775P",
+    "walk_min": 5.5
+  },
+  {
+    "from_stop_id": "krl_rail_node_4925555833",
+    "to_stop_id": "tj_non_brt_B07256P",
+    "walk_min": 5.6
   },
   {
     "from_stop_id": "krl_rail_node_4925555833",
@@ -815,6 +895,11 @@
     "walk_min": 3.3
   },
   {
+    "from_stop_id": "krl_rail_node_4976676188",
+    "to_stop_id": "tj_non_brt_B06647P",
+    "walk_min": 5.2
+  },
+  {
     "from_stop_id": "krl_rail_node_4981870932",
     "to_stop_id": "mikrotrans_B01461P",
     "walk_min": 5.1
@@ -861,6 +946,11 @@
   },
   {
     "from_stop_id": "krl_rail_node_5019465652",
+    "to_stop_id": "tj_non_brt_B00821P",
+    "walk_min": 5.2
+  },
+  {
+    "from_stop_id": "krl_rail_node_5019465652",
     "to_stop_id": "tj_non_brt_B05463P",
     "walk_min": 3.4
   },
@@ -868,6 +958,11 @@
     "from_stop_id": "krl_rail_node_5019465652",
     "to_stop_id": "tj_non_brt_B05464P",
     "walk_min": 3.5
+  },
+  {
+    "from_stop_id": "krl_rail_node_5019465652",
+    "to_stop_id": "tj_non_brt_B06504P",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "krl_rail_node_5023480157",
@@ -945,6 +1040,11 @@
     "walk_min": 4.0
   },
   {
+    "from_stop_id": "krl_rail_node_5036305391",
+    "to_stop_id": "tj_non_brt_B04887P",
+    "walk_min": 5.8
+  },
+  {
     "from_stop_id": "krl_rail_node_5047494890",
     "to_stop_id": "mikrotrans_B03198P",
     "walk_min": 3.0
@@ -995,6 +1095,26 @@
     "walk_min": 9.1
   },
   {
+    "from_stop_id": "krl_rail_node_5070781613",
+    "to_stop_id": "tj_non_brt_B02616P",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "krl_rail_node_5070781613",
+    "to_stop_id": "tj_non_brt_B02625P",
+    "walk_min": 5.0
+  },
+  {
+    "from_stop_id": "krl_rail_node_5070781613",
+    "to_stop_id": "tj_non_brt_B05454P",
+    "walk_min": 4.7
+  },
+  {
+    "from_stop_id": "krl_rail_node_5070781613",
+    "to_stop_id": "tj_non_brt_B06913P",
+    "walk_min": 5.5
+  },
+  {
     "from_stop_id": "krl_rail_node_5070875099",
     "to_stop_id": "mikrotrans_B01770P",
     "walk_min": 4.0
@@ -1038,6 +1158,11 @@
     "from_stop_id": "krl_rail_node_5124126895",
     "to_stop_id": "tj_non_brt_B06000P",
     "walk_min": 3.6
+  },
+  {
+    "from_stop_id": "krl_rail_node_5155429394",
+    "to_stop_id": "tj_non_brt_B00715P",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "krl_rail_node_5579655834",
@@ -1091,6 +1216,11 @@
   },
   {
     "from_stop_id": "lrt_jabodebek_rail_node_12260707174",
+    "to_stop_id": "tj_non_brt_B06967P",
+    "walk_min": 5.9
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_12260707174",
     "to_stop_id": "tj_non_brt_B07309P",
     "walk_min": 3.0
   },
@@ -1103,6 +1233,16 @@
     "from_stop_id": "lrt_jabodebek_rail_node_4907843137",
     "to_stop_id": "tj_brt_H00060P",
     "walk_min": 7.4
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_4907843137",
+    "to_stop_id": "tj_non_brt_B03158P",
+    "walk_min": 5.2
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_4907843137",
+    "to_stop_id": "tj_non_brt_B04290P",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "lrt_jabodebek_rail_node_4907843137",
@@ -1170,6 +1310,11 @@
     "walk_min": 4.6
   },
   {
+    "from_stop_id": "lrt_jabodebek_rail_node_6720467132",
+    "to_stop_id": "tj_non_brt_B02409P",
+    "walk_min": 5.1
+  },
+  {
     "from_stop_id": "lrt_jabodebek_rail_node_6720467135",
     "to_stop_id": "mikrotrans_B00034P",
     "walk_min": 3.0
@@ -1185,9 +1330,24 @@
     "walk_min": 3.0
   },
   {
+    "from_stop_id": "lrt_jabodebek_rail_node_6720467135",
+    "to_stop_id": "tj_non_brt_B03014P",
+    "walk_min": 5.5
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_6720467135",
+    "to_stop_id": "tj_non_brt_B06057P",
+    "walk_min": 5.7
+  },
+  {
     "from_stop_id": "lrt_jabodebek_rail_node_6720467136",
     "to_stop_id": "tj_brt_H00069P",
     "walk_min": 3.0
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_6720467136",
+    "to_stop_id": "tj_non_brt_B00389P",
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "lrt_jabodebek_rail_node_6720467136",
@@ -1230,9 +1390,19 @@
     "walk_min": 3.9
   },
   {
+    "from_stop_id": "lrt_jabodebek_rail_node_6720467137",
+    "to_stop_id": "tj_non_brt_B08518P",
+    "walk_min": 5.7
+  },
+  {
     "from_stop_id": "lrt_jabodebek_rail_node_6720467138",
     "to_stop_id": "mikrotrans_B07080P",
     "walk_min": 4.1
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_8174072563",
+    "to_stop_id": "tj_non_brt_B08532P",
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "lrt_jabodebek_rail_node_8174072567",
@@ -1281,8 +1451,18 @@
   },
   {
     "from_stop_id": "lrt_jabodebek_rail_node_8174072570",
+    "to_stop_id": "tj_non_brt_B05611P",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_8174072570",
     "to_stop_id": "tj_non_brt_B07256P",
     "walk_min": 3.8
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_8174072570",
+    "to_stop_id": "tj_non_brt_B07274P",
+    "walk_min": 5.3
   },
   {
     "from_stop_id": "lrt_jabodebek_rail_node_8487603262",
@@ -1293,6 +1473,11 @@
     "from_stop_id": "lrt_jabodebek_rail_node_8487603262",
     "to_stop_id": "tj_brt_H00062S",
     "walk_min": 3.0
+  },
+  {
+    "from_stop_id": "lrt_jabodebek_rail_node_9761865798",
+    "to_stop_id": "tj_non_brt_B07310P",
+    "walk_min": 4.7
   },
   {
     "from_stop_id": "lrt_jakarta_rail_node_11179200351",
@@ -1310,6 +1495,11 @@
     "walk_min": 5.9
   },
   {
+    "from_stop_id": "lrt_jakarta_rail_node_11179200351",
+    "to_stop_id": "tj_non_brt_B07313P",
+    "walk_min": 5.1
+  },
+  {
     "from_stop_id": "lrt_jakarta_rail_node_11179200352",
     "to_stop_id": "tj_non_brt_B02350P",
     "walk_min": 3.0
@@ -1318,6 +1508,11 @@
     "from_stop_id": "lrt_jakarta_rail_node_11179200352",
     "to_stop_id": "tj_non_brt_B05003P",
     "walk_min": 4.0
+  },
+  {
+    "from_stop_id": "lrt_jakarta_rail_node_11179200352",
+    "to_stop_id": "tj_non_brt_B05812P",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "lrt_jakarta_rail_node_11179200353",
@@ -1365,6 +1560,16 @@
     "walk_min": 6.1
   },
   {
+    "from_stop_id": "lrt_jakarta_rail_node_11179200354",
+    "to_stop_id": "tj_non_brt_B07261P",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "lrt_jakarta_rail_node_11179200354",
+    "to_stop_id": "tj_non_brt_B07262P",
+    "walk_min": 5.4
+  },
+  {
     "from_stop_id": "lrt_jakarta_rail_node_11179200355",
     "to_stop_id": "mikrotrans_B06996P",
     "walk_min": 4.6
@@ -1386,6 +1591,16 @@
   },
   {
     "from_stop_id": "lrt_jakarta_rail_node_11179200355",
+    "to_stop_id": "tj_non_brt_B07259P",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "lrt_jakarta_rail_node_11179200355",
+    "to_stop_id": "tj_non_brt_B07264P",
+    "walk_min": 5.8
+  },
+  {
+    "from_stop_id": "lrt_jakarta_rail_node_11179200355",
     "to_stop_id": "tj_non_brt_B07265P",
     "walk_min": 3.0
   },
@@ -1402,6 +1617,11 @@
   {
     "from_stop_id": "lrt_jakarta_rail_node_5984702926",
     "to_stop_id": "mikrotrans_B05602P",
+    "walk_min": 5.2
+  },
+  {
+    "from_stop_id": "lrt_jakarta_rail_node_5984702926",
+    "to_stop_id": "tj_non_brt_B03050P",
     "walk_min": 5.2
   },
   {
@@ -1498,6 +1718,11 @@
     "from_stop_id": "lrt_jakarta_rail_node_5984702930",
     "to_stop_id": "tj_non_brt_B00065P",
     "walk_min": 4.3
+  },
+  {
+    "from_stop_id": "lrt_jakarta_rail_node_5984702930",
+    "to_stop_id": "tj_non_brt_B00826P",
+    "walk_min": 5.1
   },
   {
     "from_stop_id": "lrt_jakarta_rail_node_5984702930",
@@ -9256,6 +9481,21 @@
   },
   {
     "from_stop_id": "mrt_rail_node_4695686975",
+    "to_stop_id": "tj_non_brt_B00954P",
+    "walk_min": 5.1
+  },
+  {
+    "from_stop_id": "mrt_rail_node_4695686975",
+    "to_stop_id": "tj_non_brt_B01437P",
+    "walk_min": 5.9
+  },
+  {
+    "from_stop_id": "mrt_rail_node_4695686975",
+    "to_stop_id": "tj_non_brt_B06930P",
+    "walk_min": 6.0
+  },
+  {
+    "from_stop_id": "mrt_rail_node_4695686975",
     "to_stop_id": "tj_non_brt_H00264P",
     "walk_min": 3.8
   },
@@ -9268,6 +9508,11 @@
     "from_stop_id": "mrt_rail_node_6196107719",
     "to_stop_id": "tj_brt_H00207P",
     "walk_min": 9.2
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107719",
+    "to_stop_id": "tj_non_brt_B02863P",
+    "walk_min": 4.8
   },
   {
     "from_stop_id": "mrt_rail_node_6196107719",
@@ -9311,8 +9556,18 @@
   },
   {
     "from_stop_id": "mrt_rail_node_6196107720",
+    "to_stop_id": "tj_non_brt_B05611P",
+    "walk_min": 5.8
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107720",
     "to_stop_id": "tj_non_brt_B05773P",
     "walk_min": 4.5
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107720",
+    "to_stop_id": "tj_non_brt_B05774P",
+    "walk_min": 4.8
   },
   {
     "from_stop_id": "mrt_rail_node_6196107720",
@@ -9336,8 +9591,18 @@
   },
   {
     "from_stop_id": "mrt_rail_node_6196107721",
+    "to_stop_id": "tj_non_brt_B00214P",
+    "walk_min": 5.4
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107721",
     "to_stop_id": "tj_non_brt_B00244P",
     "walk_min": 4.3
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107721",
+    "to_stop_id": "tj_non_brt_B00694P",
+    "walk_min": 5.3
   },
   {
     "from_stop_id": "mrt_rail_node_6196107721",
@@ -9361,13 +9626,28 @@
   },
   {
     "from_stop_id": "mrt_rail_node_6196107722",
+    "to_stop_id": "tj_non_brt_B00127P",
+    "walk_min": 4.8
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107722",
     "to_stop_id": "tj_non_brt_B00360P",
     "walk_min": 3.0
   },
   {
     "from_stop_id": "mrt_rail_node_6196107722",
+    "to_stop_id": "tj_non_brt_B01836P",
+    "walk_min": 5.5
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107722",
     "to_stop_id": "tj_non_brt_B02873P",
     "walk_min": 4.5
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107722",
+    "to_stop_id": "tj_non_brt_B03307P",
+    "walk_min": 5.5
   },
   {
     "from_stop_id": "mrt_rail_node_6196107723",
@@ -9396,6 +9676,11 @@
   },
   {
     "from_stop_id": "mrt_rail_node_6196107724",
+    "to_stop_id": "tj_non_brt_B00222P",
+    "walk_min": 5.2
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107724",
     "to_stop_id": "tj_non_brt_B00378P",
     "walk_min": 4.5
   },
@@ -9413,6 +9698,16 @@
     "from_stop_id": "mrt_rail_node_6196107726",
     "to_stop_id": "tj_brt_H00014P",
     "walk_min": 9.3
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107726",
+    "to_stop_id": "tj_non_brt_B00778P",
+    "walk_min": 5.2
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6196107726",
+    "to_stop_id": "tj_non_brt_B01610P",
+    "walk_min": 5.0
   },
   {
     "from_stop_id": "mrt_rail_node_6196107726",
@@ -9486,6 +9781,16 @@
   },
   {
     "from_stop_id": "mrt_rail_node_6577753462",
+    "to_stop_id": "tj_non_brt_B00402P",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6577753462",
+    "to_stop_id": "tj_non_brt_B05488P",
+    "walk_min": 4.8
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6577753462",
     "to_stop_id": "tj_non_brt_B07304P",
     "walk_min": 3.4
   },
@@ -9498,6 +9803,11 @@
     "from_stop_id": "mrt_rail_node_6577753463",
     "to_stop_id": "tj_brt_H00122P",
     "walk_min": 3.4
+  },
+  {
+    "from_stop_id": "mrt_rail_node_6577753463",
+    "to_stop_id": "tj_non_brt_B02895P",
+    "walk_min": 5.3
   },
   {
     "from_stop_id": "mrt_rail_node_6577753463",
@@ -13016,6 +13326,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B00127P",
+    "to_stop_id": "mrt_rail_node_6196107722",
+    "walk_min": 4.8
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00127P",
     "to_stop_id": "tj_non_brt_B02873P",
     "walk_min": 1.7
   },
@@ -13181,6 +13496,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B00195P",
+    "to_stop_id": "krl_rail_node_3865048155",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00195P",
     "to_stop_id": "mikrotrans_B00227P",
     "walk_min": 2.0
   },
@@ -13226,6 +13546,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B00214P",
+    "to_stop_id": "mrt_rail_node_6196107721",
+    "walk_min": 5.4
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00214P",
     "to_stop_id": "tj_brt_H00047P",
     "walk_min": 3.2
   },
@@ -13253,6 +13578,11 @@
     "from_stop_id": "tj_non_brt_B00221P",
     "to_stop_id": "tj_brt_H00023P",
     "walk_min": 3.0
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00222P",
+    "to_stop_id": "mrt_rail_node_6196107724",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B00222P",
@@ -13680,6 +14010,11 @@
     "walk_min": 1.5
   },
   {
+    "from_stop_id": "tj_non_brt_B00389P",
+    "to_stop_id": "lrt_jabodebek_rail_node_6720467136",
+    "walk_min": 5.9
+  },
+  {
     "from_stop_id": "tj_non_brt_B00390P",
     "to_stop_id": "tj_brt_H00059P",
     "walk_min": 2.5
@@ -13713,6 +14048,11 @@
     "from_stop_id": "tj_non_brt_B00400P",
     "to_stop_id": "tj_non_brt_B00517P",
     "walk_min": 1.8
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00402P",
+    "to_stop_id": "mrt_rail_node_6577753462",
+    "walk_min": 5.6
   },
   {
     "from_stop_id": "tj_non_brt_B00410P",
@@ -14056,6 +14396,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B00694P",
+    "to_stop_id": "mrt_rail_node_6196107721",
+    "walk_min": 5.3
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00694P",
     "to_stop_id": "tj_non_brt_B00244P",
     "walk_min": 2.2
   },
@@ -14063,6 +14408,11 @@
     "from_stop_id": "tj_non_brt_B00698P",
     "to_stop_id": "tj_non_brt_B01617P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00715P",
+    "to_stop_id": "krl_rail_node_5155429394",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "tj_non_brt_B00720P",
@@ -14118,6 +14468,11 @@
     "from_stop_id": "tj_non_brt_B00778P",
     "to_stop_id": "mikrotrans_B05625P",
     "walk_min": 1.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00778P",
+    "to_stop_id": "mrt_rail_node_6196107726",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B00780P",
@@ -14186,6 +14541,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B00821P",
+    "to_stop_id": "krl_rail_node_5019465652",
+    "walk_min": 5.2
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00821P",
     "to_stop_id": "tj_non_brt_B05881P",
     "walk_min": 2.3
   },
@@ -14206,6 +14566,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B00825P",
+    "to_stop_id": "krl_rail_node_4836555990",
+    "walk_min": 4.9
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00825P",
     "to_stop_id": "mikrotrans_B06322P",
     "walk_min": 1.7
   },
@@ -14213,6 +14578,11 @@
     "from_stop_id": "tj_non_brt_B00825P",
     "to_stop_id": "tj_non_brt_H00052P",
     "walk_min": 1.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00826P",
+    "to_stop_id": "lrt_jakarta_rail_node_5984702930",
+    "walk_min": 5.1
   },
   {
     "from_stop_id": "tj_non_brt_B00826P",
@@ -14353,6 +14723,11 @@
     "from_stop_id": "tj_non_brt_B00951P",
     "to_stop_id": "tj_non_brt_B00003P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B00954P",
+    "to_stop_id": "mrt_rail_node_4695686975",
+    "walk_min": 5.1
   },
   {
     "from_stop_id": "tj_non_brt_B00999P",
@@ -14920,6 +15295,11 @@
     "walk_min": 1.7
   },
   {
+    "from_stop_id": "tj_non_brt_B01437P",
+    "to_stop_id": "mrt_rail_node_4695686975",
+    "walk_min": 5.9
+  },
+  {
     "from_stop_id": "tj_non_brt_B01439P",
     "to_stop_id": "tj_non_brt_B01179P",
     "walk_min": 1.5
@@ -15088,6 +15468,11 @@
     "from_stop_id": "tj_non_brt_B01610P",
     "to_stop_id": "mikrotrans_B03788P",
     "walk_min": 2.1
+  },
+  {
+    "from_stop_id": "tj_non_brt_B01610P",
+    "to_stop_id": "mrt_rail_node_6196107726",
+    "walk_min": 5.0
   },
   {
     "from_stop_id": "tj_non_brt_B01613P",
@@ -15576,6 +15961,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B01836P",
+    "to_stop_id": "mrt_rail_node_6196107722",
+    "walk_min": 5.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B01836P",
     "to_stop_id": "tj_brt_H00099P",
     "walk_min": 2.9
   },
@@ -15715,6 +16105,11 @@
     "walk_min": 2.1
   },
   {
+    "from_stop_id": "tj_non_brt_B01894P",
+    "to_stop_id": "krl_rail_node_316739060",
+    "walk_min": 5.9
+  },
+  {
     "from_stop_id": "tj_non_brt_B01896P",
     "to_stop_id": "tj_non_brt_B05870P",
     "walk_min": 1.5
@@ -15753,6 +16148,11 @@
     "from_stop_id": "tj_non_brt_B01935P",
     "to_stop_id": "tj_non_brt_B04487P",
     "walk_min": 2.1
+  },
+  {
+    "from_stop_id": "tj_non_brt_B01945P",
+    "to_stop_id": "krl_rail_node_4849162195",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "tj_non_brt_B01946P",
@@ -16420,6 +16820,11 @@
     "walk_min": 1.8
   },
   {
+    "from_stop_id": "tj_non_brt_B02282P",
+    "to_stop_id": "krl_rail_node_3056674105",
+    "walk_min": 5.1
+  },
+  {
     "from_stop_id": "tj_non_brt_B02286P",
     "to_stop_id": "tj_non_brt_B02632P",
     "walk_min": 1.5
@@ -16433,6 +16838,11 @@
     "from_stop_id": "tj_non_brt_B02291P",
     "to_stop_id": "tj_non_brt_B02292P",
     "walk_min": 2.1
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02292P",
+    "to_stop_id": "krl_rail_node_4798377262",
+    "walk_min": 4.9
   },
   {
     "from_stop_id": "tj_non_brt_B02292P",
@@ -16673,6 +17083,11 @@
     "from_stop_id": "tj_non_brt_B02408P",
     "to_stop_id": "tj_non_brt_B00214P",
     "walk_min": 2.0
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02409P",
+    "to_stop_id": "lrt_jabodebek_rail_node_6720467132",
+    "walk_min": 5.1
   },
   {
     "from_stop_id": "tj_non_brt_B02416P",
@@ -17016,6 +17431,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B02616P",
+    "to_stop_id": "krl_rail_node_5070781613",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02616P",
     "to_stop_id": "tj_non_brt_B04954P",
     "walk_min": 2.2
   },
@@ -17023,6 +17443,11 @@
     "from_stop_id": "tj_non_brt_B02616P",
     "to_stop_id": "tj_non_brt_B06913P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02625P",
+    "to_stop_id": "krl_rail_node_5070781613",
+    "walk_min": 5.0
   },
   {
     "from_stop_id": "tj_non_brt_B02625P",
@@ -17048,6 +17473,11 @@
     "from_stop_id": "tj_non_brt_B02632P",
     "to_stop_id": "tj_non_brt_B02286P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02633P",
+    "to_stop_id": "krl_rail_node_4900932061",
+    "walk_min": 4.8
   },
   {
     "from_stop_id": "tj_non_brt_B02633P",
@@ -17531,6 +17961,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B02863P",
+    "to_stop_id": "mrt_rail_node_6196107719",
+    "walk_min": 4.8
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02863P",
     "to_stop_id": "tj_brt_H00022P",
     "walk_min": 2.6
   },
@@ -17623,6 +18058,11 @@
     "from_stop_id": "tj_non_brt_B02892P",
     "to_stop_id": "tj_non_brt_B00907P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B02895P",
+    "to_stop_id": "mrt_rail_node_6577753463",
+    "walk_min": 5.3
   },
   {
     "from_stop_id": "tj_non_brt_B02903P",
@@ -17760,6 +18200,11 @@
     "walk_min": 1.5
   },
   {
+    "from_stop_id": "tj_non_brt_B02994P",
+    "to_stop_id": "krl_rail_node_4817686767",
+    "walk_min": 5.5
+  },
+  {
     "from_stop_id": "tj_non_brt_B02996P",
     "to_stop_id": "tj_non_brt_B01606P",
     "walk_min": 1.5
@@ -17788,6 +18233,11 @@
     "from_stop_id": "tj_non_brt_B03012P",
     "to_stop_id": "tj_non_brt_B05397P",
     "walk_min": 1.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B03014P",
+    "to_stop_id": "lrt_jabodebek_rail_node_6720467135",
+    "walk_min": 5.5
   },
   {
     "from_stop_id": "tj_non_brt_B03014P",
@@ -17838,6 +18288,11 @@
     "from_stop_id": "tj_non_brt_B03048P",
     "to_stop_id": "tj_non_brt_B05912P",
     "walk_min": 1.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B03050P",
+    "to_stop_id": "lrt_jakarta_rail_node_5984702926",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B03062P",
@@ -17973,6 +18428,11 @@
     "from_stop_id": "tj_non_brt_B03156P",
     "to_stop_id": "tj_non_brt_B03155P",
     "walk_min": 1.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B03158P",
+    "to_stop_id": "lrt_jabodebek_rail_node_4907843137",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B03158P",
@@ -18208,6 +18668,11 @@
     "from_stop_id": "tj_non_brt_B03305P",
     "to_stop_id": "tj_non_brt_B01207P",
     "walk_min": 1.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B03307P",
+    "to_stop_id": "mrt_rail_node_6196107722",
+    "walk_min": 5.5
   },
   {
     "from_stop_id": "tj_non_brt_B03307P",
@@ -18606,6 +19071,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B03745P",
+    "to_stop_id": "krl_rail_node_4900932061",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B03745P",
     "to_stop_id": "tj_non_brt_B01201P",
     "walk_min": 1.7
   },
@@ -18963,6 +19433,11 @@
     "from_stop_id": "tj_non_brt_B04286P",
     "to_stop_id": "tj_non_brt_B03350P",
     "walk_min": 2.0
+  },
+  {
+    "from_stop_id": "tj_non_brt_B04290P",
+    "to_stop_id": "lrt_jabodebek_rail_node_4907843137",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B04290P",
@@ -19401,6 +19876,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B04887P",
+    "to_stop_id": "krl_rail_node_5036305391",
+    "walk_min": 5.8
+  },
+  {
+    "from_stop_id": "tj_non_brt_B04887P",
     "to_stop_id": "mikrotrans_B01675P",
     "walk_min": 1.9
   },
@@ -19773,6 +20253,11 @@
     "from_stop_id": "tj_non_brt_B05155P",
     "to_stop_id": "tj_non_brt_B05154P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05157P",
+    "to_stop_id": "krl_rail_node_4849162195",
+    "walk_min": 5.0
   },
   {
     "from_stop_id": "tj_non_brt_B05157P",
@@ -20280,6 +20765,11 @@
     "walk_min": 1.8
   },
   {
+    "from_stop_id": "tj_non_brt_B05454P",
+    "to_stop_id": "krl_rail_node_5070781613",
+    "walk_min": 4.7
+  },
+  {
     "from_stop_id": "tj_non_brt_B05463P",
     "to_stop_id": "krl_rail_node_5019465652",
     "walk_min": 3.4
@@ -20338,6 +20828,11 @@
     "from_stop_id": "tj_non_brt_B05485P",
     "to_stop_id": "tj_non_brt_B02860P",
     "walk_min": 2.1
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05488P",
+    "to_stop_id": "mrt_rail_node_6577753462",
+    "walk_min": 4.8
   },
   {
     "from_stop_id": "tj_non_brt_B05492P",
@@ -20633,6 +21128,16 @@
     "from_stop_id": "tj_non_brt_B05611P",
     "to_stop_id": "krl_rail_node_4925555833",
     "walk_min": 3.9
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05611P",
+    "to_stop_id": "lrt_jabodebek_rail_node_8174072570",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05611P",
+    "to_stop_id": "mrt_rail_node_6196107720",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "tj_non_brt_B05612P",
@@ -20960,6 +21465,11 @@
     "walk_min": 2.6
   },
   {
+    "from_stop_id": "tj_non_brt_B05725P",
+    "to_stop_id": "krl_rail_node_4849162195",
+    "walk_min": 5.8
+  },
+  {
     "from_stop_id": "tj_non_brt_B05728P",
     "to_stop_id": "krl_rail_node_5023480157",
     "walk_min": 3.4
@@ -21046,8 +21556,18 @@
   },
   {
     "from_stop_id": "tj_non_brt_B05774P",
+    "to_stop_id": "mrt_rail_node_6196107720",
+    "walk_min": 4.8
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05774P",
     "to_stop_id": "tj_non_brt_B05773P",
     "walk_min": 1.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05775P",
+    "to_stop_id": "krl_rail_node_4925555833",
+    "walk_min": 5.5
   },
   {
     "from_stop_id": "tj_non_brt_B05775P",
@@ -21113,6 +21633,11 @@
     "from_stop_id": "tj_non_brt_B05806P",
     "to_stop_id": "tj_non_brt_B05805P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B05812P",
+    "to_stop_id": "lrt_jakarta_rail_node_11179200352",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "tj_non_brt_B05814P",
@@ -21741,6 +22266,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B06057P",
+    "to_stop_id": "lrt_jabodebek_rail_node_6720467135",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06057P",
     "to_stop_id": "tj_non_brt_B03014P",
     "walk_min": 1.5
   },
@@ -21866,6 +22396,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B06306P",
+    "to_stop_id": "krl_rail_node_4149368915",
+    "walk_min": 5.3
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06306P",
     "to_stop_id": "mikrotrans_B06317P",
     "walk_min": 1.5
   },
@@ -21893,6 +22428,11 @@
     "from_stop_id": "tj_non_brt_B06425P",
     "to_stop_id": "tj_non_brt_B06424P",
     "walk_min": 2.3
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06504P",
+    "to_stop_id": "krl_rail_node_5019465652",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B06504P",
@@ -22058,6 +22598,11 @@
     "from_stop_id": "tj_non_brt_B06640P",
     "to_stop_id": "tj_non_brt_B08417P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06647P",
+    "to_stop_id": "krl_rail_node_4976676188",
+    "walk_min": 5.2
   },
   {
     "from_stop_id": "tj_non_brt_B06647P",
@@ -22281,6 +22826,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B06836P",
+    "to_stop_id": "krl_rail_node_4910182667",
+    "walk_min": 5.1
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06836P",
     "to_stop_id": "mikrotrans_B06834P",
     "walk_min": 1.7
   },
@@ -22356,6 +22906,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B06913P",
+    "to_stop_id": "krl_rail_node_5070781613",
+    "walk_min": 5.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06913P",
     "to_stop_id": "tj_non_brt_B02616P",
     "walk_min": 1.5
   },
@@ -22398,6 +22953,11 @@
     "from_stop_id": "tj_non_brt_B06927P",
     "to_stop_id": "mikrotrans_B04870P",
     "walk_min": 2.2
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06930P",
+    "to_stop_id": "mrt_rail_node_4695686975",
+    "walk_min": 6.0
   },
   {
     "from_stop_id": "tj_non_brt_B06930P",
@@ -22503,6 +23063,11 @@
     "from_stop_id": "tj_non_brt_B06965P",
     "to_stop_id": "tj_brt_H00084P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B06967P",
+    "to_stop_id": "lrt_jabodebek_rail_node_12260707174",
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "tj_non_brt_B06970P",
@@ -22651,6 +23216,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B07256P",
+    "to_stop_id": "krl_rail_node_4925555833",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07256P",
     "to_stop_id": "lrt_jabodebek_rail_node_8174072570",
     "walk_min": 3.8
   },
@@ -22673,6 +23243,11 @@
     "from_stop_id": "tj_non_brt_B07258P",
     "to_stop_id": "tj_non_brt_B07265P",
     "walk_min": 2.3
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07259P",
+    "to_stop_id": "lrt_jakarta_rail_node_11179200355",
+    "walk_min": 5.6
   },
   {
     "from_stop_id": "tj_non_brt_B07259P",
@@ -22701,6 +23276,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B07261P",
+    "to_stop_id": "lrt_jakarta_rail_node_11179200354",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07261P",
     "to_stop_id": "tj_brt_H00182P",
     "walk_min": 2.5
   },
@@ -22708,6 +23288,11 @@
     "from_stop_id": "tj_non_brt_B07261P",
     "to_stop_id": "tj_non_brt_B07262P",
     "walk_min": 1.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07262P",
+    "to_stop_id": "lrt_jakarta_rail_node_11179200354",
+    "walk_min": 5.4
   },
   {
     "from_stop_id": "tj_non_brt_B07262P",
@@ -22738,6 +23323,11 @@
     "from_stop_id": "tj_non_brt_B07263P",
     "to_stop_id": "tj_non_brt_B07260P",
     "walk_min": 1.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07264P",
+    "to_stop_id": "lrt_jakarta_rail_node_11179200355",
+    "walk_min": 5.8
   },
   {
     "from_stop_id": "tj_non_brt_B07264P",
@@ -22776,6 +23366,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B07274P",
+    "to_stop_id": "lrt_jabodebek_rail_node_8174072570",
+    "walk_min": 5.3
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07274P",
     "to_stop_id": "tj_brt_H00118P",
     "walk_min": 2.9
   },
@@ -22793,6 +23388,21 @@
     "from_stop_id": "tj_non_brt_B07309P",
     "to_stop_id": "tj_brt_H00276P",
     "walk_min": 2.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07310P",
+    "to_stop_id": "lrt_jabodebek_rail_node_9761865798",
+    "walk_min": 4.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07313P",
+    "to_stop_id": "krl_rail_node_4815286700",
+    "walk_min": 5.6
+  },
+  {
+    "from_stop_id": "tj_non_brt_B07313P",
+    "to_stop_id": "lrt_jakarta_rail_node_11179200351",
+    "walk_min": 5.1
   },
   {
     "from_stop_id": "tj_non_brt_B07313P",
@@ -23921,6 +24531,11 @@
   },
   {
     "from_stop_id": "tj_non_brt_B08518P",
+    "to_stop_id": "lrt_jabodebek_rail_node_6720467137",
+    "walk_min": 5.7
+  },
+  {
+    "from_stop_id": "tj_non_brt_B08518P",
     "to_stop_id": "mikrotrans_B05708P",
     "walk_min": 1.6
   },
@@ -23953,6 +24568,11 @@
     "from_stop_id": "tj_non_brt_B08531P",
     "to_stop_id": "tj_non_brt_B08535P",
     "walk_min": 1.5
+  },
+  {
+    "from_stop_id": "tj_non_brt_B08532P",
+    "to_stop_id": "lrt_jabodebek_rail_node_8174072563",
+    "walk_min": 5.9
   },
   {
     "from_stop_id": "tj_non_brt_B08535P",

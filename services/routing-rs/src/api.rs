@@ -834,7 +834,7 @@ async fn post_ai_plan(
                 depart_time: depart_time.clone(),
                 day_type: day_type.clone(),
                 period: period.clone(),
-                use_integration: false,
+                use_integration: true,
                 include_itinerary: false,
                 itinerary_count: 3,
                 limit: 24,

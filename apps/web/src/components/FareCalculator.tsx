@@ -374,23 +374,25 @@ export function FareCalculator() {
     const baseItems = fare.items.filter((it) => !it.is_discount);
 
     let tjRegularInRoute = 0;
+    let tjTransjaboInRoute = 0;
     let tjSpecialAirport = 0;
     let otherIntegratedRail = 0;
     let nonIntegratedRail = 0;
+    let hasMikrotrans = false;
 
     for (const item of baseItems) {
       const amt = item.amount ?? 0;
       if (item.mode === "tj") {
-        if (amt > 3500) {
-          if (item.label.includes("+ TransJakarta")) {
-            tjRegularInRoute += 3500;
-            tjSpecialAirport += amt - 3500;
-          } else {
-            tjSpecialAirport += amt;
-          }
+        if (amt > 10000) {
+          tjSpecialAirport += amt;
+        } else if (amt === 10000) {
+          tjTransjaboInRoute += amt;
         } else {
           tjRegularInRoute += amt;
         }
+      } else if (item.mode === "mikrotrans") {
+        hasMikrotrans = true;
+        tjRegularInRoute += amt;
       } else if (item.mode === "mrt" || item.mode === "lrt_jakarta") {
         otherIntegratedRail += amt;
       } else if (item.mode === "krl" || item.mode === "lrt_jabodebek") {
@@ -398,36 +400,43 @@ export function FareCalculator() {
       }
     }
 
-    const extraTjCost = extraTjTaps * 3500;
-    const totalRegularTj = tjRegularInRoute + extraTjCost;
+    const extraTjCost = extraTjTaps * 5000;
     const totalSeparateCost = nonIntegratedRail + tjSpecialAirport;
+    const withinThreeHours = !fare.jaklingko_expired_180 && activeOption.total_high <= 180;
 
-    // 1. Kartu Reguler (tanpa hak Tarif Integrasi, tanpa flat Rp5.000 JakLingko)
+    // 1. Kartu Reguler (per tap jika di luar plafon intramoda 3 jam)
     const regularCardTotal = fare.regular_transit_total + extraTjCost;
 
-    // 2. Kartu Berhak Tarif Integrasi (di luar flat Rp5.000 JakLingko)
+    // 2. Kartu Berhak Tarif Integrasi (Pergub DKI No. 31/2026: maks Rp5.000 intramoda TJ / Rp10.000 antarmoda & Transjabodetabek per 3 jam)
     const integrationBaseTotal = fare.jaklingko_eligible
       ? fare.transit_total
       : fare.regular_transit_total;
-    const integrationCardTotal = integrationBaseTotal + extraTjCost;
+    const cappedExtraTj =
+      withinThreeHours && (tjTransjaboInRoute > 0 || tjRegularInRoute > 0)
+        ? Math.max(
+            0,
+            (tjTransjaboInRoute > 0 ? 10000 : 5000) - (tjTransjaboInRoute + tjRegularInRoute)
+          ) * extraTjTaps
+        : extraTjCost;
+    const integrationCardTotal = integrationBaseTotal + cappedExtraTj;
     const integrationSavings = Math.max(0, regularCardTotal - integrationCardTotal);
 
-    let integrationStatus = "Butuh ≥ 2 moda terintegrasi";
+    let integrationStatus = "Butuh transit TJ / ≥ 2 moda terintegrasi";
     if (fare.jaklingko_eligible) {
-      integrationStatus = `Hemat ${formatRupiah(integrationSavings)} (wajib tap-out Halte BRT)`;
-    } else if (fare.jaklingko_blocked_non_brt_tap_out) {
-      integrationStatus = "Diblokir (tap-out Non-BRT)";
+      integrationStatus = `Hemat ${formatRupiah(integrationSavings)} (plafon 3 jam)`;
+    } else if (integrationSavings > 0) {
+      integrationStatus = `Hemat ${formatRupiah(integrationSavings)} (intramoda maks Rp5.000/3 jam)`;
     } else if (fare.jaklingko_expired_180) {
       integrationStatus = "Hangus (> 180 mnt)";
     }
 
-    // 3. Kartu JakLingko (Flat TJ Rp5.000 / 3 jam sejak tap-in + hak Tarif Integrasi)
-    const withinThreeHours = !fare.jaklingko_expired_180 && activeOption.total_high <= 180;
+    // 3. Kartu JakLingko (otomatis dapat intramoda Rp5.000 / Transjabodetabek Rp10.000 & Integrasi antarmoda)
+    const tjFamilyTotal = tjTransjaboInRoute + tjRegularInRoute + extraTjCost;
     const tjJaklingkoFlat =
-      totalRegularTj > 0
+      tjFamilyTotal > 0
         ? withinThreeHours
-          ? Math.min(totalRegularTj, 5000)
-          : totalRegularTj
+          ? Math.min(tjFamilyTotal, tjTransjaboInRoute > 0 ? 10000 : 5000)
+          : tjFamilyTotal
         : 0;
     const jaklingkoFlatTotal = totalSeparateCost + otherIntegratedRail + tjJaklingkoFlat;
     const jaklingkoCardTotal =
@@ -436,16 +445,19 @@ export function FareCalculator() {
         : jaklingkoFlatTotal;
     const jaklingkoSavings = Math.max(0, regularCardTotal - jaklingkoCardTotal);
 
-    const flatBenefitTriggered = withinThreeHours && totalRegularTj > 5000;
+    const flatBenefitTriggered =
+      withinThreeHours &&
+      (tjTransjaboInRoute > 0 ? tjFamilyTotal > 10000 : tjRegularInRoute + extraTjCost > 5000);
     const beneficial = flatBenefitTriggered || jaklingkoSavings > 0;
 
-    let jaklingkoLine = "Untung jika transit TJ ≥ 2x / 3 jam";
+    let jaklingkoLine = "Otomatis ikut plafon 3 jam";
     if (flatBenefitTriggered) {
-      jaklingkoLine = "Flat Rp5.000 / 3 jam";
+      jaklingkoLine =
+        tjTransjaboInRoute > 0 ? "Plafon Transjabodetabek Rp10.000 / 3 jam" : "Intramoda Rp5.000 / 3 jam";
     } else if (jaklingkoSavings > 0) {
       jaklingkoLine = "Untung lewat Tarif Integrasi";
-    } else if (totalRegularTj === 0 && regularCardTotal === 0) {
-      jaklingkoLine = "Sudah gratis Rp0 (Mikrotrans)";
+    } else if (hasMikrotrans && tjTransjaboInRoute === 0 && tjRegularInRoute === 2000 && otherIntegratedRail === 0) {
+      jaklingkoLine = "Tarif tunggal Mikrotrans Rp2.000 / 3 jam";
     }
 
     return {
@@ -727,7 +739,7 @@ export function FareCalculator() {
                     ))}
                     {cardComparison.extraTjCost > 0 && (
                       <div className="flex items-center justify-between gap-3 text-hud-muted tabular-nums">
-                        <span>Simulasi tap ulang TJ tambahan (1x × Rp3.500)</span>
+                        <span>Simulasi tap ulang TJ tambahan (1x × Rp5.000)</span>
                         <strong className="text-hud-ink">
                           {formatRupiah(cardComparison.extraTjCost)}
                         </strong>
@@ -735,11 +747,13 @@ export function FareCalculator() {
                     )}
                   </div>
                   <p className="text-xs text-hud-muted pt-1.5 border-t border-slate-200 leading-relaxed">
-                    Tarif Integrasi (Non-JakLingko) mensyaratkan minimal 2 moda terintegrasi dan
-                    tap-out di Halte BRT besar. Kartu JakLingko mendapat Tarif Integrasi sekaligus
-                    plafon flat TJ Rp5.000 selama 3 jam sejak tap-in.
+                    Sesuai Pergub DKI Jakarta No. 31 Tahun 2026 (efektif 2 Januari 2027), intramoda
+                    TransJakarta (BRT, Non-BRT, dan Mikrotrans) maksimal Rp5.000 selama 3 jam,
+                    Mikrotrans tunggal Rp2.000/3 jam, Transjabodetabek Rp10.000/3 jam (naik &amp;
+                    turun di Halte BRT tetap Rp5.000), dan integrasi antarmoda TJ/MRT/LRT Jakarta
+                    maksimal Rp10.000/3 jam.
                     {cardComparison.hasSeparateRail
-                      ? " KRL, LRT Jabodebek, dan layanan Bandara dihitung terpisah."
+                      ? " KRL, LRT Jabodebek, dan Transbandara (SH2) dihitung terpisah."
                       : ""}
                   </p>
                 </div>

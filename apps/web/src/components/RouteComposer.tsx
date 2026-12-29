@@ -89,8 +89,8 @@ export function RouteComposer({
   onDayTypeChange,
   isRealtimeClock = false,
   onResetToRealtime,
-  useIntegration: _useIntegration,
-  onUseIntegrationChange: _onUseIntegrationChange,
+  useIntegration,
+  onUseIntegrationChange,
   latencyMs,
   onSelectOrigin,
   onSelectDest,
@@ -153,6 +153,28 @@ export function RouteComposer({
       >
         {autoPeriodBadge.label}
       </div>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={useIntegration}
+        onClick={() => onUseIntegrationChange(!useIntegration)}
+        title="Terapkan plafon Tarif Integrasi JakLingko maks Rp10.000/3 jam saat gabung TJ (BRT/Non-BRT/Mikrotrans/Transjabodetabek), MRT, atau LRT Jakarta"
+        className={`col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+          useIntegration
+            ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+            : "bg-white border-hud-border text-hud-muted hover:border-slate-400"
+        }`}
+      >
+        <span>Tarif Integrasi (KUE / JakLingko)</span>
+        <span
+          className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold ${
+            useIntegration ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
+          }`}
+        >
+          {useIntegration ? "Aktif" : "Nonaktif"}
+        </span>
+      </button>
 
       {!isRealtimeClock && onResetToRealtime && (
         <button

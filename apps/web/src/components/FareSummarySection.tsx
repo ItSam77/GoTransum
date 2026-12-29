@@ -5,26 +5,38 @@ import { ArrowRight, Calculator, CreditCard, ShieldCheck } from "lucide-react";
 const FARE_TABLE = [
   {
     mode: "JakLingko Mikrotrans",
-    fare: "Rp0 (Gratis)",
-    note: "Wajib tap kartu e-money; tidak memutus Integrasi",
-    estimated: true,
+    fare: "Rp2.000",
+    note: "Berlaku maks 3 jam jika hanya naik Mikrotrans; lanjut ke TransJakarta bayar selisih maks Rp5.000",
+    estimated: false,
   },
   {
     mode: "TransJakarta BRT / Non-BRT",
-    fare: "Rp3.500",
-    note: "Tap ulang Rp3.500 jika keluar/pindah di Bus Stop Non-BRT (Bandara SH2 Rp15.000)",
-    estimated: true,
+    fare: "Rp5.000",
+    note: "Maks Rp5.000 / 3 jam bebas pindah antar BRT, Non-BRT, dan Mikrotrans",
+    estimated: false,
+  },
+  {
+    mode: "Transjabodetabek",
+    fare: "Rp10.000",
+    note: "Maks Rp10.000 / 3 jam termasuk pindah moda (di luar Transbandara SH2 Rp15.000). Naik & turun di Halte BRT: tarif BRT Rp5.000.",
+    estimated: false,
+  },
+  {
+    mode: "Tarif Berlangganan (Opsional)",
+    fare: "Rp200.000 / Rp400.000",
+    note: "Per bulan khusus pengguna rutin — Rp200.000 (Intramoda TJ) atau Rp400.000 (Antarmoda TJ, MRT, & LRT Jakarta)",
+    estimated: false,
   },
   {
     mode: "MRT Jakarta",
     fare: "Rp3.000 – Rp14.000",
-    note: "Sesuai matriks jarak antar 13 stasiun resmi",
+    note: "Tarif tunggal sesuai matriks jarak 13 stasiun; bila digabung TransJakarta (BRT, Non-BRT, Mikrotrans, Transjabodetabek) atau LRT Jakarta ikut Tarif Integrasi maks Rp10.000 / 3 jam",
     estimated: false,
   },
   {
     mode: "LRT Jakarta",
     fare: "Rp5.000",
-    note: "Tarif flat hingga Manggarai",
+    note: "Tarif flat Rp5.000; bila digabung TransJakarta atau MRT Jakarta ikut Tarif Integrasi maks Rp10.000 / 3 jam",
     estimated: false,
   },
   {
@@ -57,7 +69,7 @@ export function FareSummarySection() {
               Ringkasan Tarif Resmi &amp; Integrasi JakLingko
             </h1>
             <p className="text-xs sm:text-sm text-hud-muted">
-              Acuan ongkos per moda Jabodetabek (Kepgub DKI No. 733/2022).
+              Acuan ongkos per moda Jabodetabek (Pergub DKI Jakarta No. 31 Tahun 2026, efektif 2 Januari 2027).
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 shrink-0 self-start sm:self-auto">

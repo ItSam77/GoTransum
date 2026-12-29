@@ -15,6 +15,23 @@ export interface TransitNewsItem {
 
 export const CURATED_TRANSIT_NEWS: TransitNewsItem[] = [
   {
+    id: "tarif-baru-tj-2027-pergub-31-2026",
+    category: "Info Layanan",
+    title: "Tarif Baru TransJakarta, Mikrotrans, & Transjabodetabek Mulai 2 Januari 2027 (Pergub DKI No. 31/2026)",
+    summary:
+      "BRT & Non-BRT menjadi maks Rp5.000/3 jam (bebas pindah termasuk Mikrotrans), Mikrotrans tunggal Rp2.000/3 jam, Transjabodetabek Rp10.000/3 jam, dan integrasi TJ/MRT/LRT Jakarta tetap maks Rp10.000/3 jam.",
+    date: "28 Des 2026",
+    source: "Pemprov DKI Jakarta · Pergub 31/2026",
+    readTime: "3 mnt baca",
+    featured: true,
+    body: [
+      "Berdasarkan Pergub DKI Jakarta No. 31 Tahun 2026, penyesuaian tarif layanan TransJakarta resmi berlaku efektif mulai 2 Januari 2027 (setelah tarif khusus Tahun Baru Rp1 pada 1 Januari 2027).",
+      "Rincian tarif baru: layanan intramoda TransJakarta BRT & Non-BRT dikenakan maksimal Rp5.000 selama 3 jam (bebas pindah antar BRT, Non-BRT, dan Mikrotrans), sedangkan Mikrotrans tunggal (tanpa pindah ke bus TJ) bertarif Rp2.000/3 jam.",
+      "Layanan Transjabodetabek (seperti S21, D11, D21, B11, T11, dll.) bertarif Rp10.000/3 jam dan sudah mencakup integrasi pindah ke TransJakarta, MRT Jakarta, serta LRT Jakarta. Khusus naik dan turun di Halte BRT pada rute Transjabodetabek, berlaku tarif BRT Rp5.000.",
+      "Tersedia pula Tarif Berlangganan opsional per bulan bagi pengguna rutin: Rp200.000 (Intramoda TransJakarta) dan Rp400.000 (Antarmoda TJ, MRT, & LRT Jakarta). Layanan Transbandara SH2 tetap Rp15.000, sementara KRL dan LRT Jabodebek tetap dihitung terpisah."
+    ],
+  },
+  {
     id: "koridor-12-pemisahan-armada",
     category: "Info Layanan",
     title: "Koridor 12 TransJakarta Kini Membedakan Armada Sunter Boulevard Barat dan Pluit Penuh",
@@ -23,7 +40,6 @@ export const CURATED_TRANSIT_NEWS: TransitNewsItem[] = [
     date: "14 Des 2026",
     source: "Info Operasional GoTransum",
     readTime: "2 mnt baca",
-    featured: true,
     body: [
       "Di lapangan, sebagian besar bus Koridor 12 beroperasi pada lintasan Sunter Boulevard Barat – Penjaringan, bukan seluruhnya menerus hingga Pluit – Tanjung Priok.",
       "Untuk mencegah penumpang salah memperkirakan waktu tunggu, GoTransum memisahkan Koridor 12 menjadi layanan utama (12) dan varian penuh Pluit – Tj. Priok (12 Penuh) yang memiliki interval tunggu sekitar ±60 menit.",
@@ -33,16 +49,16 @@ export const CURATED_TRANSIT_NEWS: TransitNewsItem[] = [
   {
     id: "syarat-tarif-integrasi-jaklingko",
     category: "Panduan",
-    title: "Syarat Wajib Tarif Integrasi JakLingko Maksimal Rp10.000: Tap-Out di Halte BRT Besar",
+    title: "Cara Kerja Tarif Integrasi & Intramoda 3 Jam (Pergub DKI No. 31/2026)",
     summary:
-      "Kombinasi minimal dua moda (MRT, LRT Jakarta, dan TransJakarta) mendapat plafon Rp10.000 dalam 180 menit, namun tidak berlaku jika turun di Bus Stop Non-BRT.",
+      "Perjalanan gabungan TransJakarta, Mikrotrans, MRT, dan LRT Jakarta dibatasi maksimal Rp10.000 selama 3 jam (intramoda TJ maks Rp5.000/3 jam).",
     date: "13 Des 2026",
     source: "Panduan Pengguna",
     readTime: "3 mnt baca",
     body: [
-      "Berdasarkan Kepgub DKI Jakarta No. 733 Tahun 2022, perjalanan gabungan minimal dua moda dari MRT Jakarta, LRT Jakarta, dan TransJakarta dihitung dengan rumus Rp2.500 + Rp250/km hingga maksimal Rp10.000 selama durasi total tidak melebihi 180 menit.",
-      "Hal yang sering membuat tarif integrasi hangus adalah turun atau tap-out dari layanan TransJakarta di Bus Stop Non-BRT (pinggir jalan). Agar potongan integrasi aktif otomatis, segmen TransJakarta wajib berakhir di Halte BRT besar.",
-      "Perlu diingat juga bahwa KRL Commuter Line dan LRT Jabodebek masih menggunakan tarif masing-masing di luar skema plafon JakLingko ini, sedangkan JakLingko Mikrotrans bertarif Rp0 dan tidak memblokir integrasi."
+      "Sesuai Pergub DKI Jakarta No. 31 Tahun 2026 (efektif 2 Januari 2027), perjalanan intramoda TransJakarta (BRT, Non-BRT, dan Mikrotrans) dibatasi maksimal Rp5.000 selama 3 jam sejak tap pertama.",
+      "Untuk gabungan minimal dua moda dari MRT Jakarta, LRT Jakarta, dan TransJakarta/Mikrotrans/Transjabodetabek dalam 180 menit, total tarif dibatasi maksimal Rp10.000.",
+      "Perlu diingat bahwa KRL Commuter Line, LRT Jabodebek, dan Transbandara (SH2 Rp15.000) tetap dihitung terpisah di luar plafon integrasi ini."
     ],
   },
   {
@@ -77,15 +93,15 @@ export const CURATED_TRANSIT_NEWS: TransitNewsItem[] = [
   {
     id: "mikrotrans-gratis-feeder",
     category: "Panduan",
-    title: "98 Rute Feeder JakLingko Mikrotrans Aktif: Tarif Rp0 dengan Tap Kartu Uang Elektronik",
+    title: "98 Rute Feeder JakLingko Mikrotrans Aktif: Tarif Baru Rp2.000 / 3 Jam",
     summary:
-      "Gunakan angkot Mikrotrans sebagai pengumpan gratis dari permukiman menuju halte BRT atau stasiun rel terdekat sebelum berpindah ke moda utama.",
+      "Gunakan angkot Mikrotrans sebagai pengumpan dari permukiman menuju halte BRT atau stasiun rel — Rp2.000/3 jam untuk perjalanan tunggal, atau cukup bayar selisih maks Rp5.000 saat lanjut ke TransJakarta.",
     date: "10 Des 2026",
     source: "Panduan Pengguna",
     readTime: "2 mnt baca",
     body: [
       "Sebanyak 98 koridor JakLingko Mikrotrans dengan ribuan titik pemberhentian kini ikut terhubung dalam perhitungan rute GoTransum — dan selalu diprioritaskan pada opsi rute termurah.",
-      "Meskipun bertarif Rp0, penumpang tetap wajib melakukan tap masuk dan tap keluar menggunakan kartu uang elektronik (e-money, Flazz, TapCash, Brizzi, atau JakCard) di mesin pembaca dalam armada."
+      "Mulai 2 Januari 2027 (Pergub DKI No. 31/2026), Mikrotrans bertarif Rp2.000 untuk durasi hingga 3 jam jika dipakai tunggal, dan terintegrasi ke layanan TransJakarta BRT/Non-BRT dengan total maksimal Rp5.000/3 jam. Penumpang tetap wajib melakukan tap masuk dan tap keluar menggunakan kartu uang elektronik."
     ],
   },
 ];

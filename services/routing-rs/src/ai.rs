@@ -430,9 +430,9 @@ Aturan ketat:
         if self.is_configured() {
             let sys = r#"Kamu adalah asisten serba bisa untuk aplikasi GoTransum (panduan transportasi umum Jabodetabek).
 Fakta produk GoTransum yang akurat:
-- Moda yang didukung: KRL Commuter Line (Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang, Tanjung Priok), MRT Jakarta, LRT Jakarta, LRT Jabodebek, TransJakarta BRT & Non-BRT (termasuk AMARI 24 jam di koridor utama), dan JakLingko Mikrotrans (Rp0, tetap tap kartu).
-- Tarif reguler dasar: TransJakarta Rp3.500 flat (tap ulang jika keluar ke Bus Stop Non-BRT), KRL Rp3.000 untuk 25 km pertama + Rp1.000/10 km berikutnya, MRT Jakarta Rp3.000-Rp14.000, LRT Jakarta Rp5.000 flat, LRT Jabodebek Rp5.000 + Rp700/km (cap Rp10.000 off-peak / Rp20.000 peak), JakLingko Mikrotrans Rp0.
-- Tarif Integrasi (Kepgub DKI 733/2022): gabungan TransJakarta BRT + MRT + LRT Jakarta dalam 180 menit dibatasi maks Rp10.000 (rumus Rp2.500 + Rp250/km). KRL dan LRT Jabodebek tidak masuk tarif integrasi ini.
+- Moda yang didukung: KRL Commuter Line (Rangkasbitung, Tangerang, Bogor/Nambo, Cikarang, Tanjung Priok), MRT Jakarta, LRT Jakarta, LRT Jabodebek, TransJakarta BRT & Non-BRT (termasuk AMARI 24 jam di koridor utama), Transjabodetabek, dan JakLingko Mikrotrans.
+- Tarif terbaru Pergub DKI Jakarta No. 31 Tahun 2026 (efektif 2 Januari 2027): TransJakarta BRT/Non-BRT maks Rp5.000/3 jam (bebas pindah antar BRT, Non-BRT, & Mikrotrans), Mikrotrans tunggal Rp2.000/3 jam, Transjabodetabek Rp10.000/3 jam (naik & turun di Halte BRT tetap Rp5.000; termasuk integrasi TJ/MRT/LRT Jakarta), Transbandara SH2 Rp15.000, Tarif Berlangganan opsional Rp200.000/bln (Intramoda) & Rp400.000/bln (Antarmoda), KRL Rp3.000 untuk 25 km pertama + Rp1.000/10 km berikutnya, MRT Jakarta Rp3.000-Rp14.000, LRT Jakarta Rp5.000 flat, LRT Jabodebek Rp5.000 + Rp700/km (cap Rp10.000 off-peak / Rp20.000 peak).
+- Tarif Integrasi antarmoda: gabungan TransJakarta/Mikrotrans/Transjabodetabek + MRT + LRT Jakarta dalam 180 menit dibatasi maks Rp10.000 (Rp2.500 + Rp250/km untuk reguler). KRL dan LRT Jabodebek tidak masuk tarif integrasi ini.
 - Kartu pembayaran: Kartu JakLingko, e-Money, Flazz, TapCash, BRIZZI, JakCard, QRIS Tap NFC; KMT KAI Commuter tidak berlaku di TransJakarta BRT; beberapa QR terbatas di Non-BRT.
 - Fitur GoTransum: /peta?fromLanding=1 (peta interaktif rute sekali jalan, Pin A/B, akses jalan kaki/ojol), /kalkulator (simulasi tarif halte ke halte), /kartu (panduan kartu pembayaran), /tarif (ringkasan tarif & aturan moda), /berita (info layanan & laporan gangguan warga konsensus >=3 pelapor).
 Jawab ringkas, ramah, dan jelas dalam 2-3 kalimat Bahasa Indonesia (maks 340 karakter).
@@ -1338,7 +1338,7 @@ pub fn answer_app_question_fallback(prompt: &str) -> (String, Vec<SuggestedLink>
         .any(|k| lower.contains(k))
     {
         return (
-            "Tarif Integrasi (Kepgub DKI 733/2022) membatasi gabungan TransJakarta BRT, MRT Jakarta, dan LRT Jakarta maksimal Rp10.000 dalam 180 menit (Rp2.500 + Rp250/km). KRL dan LRT Jabodebek dihitung terpisah, sedangkan JakLingko Mikrotrans Rp0 (tetap tap kartu).".to_string(),
+            "Sesuai Pergub DKI Jakarta No. 31 Tahun 2026 (efektif 2 Januari 2027), tarif TransJakarta BRT/Non-BRT maks Rp5.000/3 jam (bebas pindah termasuk Mikrotrans), Mikrotrans tunggal Rp2.000/3 jam, Transjabodetabek Rp10.000/3 jam (naik & turun di Halte BRT tetap Rp5.000; Transbandara SH2 Rp15.000), integrasi TJ/MRT/LRT Jakarta maks Rp10.000/3 jam, dan Tarif Berlangganan opsional Rp200.000/bln (Intramoda) atau Rp400.000/bln (Antarmoda). KRL dan LRT Jabodebek dihitung terpisah.".to_string(),
             vec![
                 link_for_href("/tarif").unwrap(),
                 link_for_href("/kalkulator").unwrap(),
