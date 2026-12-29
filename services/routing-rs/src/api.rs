@@ -497,14 +497,16 @@ async fn post_route(
     }))
 }
 
+const MAX_STREET_BATCH_JOBS: usize = 12;
+
 async fn post_street_batch(
     State(state): State<Arc<AppState>>,
     Json(req): Json<StreetBatchRequest>,
 ) -> Result<Json<StreetBatchResponse>, (StatusCode, Json<serde_json::Value>)> {
-    if req.jobs.len() > 24 {
+    if req.jobs.len() > MAX_STREET_BATCH_JOBS {
         return Err((
             StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Maksimal 24 segmen per batch." })),
+            Json(json!({ "error": "Maksimal 12 segmen per batch." })),
         ));
     }
     for j in &req.jobs {
@@ -1036,6 +1038,18 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
             .expect("valid ai governor config"),
     );
 
+    let street_governor_conf = Arc::new(
+        GovernorConfigBuilder::default()
+            .per_millisecond(500)
+            .burst_size(12)
+            .key_extractor(SafeIpKeyExtractor)
+            .finish()
+            .expect("valid street governor config"),
+    );
+    let street_routes = Router::new()
+        .route("/api/street/batch", post(post_street_batch))
+        .layer(GovernorLayer::new(street_governor_conf));
+
     let mut ai_and_report_routes = Router::new().route("/api/reports", post(post_report));
     if enable_ai {
         ai_and_report_routes = ai_and_report_routes
@@ -1052,8 +1066,8 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .route("/api/reverse", get(get_reverse))
         .route("/api/route", post(post_route))
         .route("/api/recommendations", post(post_recommendations))
-        .route("/api/street/batch", post(post_street_batch))
         .route("/api/reports/active", get(get_active_reports))
+        .merge(street_routes)
         .merge(ai_and_report_routes)
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(CompressionLayer::new())
@@ -1113,6 +1127,11 @@ mod tests {
             Some("super-secret"),
         );
         assert_eq!(ip_ok, "198.51.100.7");
+    }
+
+    #[test]
+    fn street_batch_limit_is_capped_at_12() {
+        assert_eq!(MAX_STREET_BATCH_JOBS, 12);
     }
 }
 

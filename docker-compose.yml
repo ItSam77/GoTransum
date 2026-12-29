@@ -10,6 +10,7 @@ services:
       - TRUST_PROXY=${TRUST_PROXY:-false}
       - ENABLE_AI_ENDPOINTS=${ENABLE_AI_ENDPOINTS:-false}
       - PROXY_SHARED_SECRET=${PROXY_SHARED_SECRET:-}
+      - REPORT_HASH_SECRET=${REPORT_HASH_SECRET:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
     expose:

@@ -49,12 +49,24 @@ export async function proxyToRoutingBackend(
     });
   }
 
+  if (upstreamPath.includes("..") || upstreamPath.includes("\\")) {
+    return jsonError(400, {
+      error: "Path permintaan tidak valid.",
+    });
+  }
+
   let targetUrl: URL;
   try {
     targetUrl = new URL(`${upstreamPath}${req.nextUrl.search}`, `${baseUrl}/`);
   } catch {
     return jsonError(500, {
       error: "Format ROUTING_API_URL tidak valid. Gunakan format seperti http://<IP_VPS>:3000.",
+    });
+  }
+
+  if (targetUrl.pathname !== "/healthz" && !targetUrl.pathname.startsWith("/api/")) {
+    return jsonError(400, {
+      error: "Path permintaan tidak valid.",
     });
   }
 
@@ -132,7 +144,7 @@ export async function proxyToRoutingBackend(
   const upstreamContentType = upstream.headers.get("content-type") || "";
   if (upstream.status === 404 && !upstreamContentType.toLowerCase().includes("json")) {
     return jsonError(404, {
-      error: `Backend VPS merespons HTTP 404 untuk ${upstreamPath}. Periksa nilai ROUTING_API_URL di Vercel.`,
+      error: "Endpoint tidak tersedia.",
     });
   }
 

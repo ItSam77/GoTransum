@@ -1,8 +1,10 @@
 use crate::ai::ReportClassification;
 use crate::graph::TransitIndex;
+use ring::hmac;
+use ring::rand::{SecureRandom, SystemRandom};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const CONSENSUS_MIN_REPORTS: usize = 3;
@@ -15,7 +17,7 @@ struct StoredReport {
     issue_type: String,
     direction_hint: Option<String>,
     summary_id: String,
-    reporter_hash: u64,
+    reporter_hash: [u8; 32],
     created_at_epoch: u64,
 }
 
@@ -95,7 +97,7 @@ impl ReportService {
         }
 
         let now = now_epoch_secs();
-        let reporter_hash = fnv1a_hash(reporter_key);
+        let reporter_hash = compute_reporter_hash(reporter_hmac_key(), reporter_key);
 
         let mut guard = self.reports.lock().unwrap_or_else(|e| e.into_inner());
         prune_expired(&mut guard, now);
@@ -118,7 +120,7 @@ impl ReportService {
                 });
             }
 
-            let cluster_reporters: HashSet<u64> = guard
+            let cluster_reporters: HashSet<[u8; 32]> = guard
                 .iter()
                 .filter(|r| r.line_id == *lid && r.issue_type == classification.issue_type)
                 .map(|r| r.reporter_hash)
@@ -174,7 +176,7 @@ impl ReportService {
         let mut pending_clusters = 0usize;
 
         for ((line_id, issue_type), items) in clusters {
-            let unique_reporters: HashSet<u64> = items.iter().map(|r| r.reporter_hash).collect();
+            let unique_reporters: HashSet<[u8; 32]> = items.iter().map(|r| r.reporter_hash).collect();
             let count = unique_reporters.len();
             if count < CONSENSUS_MIN_REPORTS {
                 pending_clusters += 1;
@@ -239,13 +241,29 @@ fn now_epoch_secs() -> u64 {
         .unwrap_or(0)
 }
 
-fn fnv1a_hash(input: &str) -> u64 {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for b in b"gotransit-report-salt-v1".iter().chain(input.as_bytes()) {
-        hash ^= *b as u64;
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
+fn reporter_hmac_key() -> &'static hmac::Key {
+    static KEY: OnceLock<hmac::Key> = OnceLock::new();
+    KEY.get_or_init(|| {
+        if let Ok(secret) = std::env::var("REPORT_HASH_SECRET") {
+            let trimmed = secret.trim();
+            if !trimmed.is_empty() {
+                return hmac::Key::new(hmac::HMAC_SHA256, trimmed.as_bytes());
+            }
+        }
+        let rng = SystemRandom::new();
+        hmac::Key::generate(hmac::HMAC_SHA256, &rng).unwrap_or_else(|_| {
+            let mut buf = [0u8; 32];
+            let _ = rng.fill(&mut buf);
+            hmac::Key::new(hmac::HMAC_SHA256, &buf)
+        })
+    })
+}
+
+fn compute_reporter_hash(key: &hmac::Key, input: &str) -> [u8; 32] {
+    let tag = hmac::sign(key, input.as_bytes());
+    let mut out = [0u8; 32];
+    out.copy_from_slice(tag.as_ref());
+    out
 }
 
 #[cfg(test)]
@@ -281,5 +299,20 @@ mod tests {
         let r3 = svc.record_classified_report(sample_class("TJ_1"), "10.0.0.3");
         assert_eq!(r3.status, "active");
         assert_eq!(r3.consensus_count, 3);
+    }
+
+    #[test]
+    fn reporter_hash_uses_keyed_hmac_and_differs_across_keys() {
+        let key_a = hmac::Key::new(hmac::HMAC_SHA256, b"secret-key-alpha-0123456789");
+        let key_b = hmac::Key::new(hmac::HMAC_SHA256, b"secret-key-beta-9876543210");
+
+        let h1 = compute_reporter_hash(&key_a, "10.0.0.1");
+        let h1_repeat = compute_reporter_hash(&key_a, "10.0.0.1");
+        let h2 = compute_reporter_hash(&key_a, "10.0.0.2");
+        let h1_other_key = compute_reporter_hash(&key_b, "10.0.0.1");
+
+        assert_eq!(h1, h1_repeat);
+        assert_ne!(h1, h2);
+        assert_ne!(h1, h1_other_key);
     }
 }
