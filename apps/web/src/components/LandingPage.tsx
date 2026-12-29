@@ -71,7 +71,7 @@ const WAYFINDING_STEPS = [
   },
   {
     title: "Bandingkan rute & ongkosnya",
-    detail: "Lihat estimasi waktu tempuh, perpindahan koridor, dan biaya per segmen.",
+    detail: "Lihat estimasi waktu tempuh, perpindahan koridor, dan rincian biaya perjalanan.",
     dotColor: "#0f766e",
   },
 ];

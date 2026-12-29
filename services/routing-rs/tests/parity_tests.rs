@@ -507,7 +507,9 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
         Some(75.0),
     );
     assert!(fare_s21_mrt.jaklingko_eligible && fare_s21_mrt.jaklingko_applied);
-    assert_eq!(fare_s21_mrt.transit_total, 10_000);
+    assert!(fare_s21_mrt.transit_total <= 10_000);
+    assert_eq!(fare_s21_mrt.jaklingko_tap_deducted, 10_000);
+    assert_eq!(fare_s21_mrt.jaklingko_cashback, 10_000 - fare_s21_mrt.transit_total);
 
     // Case G: Transjabodetabek T31 BRT -> BRT = Rp5.000; BRT -> Non-BRT = Rp10.000
     let mut t31_brt_to_brt = make_leg(
@@ -577,6 +579,95 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
     assert_eq!(fare_nonbrt_then_mrt.regular_transit_total, 19_000);
     assert!(fare_nonbrt_then_mrt.transit_total <= 10_000);
     assert!(fare_nonbrt_then_mrt.jaklingko_savings >= 9_000);
+
+    // Case J: Official simulator example — S21 (6 km) -> JAK.32 (2 km) -> MRT (13 km) = 21 km
+    // Integrated fare: Rp2.500 + 21 * Rp250 = Rp7.750; initial tap-out Rp10.000; cashback Rp2.250
+    let mut s21_sim = make_leg(
+        "TJ_S21",
+        "tj_non_brt",
+        "tj_non_brt_baileys",
+        "Baileys Lagoon City",
+        "non_brt",
+        "tj_non_brt_rakartini",
+        "RA Kartini",
+        "non_brt",
+    );
+    s21_sim.service_type = Some("transjabodetabek".into());
+    s21_sim.fare_idr = Some(10_000);
+    s21_sim.coords = vec![[-6.3300, 106.7500], [-6.2830, 106.7500]]; // ~5.85 km curved
+
+    let mut jak32_sim = make_leg(
+        "TJ_JAK.32",
+        "mikrotrans",
+        "mikrotrans_rakartini",
+        "RA Kartini",
+        "mikrotrans",
+        "mikrotrans_lb",
+        "Lebak Bulus",
+        "mikrotrans",
+    );
+    jak32_sim.service_type = Some("mikrotrans".into());
+    jak32_sim.fare_idr = Some(2_000);
+    jak32_sim.coords = vec![[-6.2830, 106.7500], [-6.2675, 106.7500]]; // ~1.93 km curved
+
+    let mut mrt_sim = make_leg(
+        "MRT_NS",
+        "mrt",
+        "mrt_lb",
+        "Lebak Bulus",
+        "rail",
+        "mrt_sa",
+        "Setiabudi Astra",
+        "rail",
+    );
+    mrt_sim.coords = vec![[-6.2675, 106.7500], [-6.1645, 106.7500]]; // ~12.83 km curved
+
+    let fare_sim = calculate_transit_legs_fare(
+        &[s21_sim, jak32_sim, mrt_sim],
+        "offpeak",
+        true,
+        Some(75.0),
+    );
+    assert!(fare_sim.jaklingko_eligible && fare_sim.jaklingko_applied);
+    assert_eq!(fare_sim.transit_total, 7_750);
+    assert_eq!(fare_sim.jaklingko_tap_deducted, 10_000);
+    assert_eq!(fare_sim.jaklingko_cashback, 2_250);
+
+    // Case K: MRT (Lebak Bulus -> Bundaran HI = Rp14.000) -> TJ Non-BRT (2 km)
+    let mut mrt_first = make_leg(
+        "MRT_NS",
+        "mrt",
+        "mrt_lb",
+        "Lebak Bulus",
+        "rail",
+        "mrt_hi",
+        "Bundaran HI",
+        "rail",
+    );
+    mrt_first.coords = vec![[-6.2892, 106.7749], [-6.1918, 106.8230]]; // ~13.4 km curved
+    let mut tj_after = make_leg(
+        "TJ_1N",
+        "tj_non_brt",
+        "tj_non_brt_hi",
+        "Bundaran HI",
+        "non_brt",
+        "tj_non_brt_next",
+        "Sarinah",
+        "non_brt",
+    );
+    tj_after.service_type = Some("non_brt".into());
+    tj_after.fare_idr = Some(5_000);
+    tj_after.coords = vec![[-6.1918, 106.8230], [-6.1763, 106.8230]]; // ~1.93 km curved
+
+    let fare_mrt_then_tj =
+        calculate_transit_legs_fare(&[mrt_first, tj_after], "offpeak", true, Some(60.0));
+    assert!(fare_mrt_then_tj.jaklingko_eligible && fare_mrt_then_tj.jaklingko_applied);
+    assert_eq!(fare_mrt_then_tj.jaklingko_tap_deducted, 14_000);
+    assert_eq!(
+        fare_mrt_then_tj.jaklingko_cashback,
+        14_000 - fare_mrt_then_tj.transit_total
+    );
+    assert!(fare_mrt_then_tj.jaklingko_cashback > 0);
 }
 
 #[tokio::test]
@@ -2750,4 +2841,118 @@ fn test_cilandak_jaha_to_mrt_uses_tj_7a_at_fatmawati() {
                 .collect::<Vec<_>>()
         );
     }
+}
+
+#[test]
+fn test_jaklingko_mikrotrans_amari_midnight() {
+    let idx = load_index();
+
+    // 1. Official 4 Mikrotrans AMARI 24h lines must operate at 01:30 WIB (90 min)
+    for lid in ["TJ_JAK.36", "TJ_JAK.47", "TJ_JAK.52", "TJ_JAK.75"] {
+        assert!(
+            is_line_operating_at(idx.get_line(lid), Some(90), "weekday", 0),
+            "{lid} must operate at 01:30 WIB (AMARI 24 jam)"
+        );
+        assert!(
+            idx.headway_map.contains_key(&format!("{lid}|night")),
+            "{lid} must have a night headway entry"
+        );
+    }
+    assert!(
+        !is_line_operating_at(idx.get_line("TJ_JAK.01"), Some(90), "weekday", 0),
+        "Non-AMARI TJ_JAK.01 must NOT operate at 01:30 WIB"
+    );
+
+    // 2. Routing query at 01:30 WIB along JAK.75 must return JAK.75 for Rp2.000
+    let out = compute_point_to_point_alternatives(
+        &idx,
+        &GeoPointInput {
+            label: Some("Kolam Renang Halim".into()),
+            lat: -6.25815,
+            lon: 106.88412,
+            stop_id: None,
+        },
+        &GeoPointInput {
+            label: Some("Cawang Sentral".into()),
+            lat: -6.25066,
+            lon: 106.87375,
+            stop_id: None,
+        },
+        "night",
+        "01:30",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+    );
+    let has_jak75 = out.routes.iter().any(|r| {
+        r.fare.total_low == 2_000
+            && r.transit_route
+                .legs
+                .iter()
+                .any(|l| l.kind == "ride" && l.line_id.as_deref() == Some("TJ_JAK.75"))
+    });
+    assert!(
+        has_jak75,
+        "Expected TJ_JAK.75 (Rp2.000) option at 01:30 WIB, got: {:?}",
+        out.routes
+            .iter()
+            .map(|r| (&r.signature, r.fare.total_low, &r.transit_route.lines_used))
+            .collect::<Vec<_>>()
+    );
+
+    // 3. Midnight-crossing intramoda & intermoda 3-hour fare caps
+    let make_amari_leg = |line_id: &str, mode: &str, st: &str, fare: u32, fn_: &str, tn: &str| RouteLeg {
+        kind: "ride".into(),
+        line_id: Some(line_id.into()),
+        dir: Some(0),
+        line_name: Some(line_id.into()),
+        display_line_name: Some(line_id.into()),
+        mode: Some(mode.into()),
+        service_type: Some(st.into()),
+        fare_idr: Some(fare),
+        color: Some("#00609C".into()),
+        text_color: Some("#FFFFFF".into()),
+        conf: Some("estimated".into()),
+        schedule_note: None,
+        from_stop_id: format!("{line_id}_a"),
+        from_name: fn_.into(),
+        from_stop_type: Some(st.into()),
+        to_stop_id: format!("{line_id}_b"),
+        to_name: tn.into(),
+        to_stop_type: Some(st.into()),
+        stops_count: 5,
+        ride_min: 18.0,
+        walk_min: 0.0,
+        wait_low: 7.0,
+        wait_high: 15.0,
+        alt_lines: vec![],
+        coords: vec![[-6.25815, 106.88412], [-6.2442, 106.8012]],
+        geometry: vec![],
+    };
+
+    let amari_intra = calculate_transit_legs_fare(
+        &[
+            make_amari_leg("TJ_1", "tj", "brt", 5_000, "Blok M", "Dukuh Atas"),
+            make_amari_leg("TJ_JAK.75", "mikrotrans", "mikrotrans", 2_000, "Cawang", "Halim"),
+        ],
+        "night",
+        true,
+        Some(55.0),
+    );
+    assert_eq!(amari_intra.transit_total, 5_000);
+
+    let amari_inter = calculate_transit_legs_fare(
+        &[
+            make_amari_leg("MRT_NS", "mrt", "rail", 14_000, "Lebak Bulus", "Bundaran HI"),
+            make_amari_leg("TJ_1", "tj", "brt", 5_000, "Bundaran HI", "Kota"),
+        ],
+        "night",
+        true,
+        Some(50.0),
+    );
+    assert!(amari_inter.jaklingko_applied);
+    assert!(amari_inter.transit_total <= 10_000);
 }

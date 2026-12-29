@@ -1722,6 +1722,8 @@ fn build_direct_ojol_option(direct_ojol: &OjolEstimate, direct_street_m: u32) ->
         jaklingko_integrated_part: 0,
         jaklingko_km: 0.0,
         jaklingko_savings: 0,
+        jaklingko_tap_deducted: 0,
+        jaklingko_cashback: 0,
         jaklingko_modes: vec![],
         non_integrated_modes: vec![],
         has_estimated_fare: true,

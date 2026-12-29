@@ -460,6 +460,11 @@ export function FareCalculator() {
       jaklingkoLine = "Tarif tunggal Mikrotrans Rp2.000 / 3 jam";
     }
 
+    const jaklingkoCashback = fare.jaklingko_applied ? fare.jaklingko_cashback ?? 0 : 0;
+    const jaklingkoTapDeducted = fare.jaklingko_applied
+      ? fare.jaklingko_tap_deducted ?? fare.jaklingko_integrated_part
+      : 0;
+
     return {
       regularCardTotal,
       integrationCardTotal,
@@ -468,6 +473,8 @@ export function FareCalculator() {
       jaklingkoCardTotal,
       beneficial,
       jaklingkoLine,
+      jaklingkoCashback,
+      jaklingkoTapDeducted,
       hasSeparateRail: totalSeparateCost > 0,
       baseItems,
       extraTjCost,
@@ -698,6 +705,25 @@ export function FareCalculator() {
               </div>
             </div>
 
+            {cardComparison.jaklingkoCashback > 0 && extraTjTaps === 0 && (
+              <div className="rounded-xl bg-amber-50/90 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-950 leading-relaxed space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                  <span>
+                    Potongan awal kartu:{" "}
+                    <strong>{formatRupiah(cardComparison.jaklingkoTapDeducted)}</strong> (tap-out
+                    moda lanjutan Rp0)
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200/80 border border-amber-400 font-extrabold text-amber-950">
+                    Cashback {formatRupiah(cardComparison.jaklingkoCashback)}
+                  </span>
+                </div>
+                <p className="text-[11px] text-amber-900">
+                  Daftarkan kartu (KUE) di <strong>Aplikasi JakLingko</strong> agar cashback
+                  selisih tarif integrasi dapat di-cashout ke e-wallet.
+                </p>
+              </div>
+            )}
+
             {/* Collapsible Details Toggle + Link to Card Guide */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -754,6 +780,13 @@ export function FareCalculator() {
                     maksimal Rp10.000/3 jam.
                     {cardComparison.hasSeparateRail
                       ? " KRL, LRT Jabodebek, dan Transbandara (SH2) dihitung terpisah."
+                      : ""}
+                    {cardComparison.jaklingkoCashback > 0 && extraTjTaps === 0
+                      ? ` Potongan awal kartu ${formatRupiah(
+                          cardComparison.jaklingkoTapDeducted
+                        )}, cashback ${formatRupiah(
+                          cardComparison.jaklingkoCashback
+                        )} (daftarkan KUE di Aplikasi JakLingko untuk cashout ke e-wallet).`
                       : ""}
                   </p>
                 </div>

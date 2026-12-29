@@ -439,12 +439,8 @@ pub fn calculate_transit_legs_fare(
 
     let rounded_km = (jaklingko_km * 10.0).round() / 10.0;
     let jaklingko_integrated_part = if has_two_modes {
-        if tj_has_transjabo {
-            INTERMODA_CAP_IDR.min(jaklingko_part)
-        } else {
-            let raw_integrated = 2500 + (jaklingko_km.ceil() as u32) * 250;
-            raw_integrated.min(INTERMODA_CAP_IDR).min(jaklingko_part)
-        }
+        let raw_integrated = 2500 + (jaklingko_km.ceil() as u32) * 250;
+        raw_integrated.min(INTERMODA_CAP_IDR).min(jaklingko_part)
     } else {
         jaklingko_part
     };
@@ -455,6 +451,83 @@ pub fn calculate_transit_legs_fare(
     };
     let jaklingko_eligible = has_two_modes && !jaklingko_expired_180 && jaklingko_savings > 0;
     let jaklingko_applied = use_integration && jaklingko_eligible;
+
+    // Compute what gets deducted from the card during the initial integrated mode phase
+    // (before transferring to a second integrated mode, where subsequent tap-outs are Rp0).
+    let mut first_group: Option<&'static str> = None;
+    let mut init_transjabo = false;
+    let mut init_regular = false;
+    let mut init_mikro = false;
+    let mut init_mrt_from: Option<&str> = None;
+    let mut init_mrt_to: Option<&str> = None;
+    let mut init_mrt_stops: u32 = 0;
+
+    for leg in legs {
+        if leg.kind != "ride" {
+            continue;
+        }
+        let leg_mode = leg.mode.as_deref().unwrap_or("tj");
+        if is_airport_tj_leg(leg) {
+            continue;
+        }
+        let group = match leg_mode {
+            "tj" | "tj_non_brt" | "mikrotrans" => "tj",
+            "mrt" => "mrt",
+            "lrt_jakarta" => "lrt_jakarta",
+            _ => continue,
+        };
+        match first_group {
+            None => first_group = Some(group),
+            Some(fg) if fg != group => break,
+            _ => {}
+        }
+        match group {
+            "tj" => {
+                if is_transjabo_leg(leg) {
+                    init_transjabo = true;
+                } else if is_mikro_leg(leg) {
+                    init_mikro = true;
+                } else {
+                    init_regular = true;
+                }
+            }
+            "mrt" => {
+                if init_mrt_from.is_none() {
+                    init_mrt_from = Some(leg.from_name.as_str());
+                }
+                init_mrt_to = Some(leg.to_name.as_str());
+                init_mrt_stops += leg.stops_count;
+            }
+            _ => {}
+        }
+    }
+
+    let first_mode_deducted: u32 = match first_group {
+        Some("tj") => {
+            if init_transjabo {
+                TRANSJABODETABEK_FARE_IDR
+            } else if init_regular {
+                TJ_INTRAMODA_CAP_IDR
+            } else if init_mikro {
+                MIKROTRANS_FARE_IDR
+            } else {
+                jaklingko_part
+            }
+        }
+        Some("mrt") => match (init_mrt_from.and_then(find_mrt_index), init_mrt_to.and_then(find_mrt_index)) {
+            (Some(i1), Some(i2)) => MRT_FARE_MATRIX_K[i1][i2] * 1000,
+            _ => (2000 + init_mrt_stops * 1000).clamp(3000, 14000),
+        },
+        Some("lrt_jakarta") => 5_000,
+        _ => jaklingko_part,
+    };
+
+    let (jaklingko_tap_deducted, jaklingko_cashback) = if jaklingko_applied {
+        let tap = first_mode_deducted.max(jaklingko_integrated_part);
+        (tap, tap.saturating_sub(jaklingko_integrated_part))
+    } else {
+        (jaklingko_part, 0)
+    };
 
     let regular_transit_total = transit_total;
     let integrated_transit_total = if jaklingko_eligible {
@@ -469,14 +542,10 @@ pub fn calculate_transit_legs_fare(
     };
 
     if jaklingko_applied {
-        let discount_label = if tj_has_transjabo {
-            "Potongan Integrasi Transjabodetabek (maks Rp10.000 / 3 jam)".to_string()
-        } else {
-            format!(
-                "Potongan Tarif Integrasi (Rp2.500 + Rp250/km, maks Rp10.000, ~{:.1} km)",
-                rounded_km
-            )
-        };
+        let discount_label = format!(
+            "Potongan Tarif Integrasi (Rp2.500 + Rp250/km, maks Rp10.000, ~{:.1} km)",
+            rounded_km
+        );
         items.push(FareItem {
             mode: "jaklingko".to_string(),
             label: discount_label,
@@ -545,6 +614,8 @@ pub fn calculate_transit_legs_fare(
         jaklingko_integrated_part,
         jaklingko_km: rounded_km,
         jaklingko_savings,
+        jaklingko_tap_deducted,
+        jaklingko_cashback,
         jaklingko_modes,
         non_integrated_modes,
         has_estimated_fare: false,
@@ -636,6 +707,8 @@ pub fn calculate_point_to_point_fare(
         jaklingko_integrated_part: base.jaklingko_integrated_part,
         jaklingko_km: base.jaklingko_km,
         jaklingko_savings: base.jaklingko_savings,
+        jaklingko_tap_deducted: base.jaklingko_tap_deducted,
+        jaklingko_cashback: base.jaklingko_cashback,
         jaklingko_modes: base.jaklingko_modes,
         non_integrated_modes: base.non_integrated_modes,
         has_estimated_fare: ojol_high > 0,
@@ -662,6 +735,8 @@ fn empty_fare_breakdown() -> FareBreakdown {
         jaklingko_integrated_part: 0,
         jaklingko_km: 0.0,
         jaklingko_savings: 0,
+        jaklingko_tap_deducted: 0,
+        jaklingko_cashback: 0,
         jaklingko_modes: vec![],
         non_integrated_modes: vec![],
         has_estimated_fare: false,

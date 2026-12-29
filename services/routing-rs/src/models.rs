@@ -326,6 +326,10 @@ pub struct FareBreakdown {
     pub jaklingko_integrated_part: u32,
     pub jaklingko_km: f64,
     pub jaklingko_savings: u32,
+    #[serde(default)]
+    pub jaklingko_tap_deducted: u32,
+    #[serde(default)]
+    pub jaklingko_cashback: u32,
     pub jaklingko_modes: Vec<String>,
     pub non_integrated_modes: Vec<String>,
     pub has_estimated_fare: bool,

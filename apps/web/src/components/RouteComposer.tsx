@@ -4,11 +4,13 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpDown,
-  Calendar,
+  ChevronDown,
   ChevronLeft,
   Clock,
   Home,
+  Minus,
   Pencil,
+  Plus,
   SlidersHorizontal,
 } from "lucide-react";
 import { LocationInput } from "./LocationInput";
@@ -27,8 +29,6 @@ interface RouteComposerProps {
   onDayTypeChange: (v: string) => void;
   isRealtimeClock?: boolean;
   onResetToRealtime?: () => void;
-  useIntegration: boolean;
-  onUseIntegrationChange: (v: boolean) => void;
   latencyMs: number | null;
   onSelectOrigin: (pt: GeoPoint) => void;
   onSelectDest: (pt: GeoPoint) => void;
@@ -44,24 +44,59 @@ interface RouteComposerProps {
   onMobileEditingChange?: (editing: boolean) => void;
 }
 
+const DAY_OPTIONS: { value: string; label: string }[] = [
+  { value: "weekday", label: "Sen–Jum" },
+  { value: "saturday", label: "Sabtu" },
+  { value: "sunday", label: "Minggu / CFD" },
+];
+
 const DAY_LABELS: Record<string, string> = {
   weekday: "Sen–Jum",
   saturday: "Sabtu",
   sunday: "Minggu / CFD",
 };
 
+const TIME_PRESETS: { label: string; time: string }[] = [
+  { label: "Pagi", time: "07:30" },
+  { label: "Siang", time: "12:00" },
+  { label: "Sore", time: "17:30" },
+  { label: "Malam", time: "21:00" },
+  { label: "Dini Hari", time: "00:30" },
+];
+
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => i);
+const BASE_MINUTE_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+function parseHHMM(hhmm: string): { h: number; m: number } {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  return {
+    h: Number.isFinite(h) && h >= 0 && h < 24 ? Math.floor(h) : 10,
+    m: Number.isFinite(m) && m >= 0 && m < 60 ? Math.floor(m) : 0,
+  };
+}
+
+function formatHHMM(h: number, m: number): string {
+  return `${String(((h % 24) + 24) % 24).padStart(2, "0")}:${String(((m % 60) + 60) % 60).padStart(2, "0")}`;
+}
+
+function shiftTimeMinutes(hhmm: string, deltaMin: number): string {
+  const { h, m } = parseHHMM(hhmm);
+  const total = (((h * 60 + m + deltaMin) % 1440) + 1440) % 1440;
+  return formatHHMM(Math.floor(total / 60), total % 60);
+}
+
 function inferAutoPeriodBadge(
   departTime: string,
   dayType: string
 ): { label: string; toneClass: string } {
-  const [hStr, mStr] = departTime.split(":");
-  const h = Number(hStr);
-  const m = Number(mStr);
-  const mins = Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : 600;
+  const { h, m } = parseHHMM(departTime);
+  const mins = h * 60 + m;
 
   if (mins < 300 || mins >= 1290) {
     return {
-      label: "Malam (otomatis)",
+      label: "Malam / AMARI (otomatis)",
       toneClass: "bg-slate-100 border-slate-300 text-slate-800",
     };
   }
@@ -89,8 +124,6 @@ export function RouteComposer({
   onDayTypeChange,
   isRealtimeClock = false,
   onResetToRealtime,
-  useIntegration,
-  onUseIntegrationChange,
   latencyMs,
   onSelectOrigin,
   onSelectDest,
@@ -119,73 +152,140 @@ export function RouteComposer({
 
   const showCompactMobile = Boolean(hasRoutes && origin && dest && !isMobileEditing);
   const autoPeriodBadge = inferAutoPeriodBadge(departTime, dayType);
+  const { h: curHour, m: curMinute } = parseHHMM(departTime);
+  const minuteOptions = BASE_MINUTE_OPTIONS.includes(curMinute)
+    ? BASE_MINUTE_OPTIONS
+    : [...BASE_MINUTE_OPTIONS, curMinute].sort((a, b) => a - b);
 
   const scheduleOptionsPanel = optionsOpen ? (
-    <div className="rounded-xl bg-hud-inset border border-hud-border p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-      <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-hud-border text-hud-ink tabular-nums">
-        <Clock className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
-        <input
-          type="time"
-          value={departTime}
-          onChange={(e) => onDepartTimeChange(e.target.value || "10:00")}
-          aria-label="Jam berangkat"
-          className="bg-transparent text-base sm:text-xs font-bold text-hud-ink focus:outline-none w-full tabular-nums"
-        />
-      </label>
-
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-hud-border text-hud-ink">
-        <Calendar className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
-        <select
-          value={dayType}
-          onChange={(e) => onDayTypeChange(e.target.value)}
-          aria-label="Hari perjalanan"
-          className="bg-transparent text-base sm:text-xs font-bold text-hud-ink focus:outline-none cursor-pointer w-full"
-        >
-          <option value="weekday">Sen–Jum</option>
-          <option value="saturday">Sabtu</option>
-          <option value="sunday">Minggu / CFD</option>
-        </select>
-      </div>
-
-      <div
-        title="Ditentukan otomatis dari jam berangkat & hari (Jam Sibuk: Sen–Jum 06:00–09:30 & 16:30–20:00)"
-        className={`col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-center ${autoPeriodBadge.toneClass}`}
-      >
-        {autoPeriodBadge.label}
-      </div>
-
-      <button
-        type="button"
-        role="switch"
-        aria-checked={useIntegration}
-        onClick={() => onUseIntegrationChange(!useIntegration)}
-        title="Terapkan plafon Tarif Integrasi JakLingko maks Rp10.000/3 jam saat gabung TJ (BRT/Non-BRT/Mikrotrans/Transjabodetabek), MRT, atau LRT Jakarta"
-        className={`col-span-1 sm:col-span-2 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-          useIntegration
-            ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-            : "bg-white border-hud-border text-hud-muted hover:border-slate-400"
-        }`}
-      >
-        <span>Tarif Integrasi (KUE / JakLingko)</span>
+    <div className="rounded-xl bg-hud-inset border border-hud-border p-2.5 space-y-2.5 text-xs">
+      {/* Row 1: Auto Period Badge + Quick "Sekarang" */}
+      <div className="flex items-center justify-between gap-2">
         <span
-          className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold ${
-            useIntegration ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
-          }`}
+          title="Ditentukan otomatis dari jam berangkat & hari (Jam Sibuk: Sen–Jum 06:00–09:30 & 16:30–20:00)"
+          className={`px-2 py-1 rounded-lg border text-[11px] font-bold truncate ${autoPeriodBadge.toneClass}`}
         >
-          {useIntegration ? "Aktif" : "Nonaktif"}
+          {autoPeriodBadge.label}
         </span>
-      </button>
 
-      {!isRealtimeClock && onResetToRealtime && (
+        {onResetToRealtime && (
+          <button
+            type="button"
+            onClick={onResetToRealtime}
+            aria-pressed={isRealtimeClock}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors shrink-0 cursor-pointer ${
+              isRealtimeClock
+                ? "bg-hud-cyan text-white border-hud-cyan"
+                : "bg-white text-hud-cyan-deep border-sky-300 hover:bg-hud-cyan-tint"
+            }`}
+          >
+            <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>Sekarang (WIB)</span>
+          </button>
+        )}
+      </div>
+
+      {/* Row 2: Segmented Day Picker */}
+      <div
+        role="group"
+        aria-label="Pilih hari perjalanan"
+        className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-white border border-hud-border"
+      >
+        {DAY_OPTIONS.map((opt) => {
+          const active = dayType === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onDayTypeChange(opt.value)}
+              className={`px-1.5 py-1.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                active
+                  ? "bg-hud-navy text-white shadow-xs"
+                  : "text-hud-muted hover:text-hud-ink hover:bg-hud-inset"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Row 3: Stepper (-15m / HH : MM WIB / +15m) */}
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
-          onClick={onResetToRealtime}
-          className="col-span-1 sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-hud-cyan-tint border border-sky-300 text-xs font-bold text-hud-cyan-deep hover:bg-hud-cyan hover:text-white transition-colors cursor-pointer"
+          onClick={() => onDepartTimeChange(shiftTimeMinutes(departTime, -15))}
+          aria-label="Mundur 15 menit"
+          title="Mundur 15 menit"
+          className="inline-flex items-center justify-center gap-0.5 px-2 py-1.5 rounded-lg bg-white border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer shrink-0 tabular-nums transition-colors"
         >
-          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Kembali ke waktu sekarang (WIB)</span>
+          <Minus className="w-3 h-3" aria-hidden="true" />
+          <span>15m</span>
         </button>
-      )}
+
+        <div className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-white border border-hud-border tabular-nums focus-within:border-hud-cyan focus-within:ring-2 focus-within:ring-hud-cyan/20">
+          <select
+            aria-label="Jam berangkat"
+            value={curHour}
+            onChange={(e) => onDepartTimeChange(formatHHMM(Number(e.target.value), curMinute))}
+            className="bg-transparent font-bold text-base sm:text-sm text-hud-navy cursor-pointer focus:outline-none text-center tabular-nums"
+          >
+            {HOUR_OPTIONS.map((hh) => (
+              <option key={hh} value={hh}>
+                {String(hh).padStart(2, "0")}
+              </option>
+            ))}
+          </select>
+          <span className="font-bold text-hud-muted select-none">:</span>
+          <select
+            aria-label="Menit berangkat"
+            value={curMinute}
+            onChange={(e) => onDepartTimeChange(formatHHMM(curHour, Number(e.target.value)))}
+            className="bg-transparent font-bold text-base sm:text-sm text-hud-navy cursor-pointer focus:outline-none text-center tabular-nums"
+          >
+            {minuteOptions.map((mm) => (
+              <option key={mm} value={mm}>
+                {String(mm).padStart(2, "0")}
+              </option>
+            ))}
+          </select>
+          <span className="text-[11px] font-semibold text-hud-muted ml-0.5">WIB</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onDepartTimeChange(shiftTimeMinutes(departTime, 15))}
+          aria-label="Maju 15 menit"
+          title="Maju 15 menit"
+          className="inline-flex items-center justify-center gap-0.5 px-2 py-1.5 rounded-lg bg-white border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep cursor-pointer shrink-0 tabular-nums transition-colors"
+        >
+          <Plus className="w-3 h-3" aria-hidden="true" />
+          <span>15m</span>
+        </button>
+      </div>
+
+      {/* Row 4: Quick Time Presets */}
+      <div className="flex flex-wrap gap-1">
+        {TIME_PRESETS.map((preset) => {
+          const active = !isRealtimeClock && departTime === preset.time;
+          return (
+            <button
+              key={preset.time}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onDepartTimeChange(preset.time)}
+              className={`px-2 py-1 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer tabular-nums ${
+                active
+                  ? "bg-hud-cyan-tint border-sky-300 text-hud-cyan-deep"
+                  : "bg-white border-hud-border text-hud-ink hover:border-hud-cyan"
+              }`}
+            >
+              {preset.label} {preset.time}
+            </button>
+          );
+        })}
+      </div>
     </div>
   ) : null;
 
@@ -363,6 +463,7 @@ export function RouteComposer({
         <button
           type="button"
           onClick={() => setOptionsOpen((v) => !v)}
+          aria-expanded={optionsOpen}
           className="inline-flex items-center gap-1.5 min-w-0 font-semibold text-hud-ink hover:text-hud-cyan-deep cursor-pointer tabular-nums"
         >
           <Clock className="w-3.5 h-3.5 text-hud-cyan shrink-0" aria-hidden="true" />
@@ -372,6 +473,12 @@ export function RouteComposer({
               : `Berangkat ${departTime}`}{" "}
             · {DAY_LABELS[dayType] ?? "Sen–Jum"}
           </span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-hud-muted shrink-0 transition-transform ${
+              optionsOpen ? "rotate-180 text-hud-cyan" : ""
+            }`}
+            aria-hidden="true"
+          />
         </button>
 
         {(origin || dest) && (

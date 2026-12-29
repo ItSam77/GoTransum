@@ -3274,5 +3274,33 @@
     "headway_min_low": 10,
     "headway_min_high": 20,
     "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.36",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.47",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.52",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
+  },
+  {
+    "line_id": "TJ_JAK.75",
+    "period": "night",
+    "headway_min_low": 15,
+    "headway_min_high": 30,
+    "confidence": "estimated"
   }
 ]

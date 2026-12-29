@@ -88,7 +88,6 @@ export function TransitWorkspace() {
     time: string;
     dayType: "weekday" | "saturday" | "sunday";
   } | null>(null);
-  const [useIntegration, setUseIntegration] = useState(true);
   const [preferOjolShortWalk, setPreferOjolShortWalk] = useState(false);
 
   const [mobileView, setMobileView] = useState<"list" | "map">("list");
@@ -240,7 +239,7 @@ export function TransitWorkspace() {
         depart_time: departTime,
         day_type: dayType,
         period: "auto",
-        use_integration: useIntegration,
+        use_integration: true,
         prefer_ojol_short_walk: preferOjolShortWalk,
         max_routes: 3,
       },
@@ -262,7 +261,7 @@ export function TransitWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
-  }, [clockSynced, origin, dest, departTime, dayType, useIntegration, preferOjolShortWalk]);
+  }, [clockSynced, origin, dest, departTime, dayType, preferOjolShortWalk]);
 
   useEffect(() => {
     insightAbortRef.current?.abort();
@@ -684,8 +683,6 @@ export function TransitWorkspace() {
                 setDepartTime(now.time);
                 setDayType(now.dayType);
               }}
-              useIntegration={useIntegration}
-              onUseIntegrationChange={setUseIntegration}
               latencyMs={lastLatencyMs}
               onSelectOrigin={(pt) => {
                 refreshClockIfLive();

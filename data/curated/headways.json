@@ -288,6 +288,34 @@
       "is_24h": false,
       "headway": {"peak": [55, 65], "offpeak": [55, 65], "night": null},
       "schedule_note": "Armada penuh Pluit – Tj. Priok (±60 mnt sekali); mayoritas bus 12 hanya Sunter Boulevard Barat – Penjaringan"
+    },
+    "JAK.36": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": true,
+      "schedule_note": "AMARI 24 jam (22:00–05:00)",
+      "headway": {"peak": [6, 12], "offpeak": [10, 20], "night": [15, 30]}
+    },
+    "JAK.47": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": true,
+      "schedule_note": "AMARI 24 jam (22:00–05:00)",
+      "headway": {"peak": [6, 12], "offpeak": [10, 20], "night": [15, 30]}
+    },
+    "JAK.52": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": true,
+      "schedule_note": "AMARI 24 jam (22:00–05:00)",
+      "headway": {"peak": [6, 12], "offpeak": [10, 20], "night": [15, 30]}
+    },
+    "JAK.75": {
+      "first_dep": "05:00",
+      "last_dep": "22:00",
+      "is_24h": true,
+      "schedule_note": "AMARI 24 jam (22:00–05:00)",
+      "headway": {"peak": [6, 12], "offpeak": [10, 20], "night": [15, 30]}
     }
   }
 }

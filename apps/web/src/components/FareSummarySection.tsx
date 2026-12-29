@@ -6,7 +6,7 @@ const FARE_TABLE = [
   {
     mode: "JakLingko Mikrotrans",
     fare: "Rp2.000",
-    note: "Berlaku maks 3 jam jika hanya naik Mikrotrans; lanjut ke TransJakarta bayar selisih maks Rp5.000",
+    note: "Berlaku maks 3 jam jika hanya naik Mikrotrans; lanjut ke TransJakarta bayar selisih maks Rp5.000. Layanan AMARI 24 jam tersedia di JAK.36, JAK.47, JAK.52, dan JAK.75; jendela tarif 3 jam tetap berlaku melintasi tengah malam.",
     estimated: false,
   },
   {
@@ -18,7 +18,7 @@ const FARE_TABLE = [
   {
     mode: "Transjabodetabek",
     fare: "Rp10.000",
-    note: "Maks Rp10.000 / 3 jam termasuk pindah moda (di luar Transbandara SH2 Rp15.000). Naik & turun di Halte BRT: tarif BRT Rp5.000.",
+    note: "Maks Rp10.000 / 3 jam (di luar Transbandara SH2 Rp15.000). Naik & turun di Halte BRT: tarif BRT Rp5.000. Jika lanjut MRT/LRT Jakarta ikut rumus integrasi multimoda Rp2.500 + Rp250/km (maks Rp10.000) dengan cashback selisih.",
     estimated: false,
   },
   {
@@ -131,6 +131,21 @@ export function FareSummarySection() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Cashback Info Callout */}
+        <div className="rounded-xl bg-amber-50/80 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-950 leading-relaxed space-y-1">
+          <div className="font-bold">Info Cashback Tarif Integrasi (Aplikasi JakLingko)</div>
+          <p>
+            Jika potongan awal saat tap-out moda pertama (misalnya Transjabodetabek{" "}
+            <strong className="tabular-nums">Rp10.000</strong> atau MRT hingga{" "}
+            <strong className="tabular-nums">Rp14.000</strong>) lebih besar dari tarif integrasi
+            akhir (<strong className="tabular-nums">Rp2.500 + Rp250/km</strong>, maks{" "}
+            <strong className="tabular-nums">Rp10.000</strong>), maka tap-out moda lanjutan{" "}
+            <strong className="tabular-nums">Rp0</strong> dan selisihnya kembali sebagai{" "}
+            <strong>cashback</strong>. Daftarkan kartu uang elektronik (KUE) Anda di{" "}
+            <strong>Aplikasi JakLingko</strong> agar cashback dapat di-cashout ke e-wallet.
+          </p>
         </div>
 
         {/* Related Feature Links */}

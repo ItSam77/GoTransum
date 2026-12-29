@@ -132,6 +132,8 @@ export interface FareBreakdown {
   jaklingko_integrated_part: number;
   jaklingko_km: number;
   jaklingko_savings: number;
+  jaklingko_tap_deducted?: number;
+  jaklingko_cashback?: number;
   jaklingko_modes: string[];
   non_integrated_modes: string[];
   has_estimated_fare: boolean;

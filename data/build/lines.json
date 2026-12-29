@@ -1990,7 +1990,8 @@
     "text_color": "#FFFFFF",
     "first_dep": "05:00",
     "last_dep": "22:00",
-    "is_24h": false
+    "is_24h": true,
+    "schedule_note": "AMARI 24 jam (22:00–05:00)"
   },
   {
     "id": "TJ_JAK.37",
@@ -2134,7 +2135,8 @@
     "text_color": "#FFFFFF",
     "first_dep": "05:00",
     "last_dep": "22:00",
-    "is_24h": false
+    "is_24h": true,
+    "schedule_note": "AMARI 24 jam (22:00–05:00)"
   },
   {
     "id": "TJ_JAK.48A",
@@ -2194,7 +2196,8 @@
     "text_color": "#FFFFFF",
     "first_dep": "05:00",
     "last_dep": "22:00",
-    "is_24h": false
+    "is_24h": true,
+    "schedule_note": "AMARI 24 jam (22:00–05:00)"
   },
   {
     "id": "TJ_JAK.53",
@@ -2350,7 +2353,8 @@
     "text_color": "#FFFFFF",
     "first_dep": "05:00",
     "last_dep": "22:00",
-    "is_24h": false
+    "is_24h": true,
+    "schedule_note": "AMARI 24 jam (22:00–05:00)"
   },
   {
     "id": "TJ_JAK.76",

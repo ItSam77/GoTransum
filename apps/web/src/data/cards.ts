@@ -210,6 +210,11 @@ export const TAP_GOLDEN_RULES: TapRule[] = [
     detail:
       "Untuk kartu bank Non-JakLingko, tempel sekali di mesin Balance Check Terminal (BCT) stasiun/halte agar Tarif Integrasi aktif.",
   },
+  {
+    title: "Daftar Kartu di Aplikasi JakLingko (Cashback)",
+    detail:
+      "Jika potongan awal kartu (mis. Transjabodetabek Rp10.000 atau MRT hingga Rp14.000) melebihi tarif integrasi akhir (Rp2.500 + Rp250/km, maks Rp10.000), selisihnya kembali sebagai cashback. Daftarkan KUE Anda di Aplikasi JakLingko agar cashback dapat di-cashout ke e-wallet.",
+  },
 ];
 
 function normalizeLegMode(rawMode?: string | null): TransitModeKey | null {

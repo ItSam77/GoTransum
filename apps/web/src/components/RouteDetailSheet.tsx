@@ -186,7 +186,7 @@ function AccessConnectorRow({
           onFocus();
         }
       }}
-      title={onFocus ? "Klik untuk zoom segmen ini di peta" : undefined}
+      title={onFocus ? "Klik untuk zoom jalur ini di peta" : undefined}
       className={`grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-stretch transition-colors ${
         onFocus ? "cursor-pointer rounded-xl px-1 -mx-1" : ""
       } ${
@@ -687,7 +687,7 @@ export function RouteDetailSheet({
             <div
               className="h-3 w-full rounded-full overflow-hidden flex gap-0.5 bg-slate-100"
               role="img"
-              aria-label="Grafik proporsi waktu per segmen perjalanan"
+              aria-label="Grafik proporsi waktu per tahap perjalanan"
             >
               {timeSegments.map((seg, idx) => (
                 <div
@@ -731,7 +731,7 @@ export function RouteDetailSheet({
                 Lihat seluruh rute
               </button>
             ) : (
-              <span className="text-xs text-hud-muted">Klik segmen untuk zoom di peta</span>
+              <span className="text-xs text-hud-muted">Klik jalur untuk zoom di peta</span>
             )}
           </div>
 
@@ -1065,7 +1065,17 @@ export function RouteDetailSheet({
 
                           <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
                             <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-hud-ink">
-                              {leg.stops_count} segmen
+                              {leg.stops_count}{" "}
+                              {leg.mode === "krl" ||
+                              leg.mode === "mrt" ||
+                              leg.mode === "lrt_jakarta" ||
+                              leg.mode === "lrt_jabodebek"
+                                ? "stasiun"
+                                : leg.mode === "tj" ||
+                                  leg.mode === "tj_non_brt" ||
+                                  leg.mode === "mikrotrans"
+                                ? "halte"
+                                : "perhentian"}
                             </span>
                             {leg.wait_high > 0 && (
                               <span
@@ -1192,6 +1202,29 @@ export function RouteDetailSheet({
               );
             })}
           </div>
+
+          {fare.jaklingko_applied && (fare.jaklingko_cashback ?? 0) > 0 && (
+            <div className="rounded-lg bg-amber-50/90 border border-amber-300 px-2.5 py-2 space-y-1 text-xs text-amber-950 leading-relaxed">
+              <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                <span>
+                  Potongan awal kartu:{" "}
+                  <strong>
+                    {formatRupiah(
+                      fare.jaklingko_tap_deducted ?? fare.jaklingko_integrated_part
+                    )}
+                  </strong>{" "}
+                  (tap-out moda lanjutan Rp0)
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-200/80 border border-amber-400 font-extrabold text-amber-950">
+                  Cashback {formatRupiah(fare.jaklingko_cashback ?? 0)}
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-900">
+                Daftarkan kartu (KUE) di <strong>Aplikasi JakLingko</strong> agar cashback selisih
+                tarif integrasi dapat di-cashout ke e-wallet.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </section>
