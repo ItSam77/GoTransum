@@ -142,7 +142,9 @@ impl StreetCacheService {
         };
 
         if let Some(ref seg) = resolved {
-            self.route_cache.insert(cache_key, seg.clone()).await;
+            if !matches!(seg.source.as_str(), "direct_walk" | "direct_transfer") {
+                self.route_cache.insert(cache_key, seg.clone()).await;
+            }
         }
         resolved
     }
@@ -288,18 +290,7 @@ impl StreetCacheService {
             {
                 return Some(res);
             }
-            if straight_m <= 400.0 {
-                let est_dist = (straight_m * 1.2).round() as u32;
-                let duration_min = (((est_dist as f64 / 70.0) * 10.0).round() / 10.0).max(1.0);
-                return Some(CachedStreetSegment {
-                    geometry: vec![[from.lon, from.lat], [to.lon, to.lat]],
-                    distance_m: est_dist,
-                    duration_min,
-                    street_names: vec![],
-                    source: "direct_transfer".to_string(),
-                });
-            }
-            return None;
+            return build_short_walk_fallback(from, to, straight_m, true);
         }
 
         if let Some(res) = self
@@ -316,6 +307,7 @@ impl StreetCacheService {
         }
         self.query_valhalla_pedestrian(from, to, straight_m, false)
             .await
+            .or_else(|| build_short_walk_fallback(from, to, straight_m, false))
     }
 
     async fn resolve_walk_segment(
@@ -837,9 +829,54 @@ struct ValhallaManeuver {
     street_names: Vec<String>,
 }
 
+fn build_short_walk_fallback(
+    from: &LatLon,
+    to: &LatLon,
+    straight_m: f64,
+    is_transfer: bool,
+) -> Option<CachedStreetSegment> {
+    if straight_m > 400.0 {
+        return None;
+    }
+    let est_dist = (straight_m * 1.2).round() as u32;
+    let speed_m_per_min = if is_transfer { 70.0 } else { 75.0 };
+    let duration_min = (((est_dist as f64 / speed_m_per_min) * 10.0).round() / 10.0).max(1.0);
+    Some(CachedStreetSegment {
+        geometry: vec![[from.lon, from.lat], [to.lon, to.lat]],
+        distance_m: est_dist,
+        duration_min,
+        street_names: vec![],
+        source: if is_transfer {
+            "direct_transfer".to_string()
+        } else {
+            "direct_walk".to_string()
+        },
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{contains_toll_road_name, is_sane_walk_route};
+    use super::{build_short_walk_fallback, contains_toll_road_name, is_sane_walk_route};
+    use crate::models::LatLon;
+
+    #[test]
+    fn builds_short_walk_fallback_up_to_400m_only() {
+        let a = LatLon { lat: -6.289, lon: 106.774 };
+        let b = LatLon { lat: -6.287, lon: 106.775 };
+
+        let walk = build_short_walk_fallback(&a, &b, 250.0, false).unwrap();
+        assert_eq!(walk.source, "direct_walk");
+        assert_eq!(walk.distance_m, 300);
+        assert_eq!(walk.duration_min, 4.0);
+
+        let transfer = build_short_walk_fallback(&a, &b, 250.0, true).unwrap();
+        assert_eq!(transfer.source, "direct_transfer");
+        assert_eq!(transfer.distance_m, 300);
+        assert!((transfer.duration_min - 4.3).abs() < 0.05);
+
+        assert!(build_short_walk_fallback(&a, &b, 450.0, false).is_none());
+        assert!(build_short_walk_fallback(&a, &b, 450.0, true).is_none());
+    }
 
     #[test]
     fn detects_indonesian_toll_road_names_without_false_positives() {
