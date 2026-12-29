@@ -80,6 +80,7 @@ pub fn mode_to_code(mode: &str) -> u8 {
 
 pub struct TransitIndex {
     pub stops: Vec<Stop>,
+    pub stop_norm_names: Vec<String>,
     pub stop_by_id: HashMap<String, usize>,
     pub lines: Vec<Line>,
     pub line_by_id: HashMap<String, usize>,
@@ -93,6 +94,7 @@ pub struct TransitIndex {
     pub shapes_map: ShapesMap,
     pub transfer_shapes: HashMap<String, TransferShape>,
     pub pois: Vec<ParsedPoi>,
+    pub poi_norm_names: Vec<String>,
     pub poi_access_by_poi: HashMap<String, Vec<PoiAccess>>,
     pub network_geojson: NetworkGeoJsonCache,
 }
@@ -246,8 +248,19 @@ impl TransitIndex {
             &pois,
         );
 
+        let stop_norm_names: Vec<String> = graph_file
+            .stops
+            .iter()
+            .map(|s| crate::geocode::norm_text(&s.name))
+            .collect();
+        let poi_norm_names: Vec<String> = pois
+            .iter()
+            .map(|p| crate::geocode::norm_text(&p.poi.name))
+            .collect();
+
         Ok(Self {
             stops: graph_file.stops,
+            stop_norm_names,
             stop_by_id,
             lines: graph_file.lines,
             line_by_id,
@@ -261,6 +274,7 @@ impl TransitIndex {
             shapes_map,
             transfer_shapes,
             pois,
+            poi_norm_names,
             poi_access_by_poi,
             network_geojson,
         })

@@ -87,10 +87,6 @@ pub fn expand_indonesian_query(raw: &str) -> String {
 
 fn score_local_name(name_lower: &str, query_variants: &[String]) -> i32 {
     let mut best = 0;
-    let words: Vec<&str> = name_lower
-        .split(|c: char| c.is_whitespace() || matches!(c, '-' | '/' | ',' | '(' | ')' | '.'))
-        .filter(|w| !w.is_empty())
-        .collect();
 
     for q in query_variants {
         if q.is_empty() {
@@ -104,13 +100,19 @@ fn score_local_name(name_lower: &str, query_variants: &[String]) -> i32 {
             best = best.max(80);
             continue;
         }
-        let tokens: Vec<&str> = q.split_whitespace().collect();
-        if !tokens.is_empty() {
-            if tokens.iter().all(|tok| words.iter().any(|w| w.starts_with(tok))) {
+        if q.contains(' ') {
+            let all_word_prefix = q.split_whitespace().all(|tok| {
+                name_lower
+                    .split(|c: char| {
+                        c.is_whitespace() || matches!(c, '-' | '/' | ',' | '(' | ')' | '.')
+                    })
+                    .any(|w| !w.is_empty() && w.starts_with(tok))
+            });
+            if all_word_prefix {
                 best = best.max(65);
                 continue;
             }
-            if tokens.iter().all(|tok| name_lower.contains(tok)) {
+            if q.split_whitespace().all(|tok| name_lower.contains(tok)) {
                 best = best.max(50);
             }
         }
@@ -322,7 +324,7 @@ pub fn search_stops_only(
     let mut primary: Vec<(i32, PlaceSuggestion)> = Vec::new();
     let mut fallback: Vec<(i32, PlaceSuggestion)> = Vec::new();
 
-    for s in &index.stops {
+    for (i, s) in index.stops.iter().enumerate() {
         let matches_mode = matches_stop_filter(s, mode_filter);
         let boost = stop_tier_boost(s, index);
 
@@ -333,11 +335,11 @@ pub fn search_stops_only(
             continue;
         }
 
-        let norm_name = fold_latin_ascii(&s.name)
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        let sc = score_local_name(&norm_name, &variants);
+        let norm_name = match index.stop_norm_names.get(i) {
+            Some(n) => n.as_str(),
+            None => continue,
+        };
+        let sc = score_local_name(norm_name, &variants);
         if sc <= 0 {
             continue;
         }
@@ -398,12 +400,12 @@ pub fn search_local_places(
     };
 
     let mut scored: Vec<(i32, PlaceSuggestion)> = Vec::new();
-    for s in &index.stops {
-        let norm_name = fold_latin_ascii(&s.name)
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        let sc = score_local_name(&norm_name, &variants);
+    for (i, s) in index.stops.iter().enumerate() {
+        let norm_name = match index.stop_norm_names.get(i) {
+            Some(n) => n.as_str(),
+            None => continue,
+        };
+        let sc = score_local_name(norm_name, &variants);
         if sc <= 0 {
             continue;
         }
@@ -415,12 +417,12 @@ pub fn search_local_places(
         scored.push((sc + boost, stop_to_suggestion(s)));
     }
 
-    for p in &index.pois {
-        let norm_name = fold_latin_ascii(&p.poi.name)
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        let sc = score_local_name(&norm_name, &variants);
+    for (i, p) in index.pois.iter().enumerate() {
+        let norm_name = match index.poi_norm_names.get(i) {
+            Some(n) => n.as_str(),
+            None => continue,
+        };
+        let sc = score_local_name(norm_name, &variants);
         if sc <= 0 {
             continue;
         }
@@ -476,7 +478,7 @@ fn fold_latin_ascii(raw: &str) -> String {
     out
 }
 
-fn norm_text(raw: &str) -> String {
+pub(crate) fn norm_text(raw: &str) -> String {
     fold_latin_ascii(raw)
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -572,7 +574,9 @@ impl SqliteReadPool {
                     break;
                 }
             };
-            let _ = conn.execute_batch("PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY;");
+            let _ = conn.execute_batch(
+                "PRAGMA cache_size = -16000; PRAGMA temp_store = MEMORY; PRAGMA mmap_size = 134217728;",
+            );
             if i == 0 {
                 count = conn
                     .query_row(
@@ -755,6 +759,11 @@ impl GeocodeService {
             return vec![];
         }
         let expanded = expand_indonesian_query(&clean_q);
+        // Skip expensive FTS5 full-prefix scans for raw 2-character queries
+        // (abbreviations like "ui" / "gi" expand to >= 3 chars and still hit FTS5).
+        if expanded.chars().count() < 3 {
+            return vec![];
+        }
         let mut fts_queries = Vec::new();
         if let Some(fq) = build_fts_query(&expanded) {
             fts_queries.push((fq, expanded.to_lowercase()));
@@ -772,11 +781,16 @@ impl GeocodeService {
 
         let fetch_limit = (limit * 3).max(15) as i64;
         let sql = "
+            WITH cand AS (
+                SELECT rowid, bm25(places_fts, 10.0, 4.0, 1.0) AS bscore
+                FROM places_fts
+                WHERE places_fts MATCH ?1
+                LIMIT 800
+            )
             SELECT p.name, p.area, p.category, p.source, p.lat, p.lon
-            FROM places_fts f
-            JOIN places p ON p.id = f.rowid
-            WHERE places_fts MATCH ?1
-              AND p.source != 'overture_place'
+            FROM cand c
+            JOIN places p ON p.id = c.rowid
+            WHERE p.source != 'overture_place'
             ORDER BY (
                 CASE
                     WHEN lower(p.name) = ?2 THEN 200.0
@@ -785,7 +799,7 @@ impl GeocodeService {
                 END + CASE
                     WHEN p.source IN ('osm_building', 'osm_street', 'overture_division') THEN 10.0
                     ELSE 0.0
-                END + p.rank - bm25(places_fts, 10.0, 4.0, 1.0) * 4.0
+                END + p.rank - c.bscore * 4.0
             ) DESC
             LIMIT ?4
         ";
@@ -1189,7 +1203,7 @@ impl GeocodeService {
                 ("accept-language", "id"),
                 ("q", q),
             ])
-            .timeout(Duration::from_millis(3000))
+            .timeout(Duration::from_millis(2000))
             .send()
             .await
             .map_err(|_| ())?;
@@ -1241,7 +1255,7 @@ impl GeocodeService {
                 ("limit", "6"),
                 ("bbox", PHOTON_BBOX),
             ])
-            .timeout(Duration::from_millis(2500))
+            .timeout(Duration::from_millis(1800))
             .send()
             .await
             .map_err(|_| ())?;

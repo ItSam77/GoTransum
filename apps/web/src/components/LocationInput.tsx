@@ -45,6 +45,23 @@ function isStopIntentQuery(raw: string): boolean {
   return false;
 }
 
+const LOCAL_SUGGESTION_CACHE = new Map<string, PlaceSuggestion[]>();
+const MAX_LOCAL_CACHE_ENTRIES = 100;
+
+function readLocalCache(key: string): PlaceSuggestion[] | undefined {
+  return LOCAL_SUGGESTION_CACHE.get(key);
+}
+
+function writeLocalCache(key: string, items: PlaceSuggestion[]): void {
+  if (LOCAL_SUGGESTION_CACHE.has(key)) {
+    LOCAL_SUGGESTION_CACHE.delete(key);
+  } else if (LOCAL_SUGGESTION_CACHE.size >= MAX_LOCAL_CACHE_ENTRIES) {
+    const oldest = LOCAL_SUGGESTION_CACHE.keys().next().value;
+    if (oldest !== undefined) LOCAL_SUGGESTION_CACHE.delete(oldest);
+  }
+  LOCAL_SUGGESTION_CACHE.set(key, items);
+}
+
 interface LocationInputProps {
   roleType: "origin" | "dest";
   value: GeoPoint | null;
@@ -74,7 +91,9 @@ export function LocationInput({
 }: LocationInputProps) {
   const [text, setText] = useState(value?.label ?? "");
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [loadingLocal, setLoadingLocal] = useState(false);
   const [loadingRemote, setLoadingRemote] = useState(false);
+  const [searchedQuery, setSearchedQuery] = useState("");
   const [offlineFallback, setOfflineFallback] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState(false);
@@ -125,7 +144,9 @@ export function LocationInput({
       setSuggestions([]);
       setSearchError(null);
       setOpenDropdown(false);
+      setLoadingLocal(false);
       setLoadingRemote(false);
+      setSearchedQuery("");
       return;
     }
 
@@ -137,13 +158,27 @@ export function LocationInput({
     setSearchError(null);
     setOfflineFallback(false);
 
+    const qKey = q.toLowerCase();
     if (isStopIntentQuery(q)) {
+      const stopCacheKey = `stops|${qKey}`;
+      const cachedStops = !forceRemote ? readLocalCache(stopCacheKey) : undefined;
+      if (cachedStops && cachedStops.length > 0) {
+        setSuggestions(cachedStops);
+        setLoadingLocal(false);
+        setLoadingRemote(false);
+        setSearchedQuery(q);
+        return;
+      }
+      setLoadingLocal(true);
       try {
         const stopsRes = await fetchGeocode(q, "stops", controller.signal);
         if (controller.signal.aborted) return;
+        writeLocalCache(stopCacheKey, stopsRes.results);
         if (stopsRes.results.length > 0) {
           setSuggestions(stopsRes.results);
+          setLoadingLocal(false);
           setLoadingRemote(false);
+          setSearchedQuery(q);
           return;
         }
       } catch (err) {
@@ -151,25 +186,45 @@ export function LocationInput({
         const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
         setSuggestions([]);
         setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+        setLoadingLocal(false);
         setLoadingRemote(false);
+        setSearchedQuery(q);
         return;
       }
     }
 
     let localHits = 0;
-    setLoadingRemote(false);
-    try {
-      const localRes = await fetchGeocode(q, "local", controller.signal);
-      if (controller.signal.aborted) return;
-      localHits = localRes.results.length;
-      setSuggestions(localRes.results);
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
-      setSuggestions([]);
-      setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+    const localCacheKey = `local|${qKey}`;
+    const cachedLocal = !forceRemote ? readLocalCache(localCacheKey) : undefined;
+    if (cachedLocal && cachedLocal.length > 0) {
+      localHits = cachedLocal.length;
+      setSuggestions(cachedLocal);
+      setLoadingLocal(false);
+      setSearchedQuery(q);
+    } else {
+      setLoadingLocal(true);
       setLoadingRemote(false);
-      return;
+      try {
+        const localRes = await fetchGeocode(q, "local", controller.signal);
+        if (controller.signal.aborted) return;
+        localHits = localRes.results.length;
+        writeLocalCache(localCacheKey, localRes.results);
+        setSuggestions(localRes.results);
+        setSearchedQuery(q);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
+        setSuggestions([]);
+        setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
+        setLoadingLocal(false);
+        setLoadingRemote(false);
+        setSearchedQuery(q);
+        return;
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingLocal(false);
+        }
+      }
     }
 
     if (!forceRemote && localHits >= 3) {
@@ -183,6 +238,7 @@ export function LocationInput({
       if (controller.signal.aborted) return;
       setSuggestions(fullRes.results);
       setOfflineFallback(fullRes.offline_fallback);
+      setSearchedQuery(q);
     } catch (err) {
       if (controller.signal.aborted) return;
       if (localHits > 0) {
@@ -206,11 +262,14 @@ export function LocationInput({
       setSuggestions([]);
       setSearchError(null);
       setOpenDropdown(false);
+      setLoadingLocal(false);
+      setLoadingRemote(false);
+      setSearchedQuery("");
       return;
     }
     debounceRef.current = setTimeout(() => {
       runSearch(val);
-    }, isStopIntentQuery(val) ? 100 : 200);
+    }, isStopIntentQuery(val) ? 75 : 120);
   };
 
   const handlePickSuggestion = (item: PlaceSuggestion) => {
@@ -393,24 +452,35 @@ export function LocationInput({
             </button>
           ))}
 
+          {loadingLocal && suggestions.length === 0 && (
+            <div className="px-3 py-2 text-xs font-medium text-hud-muted bg-hud-inset">
+              Mencari halte &amp; alamat...
+            </div>
+          )}
+
           {loadingRemote && (
             <div className="px-3 py-2 text-xs font-medium text-hud-muted bg-hud-inset">
               Mencari alamat OSM lainnya...
             </div>
           )}
 
-          {!loadingRemote && searchError && suggestions.length === 0 && (
+          {!loadingLocal && !loadingRemote && searchError && suggestions.length === 0 && (
             <div role="alert" className="px-3 py-2 text-xs font-medium text-rose-700 bg-rose-50">
               {searchError}
             </div>
           )}
 
-          {!loadingRemote && !searchError && suggestions.length === 0 && text.trim().length >= 2 && (
-            <div className="px-3 py-2 text-xs text-hud-muted">
-              Tidak ditemukan alamat untuk &ldquo;{text.trim()}&rdquo;.
-              {offlineFallback && " (Pencari alamat sedang offline — gunakan tombol Pin di peta.)"}
-            </div>
-          )}
+          {!loadingLocal &&
+            !loadingRemote &&
+            !searchError &&
+            suggestions.length === 0 &&
+            searchedQuery === text.trim() &&
+            searchedQuery.length >= 2 && (
+              <div className="px-3 py-2 text-xs text-hud-muted">
+                Tidak ditemukan alamat untuk &ldquo;{text.trim()}&rdquo;.
+                {offlineFallback && " (Pencari alamat sedang offline — gunakan tombol Pin di peta.)"}
+              </div>
+            )}
         </div>
       )}
     </div>
