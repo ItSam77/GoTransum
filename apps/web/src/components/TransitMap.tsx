@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { ChevronDown, ChevronUp, Layers, RefreshCw, X } from "lucide-react";
-import { fetchBanjirkuWaterLevels, fetchNetworkLayer } from "@/lib/api";
+import { fetchBanjirkuWaterLevels, fetchNetworkLayer, fetchStopDetail } from "@/lib/api";
 import {
   formatBanjirkuTrend,
   formatBanjirkuWib,
@@ -23,6 +23,7 @@ import type {
   GeoPoint,
   MapFocusSegment,
   RouteOption,
+  StopCuratedConnection,
   StreetSegmentResult,
 } from "@/lib/types";
 
@@ -243,6 +244,7 @@ export default function TransitMap({
     fetchedAt: number;
   } | null>(null);
   const waterPopupRef = useRef<maplibregl.Popup | null>(null);
+  const stopDetailAbortRef = useRef<AbortController | null>(null);
   const abMarkersRef = useRef<{ origin?: maplibregl.Marker; dest?: maplibregl.Marker }>({});
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const mapReadySignaledRef = useRef(false);
@@ -355,6 +357,7 @@ export default function TransitMap({
 
     return () => {
       cancelled = true;
+      stopDetailAbortRef.current?.abort();
       prevBasemapRef.current = null;
       if (mapRef.current) {
         mapRef.current.remove();
@@ -575,10 +578,14 @@ export default function TransitMap({
         const coords = feat.geometry.coordinates as [number, number];
 
         const wrap = document.createElement("div");
+        wrap.className = "space-y-1.5 max-w-[270px] text-slate-800";
+
         const title = document.createElement("strong");
+        title.className = "block text-[13px] font-bold text-slate-900 leading-snug";
         title.textContent = props.name;
+
         const sub = document.createElement("div");
-        sub.className = "text-xs text-slate-600 mb-2";
+        sub.className = "text-[11px] text-slate-600";
         const typeLabel =
           props.stop_type === "rail"
             ? "Stasiun Rel"
@@ -589,8 +596,12 @@ export default function TransitMap({
             : "Halte BRT";
         sub.textContent = `${formatModeLabel(props.mode)} · ${typeLabel}`;
 
+        const detailBox = document.createElement("div");
+        detailBox.className = "text-[11px] text-slate-500 pt-1 border-t border-slate-200";
+        detailBox.textContent = "Memuat rute layanan...";
+
         const btnRow = document.createElement("div");
-        btnRow.className = "flex gap-1.5";
+        btnRow.className = "flex gap-1.5 pt-1";
         const btnA = document.createElement("button");
         btnA.type = "button";
         btnA.textContent = "Asal (A)";
@@ -622,13 +633,120 @@ export default function TransitMap({
         };
 
         btnRow.append(btnA, btnB);
-        wrap.append(title, sub, btnRow);
+        wrap.append(title, sub, detailBox, btnRow);
 
         popupRef.current?.remove();
+        waterPopupRef.current?.remove();
         popupRef.current = new maplibregl.Popup({ offset: 10 })
           .setLngLat(coords)
           .setDOMContent(wrap)
           .addTo(map);
+
+        stopDetailAbortRef.current?.abort();
+        const controller = new AbortController();
+        stopDetailAbortRef.current = controller;
+
+        const formatConnType = (conn: StopCuratedConnection): string => {
+          if (conn.connector_type === "paid_jpo" && !conn.tap_out_required) {
+            return "JPO BRT · Tanpa tap ulang";
+          }
+          if (conn.connector_type === "skybridge") {
+            return "Skybridge · Tap out & tap in";
+          }
+          if (conn.connector_type === "tunnel") {
+            return "Terowongan · Tap out & tap in";
+          }
+          if (conn.connector_type === "underground") {
+            return "Akses Bawah Tanah · Tap out & tap in";
+          }
+          if (conn.connector_type === "jpo") {
+            return "JPO · Tap out & tap in";
+          }
+          return conn.tap_out_required ? "Terhubung · Tap out & tap in" : "Terhubung";
+        };
+
+        fetchStopDetail(props.id, controller.signal)
+          .then((detail) => {
+            if (controller.signal.aborted) return;
+            detailBox.replaceChildren();
+
+            if (detail.lines.length > 0) {
+              const heading = document.createElement("div");
+              heading.className = "text-[11px] font-bold text-slate-700 mb-1";
+              heading.textContent = `Melayani ${detail.lines.length} rute:`;
+              detailBox.appendChild(heading);
+
+              const list = document.createElement("div");
+              list.className = "max-h-36 overflow-y-auto space-y-1 pr-0.5";
+              for (const line of detail.lines) {
+                const row = document.createElement("div");
+                row.className = "flex items-start gap-1.5";
+
+                const badge = document.createElement("span");
+                const bg = line.color || "#0284c7";
+                badge.style.backgroundColor = bg;
+                badge.style.color = isLightHexColor(bg) ? "#0f172a" : "#ffffff";
+                badge.className =
+                  "inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 min-w-[30px] leading-tight";
+                badge.textContent = line.code;
+
+                const meta = document.createElement("div");
+                meta.className = "min-w-0 leading-tight";
+                const trayek = line.name.includes(":")
+                  ? line.name.split(":").slice(1).join(":").trim()
+                  : line.name;
+                const nameEl = document.createElement("div");
+                nameEl.className = "text-[11px] font-medium text-slate-800 break-words";
+                nameEl.textContent = trayek || line.name;
+                meta.appendChild(nameEl);
+
+                const hrs = line.is_24h ? "24 Jam" : line.operating_hours;
+                if (hrs) {
+                  const hrsEl = document.createElement("div");
+                  hrsEl.className = "text-[10px] text-slate-500 tabular-nums";
+                  hrsEl.textContent = hrs;
+                  meta.appendChild(hrsEl);
+                }
+
+                row.append(badge, meta);
+                list.appendChild(row);
+              }
+              detailBox.appendChild(list);
+            } else {
+              const empty = document.createElement("div");
+              empty.className = "text-[11px] text-slate-500";
+              empty.textContent = "Info rute tidak tersedia.";
+              detailBox.appendChild(empty);
+            }
+
+            if (detail.connections.length > 0) {
+              const connSection = document.createElement("div");
+              connSection.className = "pt-1.5 mt-1.5 border-t border-slate-200 space-y-1";
+              const connHeading = document.createElement("div");
+              connHeading.className = "text-[11px] font-bold text-slate-700";
+              connHeading.textContent = "Terhubung langsung:";
+              connSection.appendChild(connHeading);
+
+              for (const conn of detail.connections) {
+                const connRow = document.createElement("div");
+                connRow.className = "text-[10px] leading-snug text-slate-700";
+                const namePart = document.createElement("span");
+                namePart.className = "font-semibold text-slate-900";
+                namePart.textContent = `${conn.to_name} (${formatModeLabel(conn.to_mode)})`;
+                const metaPart = document.createElement("span");
+                metaPart.className = "text-slate-600";
+                metaPart.textContent = ` · ${formatConnType(conn)} · ${conn.distance_m} m`;
+                connRow.append(namePart, metaPart);
+                connSection.appendChild(connRow);
+              }
+              detailBox.appendChild(connSection);
+            }
+          })
+          .catch(() => {
+            if (!controller.signal.aborted) {
+              detailBox.remove();
+            }
+          });
       });
 
       map.on("mouseenter", "jtg-net-stops-circle", () => {
@@ -915,6 +1033,8 @@ export default function TransitMap({
     const map = mapRef.current;
     if (!map || !styleLoadedRef.current || styleReadySeq === 0) return;
 
+    let cancelled = false;
+
     const loadAndSet = async (
       layerKey: "rail" | "brt" | "non_brt" | "mikrotrans" | "stops",
       sourceId: string,
@@ -927,11 +1047,14 @@ export default function TransitMap({
       if (!visible) return;
       if (!layerCacheRef.current[layerKey]) {
         try {
-          layerCacheRef.current[layerKey] = await fetchNetworkLayer(layerKey);
+          const data = await fetchNetworkLayer(layerKey);
+          if (cancelled) return;
+          layerCacheRef.current[layerKey] = data;
         } catch {
           return;
         }
       }
+      if (cancelled) return;
       const src = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
       if (src) {
         src.setData(layerCacheRef.current[layerKey]);
@@ -943,6 +1066,10 @@ export default function TransitMap({
     loadAndSet("non_brt", "jtg-net-non-brt", "jtg-net-non-brt-line", showNonBrt);
     loadAndSet("mikrotrans", "jtg-net-mikrotrans", "jtg-net-mikrotrans-line", showMikrotrans);
     loadAndSet("stops", "jtg-net-stops", "jtg-net-stops-circle", showStops);
+
+    return () => {
+      cancelled = true;
+    };
   }, [showLines, showNonBrt, showMikrotrans, showStops, styleReadySeq]);
 
   useEffect(() => {

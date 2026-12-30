@@ -4,9 +4,9 @@ use crate::ai::{
 use crate::geocode::{
     merge_place_results, sanitize_query, GeocodeService, SearchMode, MAX_GEOCODE_QUERY_CHARS,
 };
-use crate::graph::TransitIndex;
+use crate::graph::{compact_line_code, TransitIndex};
 use crate::models::{
-    GeoPointInput, GeocodeResponse, LatLon, PlaceSuggestion, RecommendRequest, RouteRequest,
+    GeoPointInput, GeocodeResponse, LatLon, Line, PlaceSuggestion, RecommendRequest, RouteRequest,
     RouteResponse, StreetBatchRequest, StreetBatchResponse,
 };
 use crate::recommend::compute_recommendations;
@@ -200,8 +200,8 @@ async fn healthz(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> 
     }))
 }
 
-async fn get_meta(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
-    Json(json!({
+async fn get_meta(State(state): State<Arc<AppState>>) -> Response {
+    let body = json!({
         "stops_count": state.index.stops.len(),
         "lines_count": state.index.lines.len(),
         "pois_count": state.index.pois.len(),
@@ -224,7 +224,16 @@ async fn get_meta(State(state): State<Arc<AppState>>) -> Json<serde_json::Value>
             { "id": "mal_belanja", "label": "Mal & Buku" },
             { "id": "budaya", "label": "Budaya" }
         ]
-    }))
+    });
+    (
+        StatusCode::OK,
+        [(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=3600"),
+        )],
+        Json(body),
+    )
+        .into_response()
 }
 
 #[derive(Deserialize)]
@@ -337,6 +346,121 @@ async fn get_stops_index(State(state): State<Arc<AppState>>, headers: HeaderMap)
             ),
         ],
         state.index.stops_index.raw.clone(),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct StopDetailQuery {
+    id: Option<String>,
+}
+
+fn format_line_operating_hours(line: &Line) -> Option<String> {
+    if line.is_24h == Some(true) {
+        return Some("24 Jam".to_string());
+    }
+    if let Some(ref windows) = line.service_windows {
+        if !windows.is_empty() {
+            let joined = windows
+                .iter()
+                .map(|w| format!("{}–{}", w[0], w[1]))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Some(format!("{joined} WIB"));
+        }
+    }
+    if let (Some(first), Some(last)) = (line.first_dep.as_deref(), line.last_dep.as_deref()) {
+        if !first.is_empty() && !last.is_empty() {
+            return Some(format!("{first}–{last} WIB"));
+        }
+    }
+    None
+}
+
+async fn get_stop_detail(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<StopDetailQuery>,
+) -> Response {
+    let raw_id = q.id.unwrap_or_default();
+    let stop_id = raw_id.trim();
+    if stop_id.is_empty() || stop_id.chars().count() > 80 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Halte atau stasiun tidak ditemukan." })),
+        )
+            .into_response();
+    }
+    let Some(stop) = state.index.get_stop(stop_id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Halte atau stasiun tidak ditemukan." })),
+        )
+            .into_response();
+    };
+
+    let lines: Vec<serde_json::Value> = state
+        .index
+        .serving_lines_for_stop(&stop.id)
+        .into_iter()
+        .map(|l| {
+            json!({
+                "id": l.id,
+                "code": compact_line_code(l),
+                "name": l.name,
+                "mode": l.mode,
+                "service_type": l.service_type,
+                "color": l.color,
+                "text_color": l.text_color.as_deref().unwrap_or("#FFFFFF"),
+                "is_24h": l.is_24h.unwrap_or(false),
+                "operating_hours": format_line_operating_hours(l),
+            })
+        })
+        .collect();
+
+    let prefix = format!("{}|", stop.id);
+    let mut connections: Vec<(u32, serde_json::Value)> = state
+        .index
+        .transfer_shapes
+        .iter()
+        .filter_map(|(k, ts)| {
+            let to_id = k.strip_prefix(&prefix)?;
+            let to_stop = state.index.get_stop(to_id)?;
+            Some((
+                ts.distance_m,
+                json!({
+                    "to_stop_id": to_stop.id,
+                    "to_name": to_stop.name,
+                    "to_mode": to_stop.mode,
+                    "connector_type": ts.connector_type,
+                    "tap_out_required": ts.tap_out_required.unwrap_or(true),
+                    "distance_m": ts.distance_m,
+                    "label": ts.street_names.first(),
+                }),
+            ))
+        })
+        .collect();
+    connections.sort_by_key(|(dist, _)| *dist);
+    let connections_json: Vec<serde_json::Value> =
+        connections.into_iter().map(|(_, v)| v).collect();
+
+    let body = json!({
+        "id": stop.id,
+        "name": stop.name,
+        "mode": stop.mode,
+        "stop_type": stop.stop_type.as_deref().unwrap_or("brt"),
+        "lat": stop.lat,
+        "lon": stop.lon,
+        "lines": lines,
+        "connections": connections_json,
+    });
+
+    (
+        StatusCode::OK,
+        [(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=3600"),
+        )],
+        Json(body),
     )
         .into_response()
 }
@@ -1061,10 +1185,17 @@ async fn post_ai_explain_route(
     })))
 }
 
-async fn get_active_reports(
-    State(state): State<Arc<AppState>>,
-) -> Json<crate::reports::ActiveReportsResponse> {
-    Json(state.reports.list_active_alerts(&state.index))
+async fn get_active_reports(State(state): State<Arc<AppState>>) -> Response {
+    let body = state.reports.list_active_alerts(&state.index);
+    (
+        StatusCode::OK,
+        [(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=30"),
+        )],
+        Json(body),
+    )
+        .into_response()
 }
 
 #[derive(Deserialize)]
@@ -1159,6 +1290,32 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .route("/api/street/batch", post(post_street_batch))
         .layer(GovernorLayer::new(street_governor_conf));
 
+    let route_governor_conf = Arc::new(
+        GovernorConfigBuilder::default()
+            .per_millisecond(350)
+            .burst_size(12)
+            .key_extractor(SafeIpKeyExtractor)
+            .finish()
+            .expect("valid route governor config"),
+    );
+    let route_routes = Router::new()
+        .route("/api/route", post(post_route))
+        .route("/api/recommendations", post(post_recommendations))
+        .layer(GovernorLayer::new(route_governor_conf));
+
+    let geocode_governor_conf = Arc::new(
+        GovernorConfigBuilder::default()
+            .per_millisecond(250)
+            .burst_size(15)
+            .key_extractor(SafeIpKeyExtractor)
+            .finish()
+            .expect("valid geocode governor config"),
+    );
+    let geocode_routes = Router::new()
+        .route("/api/geocode", get(get_geocode))
+        .route("/api/reverse", get(get_reverse))
+        .layer(GovernorLayer::new(geocode_governor_conf));
+
     let mut ai_and_report_routes = Router::new().route("/api/reports", post(post_report));
     if enable_ai {
         ai_and_report_routes = ai_and_report_routes
@@ -1177,11 +1334,10 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .route("/api/meta", get(get_meta))
         .route("/api/network", get(get_network))
         .route("/api/stops-index", get(get_stops_index))
-        .route("/api/geocode", get(get_geocode))
-        .route("/api/reverse", get(get_reverse))
-        .route("/api/route", post(post_route))
-        .route("/api/recommendations", post(post_recommendations))
+        .route("/api/stop", get(get_stop_detail))
         .route("/api/reports/active", get(get_active_reports))
+        .merge(geocode_routes)
+        .merge(route_routes)
         .merge(street_routes)
         .merge(ai_and_report_routes)
         .layer(Extension(route_cache))

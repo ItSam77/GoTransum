@@ -819,8 +819,9 @@ async fn test_curated_skybridge_and_http_endpoints() {
     assert_eq!(resp_stops_raw.status(), StatusCode::OK);
     let stops_bytes = axum::body::to_bytes(resp_stops_raw.into_body(), 4 * 1024 * 1024).await.unwrap();
     let stops_val: serde_json::Value = serde_json::from_slice(&stops_bytes).unwrap();
-    assert_eq!(stops_val["v"], 1);
+    assert_eq!(stops_val["v"], 2);
     assert!(stops_val["stops"].as_array().map(|a| a.len()).unwrap_or(0) >= 7000);
+    assert_eq!(stops_val["stops"][0].as_array().map(|a| a.len()), Some(8));
 
     let resp_stops_gz = app
         .clone()
@@ -838,6 +839,44 @@ async fn test_curated_skybridge_and_http_endpoints() {
         resp_stops_gz.headers().get("content-encoding").and_then(|v| v.to_str().ok()),
         Some("gzip")
     );
+
+    let resp_stop_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/stop?id=tj_brt_H00047P")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_stop_ok.status(), StatusCode::OK);
+    let stop_bytes = axum::body::to_bytes(resp_stop_ok.into_body(), 1024 * 1024).await.unwrap();
+    let stop_val: serde_json::Value = serde_json::from_slice(&stop_bytes).unwrap();
+    assert!(
+        stop_val["lines"]
+            .as_array()
+            .is_some_and(|arr| arr.iter().any(|l| l["id"] == "TJ_1"))
+    );
+    assert!(
+        stop_val["connections"].as_array().is_some_and(|arr| arr.iter().any(|c| {
+            c["to_name"] == "Galunggung"
+                && c["connector_type"] == "paid_jpo"
+                && c["tap_out_required"] == false
+        }))
+    );
+
+    let resp_stop_404 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/stop?id=tidak_ada")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_stop_404.status(), StatusCode::NOT_FOUND);
 
     // 5. /api/network?layer=rail
     let resp = app

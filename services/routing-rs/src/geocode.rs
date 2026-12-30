@@ -249,16 +249,22 @@ fn matches_stop_filter(s: &crate::models::Stop, filter: StopModeFilter) -> bool 
     }
 }
 
-fn stop_to_suggestion(s: &crate::models::Stop) -> PlaceSuggestion {
+fn stop_to_suggestion(s: &crate::models::Stop, index: &TransitIndex) -> PlaceSuggestion {
     let st_label = match s.stop_type.as_deref() {
         Some("rail") => "Stasiun Rel",
         Some("non_brt") => "Bus Stop Non-BRT",
         Some("mikrotrans") => "Pemberhentian JakLingko",
         _ => "Halte BRT",
     };
+    let summary = index.serving_codes_summary(&s.id, 6);
+    let sublabel = if summary.is_empty() {
+        format!("{} · {st_label}", format_mode_label(&s.mode))
+    } else {
+        format!("{} · {st_label} · Melayani: {summary}", format_mode_label(&s.mode))
+    };
     PlaceSuggestion {
         label: s.name.clone(),
-        sublabel: format!("{} · {st_label}", format_mode_label(&s.mode)),
+        sublabel,
         lat: s.lat,
         lon: s.lon,
         source: "stop".to_string(),
@@ -330,7 +336,7 @@ pub fn search_stops_only(
 
         if variants.is_empty() {
             if matches_mode {
-                primary.push((boost, stop_to_suggestion(s)));
+                primary.push((boost, stop_to_suggestion(s, index)));
             }
             continue;
         }
@@ -343,7 +349,7 @@ pub fn search_stops_only(
         if sc <= 0 {
             continue;
         }
-        let suggestion = stop_to_suggestion(s);
+        let suggestion = stop_to_suggestion(s, index);
         if matches_mode {
             primary.push((sc + boost, suggestion));
         } else if mode_filter != StopModeFilter::Any {
@@ -414,7 +420,7 @@ pub fn search_local_places(
         } else {
             6
         };
-        scored.push((sc + boost, stop_to_suggestion(s)));
+        scored.push((sc + boost, stop_to_suggestion(s, index)));
     }
 
     for (i, p) in index.pois.iter().enumerate() {

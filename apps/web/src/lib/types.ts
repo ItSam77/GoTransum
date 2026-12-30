@@ -194,6 +194,39 @@ export interface StreetBatchResponse {
   latency_ms: number;
 }
 
+export interface StopServingLine {
+  id: string;
+  code: string;
+  name: string;
+  mode: string;
+  service_type?: string | null;
+  color: string;
+  text_color: string;
+  is_24h: boolean;
+  operating_hours?: string | null;
+}
+
+export interface StopCuratedConnection {
+  to_stop_id: string;
+  to_name: string;
+  to_mode: string;
+  connector_type?: string | null;
+  tap_out_required: boolean;
+  distance_m: number;
+  label?: string | null;
+}
+
+export interface StopDetailResponse {
+  id: string;
+  name: string;
+  mode: string;
+  stop_type: string;
+  lat: number;
+  lon: number;
+  lines: StopServingLine[];
+  connections: StopCuratedConnection[];
+}
+
 export interface MetaResponse {
   stops_count: number;
   lines_count: number;

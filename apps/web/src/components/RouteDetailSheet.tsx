@@ -516,14 +516,25 @@ export function RouteDetailSheet({
     return out;
   }, [option, originCoords.lat, originCoords.lon, originLabel, destCoords.lat, destCoords.lon, destLabel]);
 
+  const waterPointsKey = useMemo(
+    () =>
+      routeWaterCheckPoints
+        .map((p) => `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`)
+        .join(";"),
+    [routeWaterCheckPoints]
+  );
+  const waterPointsRef = useRef<BanjirkuNearbyPoint[]>(routeWaterCheckPoints);
+  waterPointsRef.current = routeWaterCheckPoints;
+
   useEffect(() => {
-    if (routeWaterCheckPoints.length === 0) {
+    const pts = waterPointsRef.current;
+    if (!waterPointsKey || pts.length === 0) {
       setNearbyWaterAlert(null);
       return;
     }
     const controller = new AbortController();
     fetchBanjirkuNearbyRoute(
-      { radiusKm: 2.5, onlySiaga: true, points: routeWaterCheckPoints },
+      { radiusKm: 2.5, onlySiaga: true, points: pts },
       controller.signal
     )
       .then((res) => {
@@ -538,7 +549,7 @@ export function RouteDetailSheet({
         if (!controller.signal.aborted) setNearbyWaterAlert(null);
       });
     return () => controller.abort();
-  }, [routeWaterCheckPoints]);
+  }, [waterPointsKey]);
 
   const timeSegments = useMemo<TimeSegment[]>(() => {
     if (option.direct_walk_only) {

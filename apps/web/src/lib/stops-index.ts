@@ -1,6 +1,6 @@
 import type { PlaceSuggestion } from "./types";
 
-type StopIndexTuple = [string, string, string, string, number, number, number];
+type StopIndexTuple = [string, string, string, string, number, number, number, string?];
 
 interface StopIndexPayload {
   v: number;
@@ -24,9 +24,11 @@ interface IndexedStop {
   lon: number;
   hubWeight: number;
   typeBoost: number;
+  linesSummary: string;
 }
 
-const STORAGE_KEY = "gotransum_stops_index_v1";
+const STORAGE_KEY = "gotransum_stops_index_v2";
+const INDEX_VERSION = 2;
 const TTL_MS = 24 * 60 * 60 * 1000;
 
 let indexedStops: IndexedStop[] | null = null;
@@ -79,7 +81,7 @@ function typeBoostFor(stopType: string): number {
 function compileStops(rows: StopIndexTuple[]): IndexedStop[] {
   const out: IndexedStop[] = new Array(rows.length);
   for (let i = 0; i < rows.length; i += 1) {
-    const [id, name, mode, stopType, lat, lon, hubWeight] = rows[i];
+    const [id, name, mode, stopType, lat, lon, hubWeight, linesSummary] = rows[i];
     const normName = foldLatin(name);
     out[i] = {
       id,
@@ -92,6 +94,7 @@ function compileStops(rows: StopIndexTuple[]): IndexedStop[] {
       lon,
       hubWeight: hubWeight || 0,
       typeBoost: typeBoostFor(stopType || "brt"),
+      linesSummary: typeof linesSummary === "string" ? linesSummary : "",
     };
   }
   return out;
@@ -105,7 +108,7 @@ function readFromStorage(): StopIndexTuple[] | null {
     const parsed = JSON.parse(raw) as StoredStopIndex;
     if (
       !parsed ||
-      parsed.v !== 1 ||
+      parsed.v !== INDEX_VERSION ||
       !Array.isArray(parsed.stops) ||
       parsed.stops.length === 0 ||
       typeof parsed.savedAt !== "number"
@@ -123,7 +126,7 @@ function writeToStorage(stops: StopIndexTuple[]): void {
   if (typeof window === "undefined") return;
   try {
     const payload: StoredStopIndex = {
-      v: 1,
+      v: INDEX_VERSION,
       savedAt: Date.now(),
       stops,
     };
@@ -151,7 +154,7 @@ export function preloadStopsIndex(): Promise<boolean> {
     .then(async (resp) => {
       if (!resp.ok) return false;
       const data = (await resp.json()) as StopIndexPayload;
-      if (!data || data.v !== 1 || !Array.isArray(data.stops) || data.stops.length === 0) {
+      if (!data || data.v !== INDEX_VERSION || !Array.isArray(data.stops) || data.stops.length === 0) {
         return false;
       }
       indexedStops = compileStops(data.stops);
@@ -366,9 +369,10 @@ export function searchLocalStopsIndex(rawQuery: string, limit = 8): PlaceSuggest
     const dedupeKey = `${s.normName}|${s.mode}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
+    const baseSub = `${formatModeLabel(s.mode)} · ${stopTypeLabel(s.stopType)}`;
     out.push({
       label: s.name,
-      sublabel: `${formatModeLabel(s.mode)} · ${stopTypeLabel(s.stopType)}`,
+      sublabel: s.linesSummary ? `${baseSub} · Melayani: ${s.linesSummary}` : baseSub,
       lat: s.lat,
       lon: s.lon,
       source: "stop",

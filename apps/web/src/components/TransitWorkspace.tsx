@@ -154,9 +154,20 @@ export function TransitWorkspace() {
   const routeAbortRef = useRef<AbortController | null>(null);
   const streetAbortRef = useRef<AbortController | null>(null);
   const insightAbortRef = useRef<AbortController | null>(null);
+  const reverseAbortRef = useRef<{ origin?: AbortController; dest?: AbortController }>({});
   const skipNextRouteFetchRef = useRef(false);
   const detailOpenRef = useRef(detailOpen);
   detailOpenRef.current = detailOpen;
+  const originRef = useRef<GeoPoint | null>(origin);
+  originRef.current = origin;
+  const destRef = useRef<GeoPoint | null>(dest);
+  destRef.current = dest;
+  const originLat = origin?.lat ?? null;
+  const originLon = origin?.lon ?? null;
+  const originStopId = origin?.stop_id ?? null;
+  const destLat = dest?.lat ?? null;
+  const destLon = dest?.lon ?? null;
+  const destStopId = dest?.stop_id ?? null;
 
   const parseTimeMinutes = useCallback((hhmm: string) => {
     const [hStr, mStr] = hhmm.split(":");
@@ -191,13 +202,22 @@ export function TransitWorkspace() {
       .catch(() => {});
     preloadStopsIndex().catch(() => {});
 
-    const refreshAlerts = () => {
+    let lastAlertFetchAt = 0;
+    const refreshAlerts = (ignoreHidden = false) => {
+      if (!ignoreHidden && typeof document !== "undefined" && document.hidden) return;
+      lastAlertFetchAt = Date.now();
       fetchActiveCommunityAlerts()
         .then((res) => setCommunityAlerts(res.alerts))
         .catch(() => {});
     };
-    refreshAlerts();
-    const alertInterval = setInterval(refreshAlerts, 60_000);
+    refreshAlerts(true);
+    const alertInterval = setInterval(() => refreshAlerts(false), 120_000);
+    const onAlertsVisibility = () => {
+      if (!document.hidden && Date.now() - lastAlertFetchAt > 60_000) {
+        refreshAlerts(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onAlertsVisibility);
 
     let alreadyLoaded = fromLandingParam;
     try {
@@ -212,13 +232,17 @@ export function TransitWorkspace() {
     if (alreadyLoaded) {
       setMapReady(true);
       setMinSplashElapsed(true);
-      return () => clearInterval(alertInterval);
+      return () => {
+        clearInterval(alertInterval);
+        document.removeEventListener("visibilitychange", onAlertsVisibility);
+      };
     }
 
     const minTimer = setTimeout(() => setMinSplashElapsed(true), 350);
     const safetyTimer = setTimeout(() => setMapReady(true), 1200);
     return () => {
       clearInterval(alertInterval);
+      document.removeEventListener("visibilitychange", onAlertsVisibility);
       clearTimeout(minTimer);
       clearTimeout(safetyTimer);
     };
@@ -238,6 +262,7 @@ export function TransitWorkspace() {
   useEffect(() => {
     if (!isRealtimeClock) return;
     const syncLive = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const now = getJakartaNow();
       setLiveClock(now);
       setDayType((prevDay) => (prevDay !== now.dayType ? now.dayType : prevDay));
@@ -251,12 +276,18 @@ export function TransitWorkspace() {
       }
     };
     const id = setInterval(syncLive, 15_000);
-    return () => clearInterval(id);
+    document.addEventListener("visibilitychange", syncLive);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", syncLive);
+    };
   }, [isRealtimeClock, parseTimeMinutes]);
 
   useEffect(() => {
     if (!clockSynced) return;
-    if (!origin || !dest) {
+    const curOrigin = originRef.current;
+    const curDest = destRef.current;
+    if (!curOrigin || !curDest) {
       routeAbortRef.current?.abort();
       setRouteResp(null);
       setRouteError(null);
@@ -271,8 +302,8 @@ export function TransitWorkspace() {
 
     routeAbortRef.current?.abort();
     const routeCacheKey = buildRouteClientCacheKey({
-      origin,
-      dest,
+      origin: curOrigin,
+      dest: curDest,
       departTime,
       dayType,
       excludeMikrotrans,
@@ -295,8 +326,8 @@ export function TransitWorkspace() {
 
     fetchRoutes(
       {
-        origin,
-        dest,
+        origin: curOrigin,
+        dest: curDest,
         depart_time: departTime,
         day_type: dayType,
         period: "auto",
@@ -321,7 +352,7 @@ export function TransitWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
-  }, [clockSynced, origin, dest, departTime, dayType, excludeMikrotrans]);
+  }, [clockSynced, originLat, originLon, originStopId, destLat, destLon, destStopId, departTime, dayType, excludeMikrotrans]);
 
   useEffect(() => {
     insightAbortRef.current?.abort();
@@ -502,7 +533,9 @@ export function TransitWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (!activeRoute || !origin || !dest) {
+    const curOrigin = originRef.current;
+    const curDest = destRef.current;
+    if (!activeRoute || !curOrigin || !curDest) {
       setStreetSegments({});
       setStreetLoading(false);
       return;
@@ -511,22 +544,22 @@ export function TransitWorkspace() {
     if (activeRoute.direct_walk_only) {
       jobs.push({
         slot: "direct-walk",
-        from: { lat: origin.lat, lon: origin.lon },
-        to: { lat: dest.lat, lon: dest.lon },
+        from: { lat: curOrigin.lat, lon: curOrigin.lon },
+        to: { lat: curDest.lat, lon: curDest.lon },
         profile: "walk",
       });
     } else if (activeRoute.direct_ojol_only) {
       jobs.push({
         slot: "direct-ojol",
-        from: { lat: origin.lat, lon: origin.lon },
-        to: { lat: dest.lat, lon: dest.lon },
+        from: { lat: curOrigin.lat, lon: curOrigin.lon },
+        to: { lat: curDest.lat, lon: curDest.lon },
         profile: "ojol",
       });
     } else {
       if (activeRoute.first_mile && activeRoute.first_mile.mode !== "none") {
         jobs.push({
           slot: "first-mile",
-          from: { lat: origin.lat, lon: origin.lon },
+          from: { lat: curOrigin.lat, lon: curOrigin.lon },
           to: {
             lat: activeRoute.first_mile.stop.lat,
             lon: activeRoute.first_mile.stop.lon,
@@ -558,13 +591,13 @@ export function TransitWorkspace() {
             lat: activeRoute.last_mile.stop.lat,
             lon: activeRoute.last_mile.stop.lon,
           },
-          to: { lat: dest.lat, lon: dest.lon },
+          to: { lat: curDest.lat, lon: curDest.lon },
           profile: activeRoute.last_mile.mode === "ojol" ? "ojol" : "walk",
         });
       }
     }
     runStreetJobs(jobs);
-  }, [activeRoute, origin, dest, runStreetJobs]);
+  }, [activeRoute, originLat, originLon, destLat, destLon, runStreetJobs]);
 
   const setPointWithReverse = useCallback(
     (which: "origin" | "dest", lat: number, lon: number): boolean => {
@@ -591,13 +624,19 @@ export function TransitWorkspace() {
       setSelectedRouteIdx(0);
       setDetailOpen(false);
 
-      fetchReverse(lat, lon)
+      reverseAbortRef.current[which]?.abort();
+      const revController = new AbortController();
+      reverseAbortRef.current[which] = revController;
+
+      fetchReverse(lat, lon, revController.signal)
         .then((res) => {
+          if (revController.signal.aborted) return;
           setter((prev) =>
             prev && prev.lat === lat && prev.lon === lon ? { ...prev, label: res.label } : prev
           );
         })
         .catch((err) => {
+          if (revController.signal.aborted) return;
           const msg = err instanceof Error ? err.message : "";
           if (msg.includes("luar jangkauan") || msg.includes("Batas")) {
             setter((prev) =>

@@ -65,6 +65,134 @@ pub struct CompactEdge {
     pub mode_code: u8,
 }
 
+pub fn compact_line_code(line: &Line) -> String {
+    if line.mode == "tj" || line.mode == "tj_non_brt" || line.mode == "mikrotrans" {
+        if line.id == "TJ_12_FULL" {
+            return "12 Penuh".to_string();
+        }
+        return line.id.strip_prefix("TJ_").unwrap_or(&line.id).to_string();
+    }
+    if line.mode == "krl" {
+        return match line.id.as_str() {
+            "KRL_B" => "Bogor",
+            "KRL_BN" => "Nambo",
+            "KRL_C" => "Cikarang",
+            "KRL_R" => "Rangkas",
+            "KRL_T" => "Tangerang",
+            "KRL_TP" => "Priok",
+            _ => "KRL",
+        }
+        .to_string();
+    }
+    if line.mode == "mrt" {
+        return "MRT NS".to_string();
+    }
+    if line.mode == "lrt_jakarta" {
+        return "LRT JKT".to_string();
+    }
+    if line.mode == "lrt_jabodebek" {
+        return match line.id.as_str() {
+            "LRTJB_CB" => "Cibubur",
+            "LRTJB_BK" => "Bekasi",
+            _ => "LRT JB",
+        }
+        .to_string();
+    }
+    line.name.clone()
+}
+
+pub fn natural_code_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let mut ia = 0usize;
+    let mut ib = 0usize;
+    let ba = a.as_bytes();
+    let bb = b.as_bytes();
+    while ia < ba.len() && ib < bb.len() {
+        let da = ba[ia].is_ascii_digit();
+        let db = bb[ib].is_ascii_digit();
+        if da && db {
+            let mut ja = ia;
+            while ja < ba.len() && ba[ja].is_ascii_digit() {
+                ja += 1;
+            }
+            let mut jb = ib;
+            while jb < bb.len() && bb[jb].is_ascii_digit() {
+                jb += 1;
+            }
+            let na = a[ia..ja].parse::<u64>().unwrap_or(0);
+            let nb = b[ib..jb].parse::<u64>().unwrap_or(0);
+            if na != nb {
+                return na.cmp(&nb);
+            }
+            ia = ja;
+            ib = jb;
+            continue;
+        }
+        let ca = ba[ia].to_ascii_lowercase();
+        let cb = bb[ib].to_ascii_lowercase();
+        if ca != cb {
+            return ca.cmp(&cb);
+        }
+        ia += 1;
+        ib += 1;
+    }
+    ba.len().cmp(&bb.len())
+}
+
+fn collect_serving_lines<'a>(
+    stop_id: &str,
+    stop_lines: &[String],
+    stop_to_line_dirs: &HashMap<String, HashSet<String>>,
+    lines: &'a [Line],
+    line_by_id: &HashMap<String, usize>,
+) -> Vec<&'a Line> {
+    let mut unique_ids: HashSet<&str> = HashSet::new();
+    if let Some(ld_set) = stop_to_line_dirs.get(stop_id) {
+        for ld in ld_set {
+            let lid = ld.split('|').next().unwrap_or(ld.as_str());
+            if !lid.is_empty() {
+                unique_ids.insert(lid);
+            }
+        }
+    }
+    if unique_ids.is_empty() {
+        for lid in stop_lines {
+            if !lid.is_empty() {
+                unique_ids.insert(lid.as_str());
+            }
+        }
+    }
+    let mut out: Vec<&'a Line> = unique_ids
+        .into_iter()
+        .filter_map(|lid| line_by_id.get(lid).map(|&idx| &lines[idx]))
+        .collect();
+    out.sort_by(|l, r| {
+        mode_to_code(&l.mode)
+            .cmp(&mode_to_code(&r.mode))
+            .then_with(|| natural_code_cmp(&compact_line_code(l), &compact_line_code(r)))
+    });
+    out
+}
+
+fn format_serving_codes_summary(serving: &[&Line], max_codes: usize) -> String {
+    let mut codes: Vec<String> = Vec::with_capacity(serving.len());
+    let mut seen: HashSet<String> = HashSet::new();
+    for line in serving {
+        let code = compact_line_code(line);
+        if !code.is_empty() && seen.insert(code.to_ascii_lowercase()) {
+            codes.push(code);
+        }
+    }
+    if codes.is_empty() {
+        return String::new();
+    }
+    if codes.len() <= max_codes {
+        return codes.join(", ");
+    }
+    let head = codes[..max_codes].join(", ");
+    let extra = codes.len() - max_codes;
+    format!("{head} +{extra}")
+}
+
 pub fn mode_to_code(mode: &str) -> u8 {
     match mode {
         "krl" => 0,
@@ -255,7 +383,12 @@ impl TransitIndex {
             &pois,
         );
 
-        let stops_index = build_stops_index_cache(&graph_file.stops, &stop_to_line_dirs);
+        let stops_index = build_stops_index_cache(
+            &graph_file.stops,
+            &stop_to_line_dirs,
+            &graph_file.lines,
+            &line_by_id,
+        );
 
         let stop_norm_names: Vec<String> = graph_file
             .stops
@@ -298,11 +431,32 @@ impl TransitIndex {
     pub fn get_line(&self, line_id: &str) -> Option<&Line> {
         self.line_by_id.get(line_id).map(|&idx| &self.lines[idx])
     }
+
+    pub fn serving_lines_for_stop(&self, stop_id: &str) -> Vec<&Line> {
+        let stop_lines = self
+            .get_stop(stop_id)
+            .map(|s| s.lines.as_slice())
+            .unwrap_or(&[]);
+        collect_serving_lines(
+            stop_id,
+            stop_lines,
+            &self.stop_to_line_dirs,
+            &self.lines,
+            &self.line_by_id,
+        )
+    }
+
+    pub fn serving_codes_summary(&self, stop_id: &str, max_codes: usize) -> String {
+        let serving = self.serving_lines_for_stop(stop_id);
+        format_serving_codes_summary(&serving, max_codes)
+    }
 }
 
 fn build_stops_index_cache(
     stops: &[Stop],
     stop_to_line_dirs: &HashMap<String, HashSet<String>>,
+    lines: &[Line],
+    line_by_id: &HashMap<String, usize>,
 ) -> PrecompressedLayer {
     let rows: Vec<serde_json::Value> = stops
         .iter()
@@ -314,11 +468,14 @@ fn build_stops_index_cache(
                 .get(&s.id)
                 .map(|set| set.len().min(8))
                 .unwrap_or(0);
-            json!([s.id, s.name, s.mode, stop_type, lat, lon, hub_weight])
+            let serving =
+                collect_serving_lines(&s.id, &s.lines, stop_to_line_dirs, lines, line_by_id);
+            let lines_summary = format_serving_codes_summary(&serving, 6);
+            json!([s.id, s.name, s.mode, stop_type, lat, lon, hub_weight, lines_summary])
         })
         .collect();
     let payload = json!({
-        "v": 1,
+        "v": 2,
         "stops": rows,
     })
     .to_string();

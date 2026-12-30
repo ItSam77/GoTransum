@@ -14,6 +14,11 @@ import {
 } from "lucide-react";
 import { fetchGeocode, fetchRoutes } from "@/lib/api";
 import {
+  buildRouteClientCacheKey,
+  readRouteClientCache,
+  writeRouteClientCache,
+} from "@/lib/route-cache";
+import {
   isStopsIndexReady,
   preloadStopsIndex,
   searchLocalStopsIndex,
@@ -343,6 +348,22 @@ export function FareCalculator() {
   useEffect(() => {
     const controller = new AbortController();
     const now = getJakartaNow();
+    const cacheKey = buildRouteClientCacheKey({
+      origin,
+      dest,
+      departTime: now.time,
+      dayType: now.dayType,
+      excludeMikrotrans: false,
+      maxRoutes: 3,
+    });
+    const cached = readRouteClientCache(cacheKey);
+    if (cached) {
+      setResp(cached);
+      setSelectedIdx(0);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -361,6 +382,7 @@ export function FareCalculator() {
     )
       .then((data) => {
         if (controller.signal.aborted) return;
+        writeRouteClientCache(cacheKey, data);
         setResp(data);
         setSelectedIdx(0);
       })

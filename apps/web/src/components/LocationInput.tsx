@@ -261,8 +261,17 @@ export function LocationInput({
       }
     }
 
-    if (!forceRemote && localHits >= 3) {
+    if (!forceRemote && (localHits >= 3 || q.length < 3)) {
       setLoadingRemote(false);
+      return;
+    }
+
+    const fullCacheKey = `full|${qKey}`;
+    const cachedFull = !forceRemote ? readLocalCache(fullCacheKey) : undefined;
+    if (cachedFull && cachedFull.length > 0) {
+      setSuggestions(cachedFull);
+      setLoadingRemote(false);
+      setSearchedQuery(q);
       return;
     }
 
@@ -270,6 +279,9 @@ export function LocationInput({
     try {
       const fullRes = await fetchGeocode(q, "full", controller.signal);
       if (controller.signal.aborted) return;
+      if (!fullRes.offline_fallback) {
+        writeLocalCache(fullCacheKey, fullRes.results);
+      }
       setSuggestions(fullRes.results);
       setOfflineFallback(fullRes.offline_fallback);
       setSearchedQuery(q);
@@ -321,7 +333,7 @@ export function LocationInput({
     }
     debounceRef.current = setTimeout(() => {
       runSearch(val);
-    }, stopIntent ? 75 : 120);
+    }, stopIntent ? 75 : 300);
   };
 
   const handlePickSuggestion = (item: PlaceSuggestion) => {
