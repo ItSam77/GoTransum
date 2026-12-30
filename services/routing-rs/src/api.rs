@@ -466,6 +466,96 @@ async fn get_stop_detail(
 }
 
 #[derive(Deserialize)]
+struct LineDetailQuery {
+    id: Option<String>,
+}
+
+async fn get_line_detail(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<LineDetailQuery>,
+) -> Response {
+    let raw_id = q.id.unwrap_or_default();
+    let line_id = raw_id.trim();
+    if line_id.is_empty() || line_id.chars().count() > 64 {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Rute atau koridor tidak ditemukan." })),
+        )
+            .into_response();
+    }
+    let Some(line) = state.index.get_line(line_id) else {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Rute atau koridor tidak ditemukan." })),
+        )
+            .into_response();
+    };
+
+    let mut paths: Vec<Vec<[f64; 2]>> = Vec::with_capacity(2);
+    for dir in ["0", "1"] {
+        let ld_key = format!("{}|{}", line.id, dir);
+        if let Some(shape) = state.index.shapes_map.get(&ld_key).filter(|s| s.len() >= 2) {
+            paths.push(shape.iter().map(|pt| [pt[1], pt[0]]).collect());
+        } else if let Some(chain) = state.index.line_dir_chain.get(&ld_key) {
+            let fallback_pts: Vec<[f64; 2]> = chain
+                .iter()
+                .filter_map(|sid| state.index.get_stop(sid).map(|s| [s.lon, s.lat]))
+                .collect();
+            if fallback_pts.len() >= 2 {
+                paths.push(fallback_pts);
+            }
+        }
+    }
+
+    let mut seen_stops: HashSet<&str> = HashSet::new();
+    let mut stops: Vec<serde_json::Value> = Vec::new();
+    for dir in ["0", "1"] {
+        let ld_key = format!("{}|{}", line.id, dir);
+        if let Some(chain) = state.index.line_dir_chain.get(&ld_key) {
+            for sid in chain {
+                if !seen_stops.insert(sid.as_str()) {
+                    continue;
+                }
+                if let Some(s) = state.index.get_stop(sid) {
+                    stops.push(json!({
+                        "id": s.id,
+                        "name": s.name,
+                        "mode": s.mode,
+                        "stop_type": s.stop_type.as_deref().unwrap_or("brt"),
+                        "lat": s.lat,
+                        "lon": s.lon,
+                    }));
+                }
+            }
+        }
+    }
+
+    let body = json!({
+        "id": line.id,
+        "code": compact_line_code(line),
+        "name": line.name,
+        "mode": line.mode,
+        "service_type": line.service_type,
+        "color": line.color,
+        "text_color": line.text_color.as_deref().unwrap_or("#FFFFFF"),
+        "is_24h": line.is_24h.unwrap_or(false),
+        "operating_hours": format_line_operating_hours(line),
+        "paths": paths,
+        "stops": stops,
+    });
+
+    (
+        StatusCode::OK,
+        [(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=86400"),
+        )],
+        Json(body),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
 struct GeocodeQuery {
     q: Option<String>,
     mode: Option<String>,
@@ -1335,6 +1425,7 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .route("/api/network", get(get_network))
         .route("/api/stops-index", get(get_stops_index))
         .route("/api/stop", get(get_stop_detail))
+        .route("/api/line", get(get_line_detail))
         .route("/api/reports/active", get(get_active_reports))
         .merge(geocode_routes)
         .merge(route_routes)

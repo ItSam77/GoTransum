@@ -182,7 +182,8 @@ self.addEventListener("fetch", (event) => {
     pathname === "/api/meta" ||
     pathname === "/api/network" ||
     pathname === "/api/stops-index" ||
-    pathname === "/api/stop"
+    pathname === "/api/stop" ||
+    pathname === "/api/line"
   ) {
     event.respondWith(staleWhileRevalidate(request, API_CACHE));
     return;

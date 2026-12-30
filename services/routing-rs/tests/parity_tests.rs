@@ -878,6 +878,40 @@ async fn test_curated_skybridge_and_http_endpoints() {
         .unwrap();
     assert_eq!(resp_stop_404.status(), StatusCode::NOT_FOUND);
 
+    let resp_line_ok = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/line?id=TJ_1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_line_ok.status(), StatusCode::OK);
+    let line_bytes = axum::body::to_bytes(resp_line_ok.into_body(), 2 * 1024 * 1024).await.unwrap();
+    let line_val: serde_json::Value = serde_json::from_slice(&line_bytes).unwrap();
+    assert_eq!(line_val["code"], "1");
+    assert!(
+        line_val["paths"]
+            .as_array()
+            .is_some_and(|arr| !arr.is_empty()
+                && arr.iter().all(|p| p.as_array().map(|pts| pts.len()).unwrap_or(0) >= 2))
+    );
+    assert!(line_val["stops"].as_array().map(|a| a.len()).unwrap_or(0) >= 10);
+
+    let resp_line_404 = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/line?id=tidak_ada")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_line_404.status(), StatusCode::NOT_FOUND);
+
     // 5. /api/network?layer=rail
     let resp = app
         .oneshot(

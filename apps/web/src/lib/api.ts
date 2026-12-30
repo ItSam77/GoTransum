@@ -8,6 +8,7 @@ import type {
   ExplainRouteResponse,
   GeocodeResponse,
   GeoPoint,
+  LineDetailResponse,
   MetaResponse,
   RecommendResponse,
   RouteResponse,
@@ -260,6 +261,41 @@ export async function fetchStopDetail(
         STOP_DETAIL_INFLIGHT.delete(stopId);
       });
     STOP_DETAIL_INFLIGHT.set(stopId, inflight);
+  }
+  return raceWithSignal(inflight, signal);
+}
+
+const LINE_DETAIL_CACHE = new Map<string, LineDetailResponse>();
+const LINE_DETAIL_INFLIGHT = new Map<string, Promise<LineDetailResponse>>();
+const MAX_LINE_DETAIL_CACHE = 80;
+
+export async function fetchLineDetail(
+  lineId: string,
+  signal?: AbortSignal
+): Promise<LineDetailResponse> {
+  const cached = LINE_DETAIL_CACHE.get(lineId);
+  if (cached) {
+    LINE_DETAIL_CACHE.delete(lineId);
+    LINE_DETAIL_CACHE.set(lineId, cached);
+    return cached;
+  }
+  let inflight = LINE_DETAIL_INFLIGHT.get(lineId);
+  if (!inflight) {
+    inflight = jsonFetch<LineDetailResponse>(
+      `/api/line?id=${encodeURIComponent(lineId)}`
+    )
+      .then((data) => {
+        if (LINE_DETAIL_CACHE.size >= MAX_LINE_DETAIL_CACHE) {
+          const oldest = LINE_DETAIL_CACHE.keys().next().value;
+          if (oldest !== undefined) LINE_DETAIL_CACHE.delete(oldest);
+        }
+        LINE_DETAIL_CACHE.set(lineId, data);
+        return data;
+      })
+      .finally(() => {
+        LINE_DETAIL_INFLIGHT.delete(lineId);
+      });
+    LINE_DETAIL_INFLIGHT.set(lineId, inflight);
   }
   return raceWithSignal(inflight, signal);
 }

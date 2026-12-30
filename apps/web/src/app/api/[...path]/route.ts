@@ -10,6 +10,7 @@ const ALLOWED_GET_PATHS = new Set([
   "network",
   "stops-index",
   "stop",
+  "line",
   "geocode",
   "reverse",
   "reports/active",

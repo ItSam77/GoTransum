@@ -227,6 +227,29 @@ export interface StopDetailResponse {
   connections: StopCuratedConnection[];
 }
 
+export interface LinePreviewStop {
+  id: string;
+  name: string;
+  mode: string;
+  stop_type: string;
+  lat: number;
+  lon: number;
+}
+
+export interface LineDetailResponse {
+  id: string;
+  code: string;
+  name: string;
+  mode: string;
+  service_type?: string | null;
+  color: string;
+  text_color: string;
+  is_24h: boolean;
+  operating_hours?: string | null;
+  paths: [number, number][][];
+  stops: LinePreviewStop[];
+}
+
 export interface MetaResponse {
   stops_count: number;
   lines_count: number;

@@ -4,7 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { ChevronDown, ChevronUp, Layers, RefreshCw, X } from "lucide-react";
-import { fetchBanjirkuWaterLevels, fetchNetworkLayer, fetchStopDetail } from "@/lib/api";
+import {
+  fetchBanjirkuWaterLevels,
+  fetchLineDetail,
+  fetchNetworkLayer,
+  fetchStopDetail,
+} from "@/lib/api";
 import {
   formatBanjirkuTrend,
   formatBanjirkuWib,
@@ -21,6 +26,7 @@ import type {
   BanjirkuWaterLevelProperties,
   BanjirkuWaterLevelsGeoJson,
   GeoPoint,
+  LineDetailResponse,
   MapFocusSegment,
   RouteOption,
   StopCuratedConnection,
@@ -237,6 +243,9 @@ export default function TransitMap({
   const [basemapError, setBasemapError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [isPickDragging, setIsPickDragging] = useState(false);
+  const [previewLine, setPreviewLine] = useState<LineDetailResponse | null>(null);
+  const [previewLineLoading, setPreviewLineLoading] = useState(false);
+  const [previewAnchorStopId, setPreviewAnchorStopId] = useState<string | null>(null);
 
   const layerCacheRef = useRef<Record<string, GeoJSON.FeatureCollection>>({});
   const waterLevelsCacheRef = useRef<{
@@ -245,9 +254,48 @@ export default function TransitMap({
   } | null>(null);
   const waterPopupRef = useRef<maplibregl.Popup | null>(null);
   const stopDetailAbortRef = useRef<AbortController | null>(null);
+  const linePreviewAbortRef = useRef<AbortController | null>(null);
   const abMarkersRef = useRef<{ origin?: maplibregl.Marker; dest?: maplibregl.Marker }>({});
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const mapReadySignaledRef = useRef(false);
+
+  const clearLinePreview = () => {
+    linePreviewAbortRef.current?.abort();
+    linePreviewAbortRef.current = null;
+    setPreviewLine(null);
+    setPreviewAnchorStopId(null);
+    setPreviewLineLoading(false);
+  };
+
+  const selectLinePreview = (lineId: string, anchorStopId?: string) => {
+    linePreviewAbortRef.current?.abort();
+    const controller = new AbortController();
+    linePreviewAbortRef.current = controller;
+    popupRef.current?.remove();
+    setPreviewLineLoading(true);
+    fetchLineDetail(lineId, controller.signal)
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+        setPreviewAnchorStopId(anchorStopId ?? null);
+        setPreviewLine(detail);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPreviewLine(null);
+          setPreviewAnchorStopId(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setPreviewLineLoading(false);
+        }
+      });
+  };
+
+  const selectLinePreviewRef = useRef(selectLinePreview);
+  selectLinePreviewRef.current = selectLinePreview;
+  const clearLinePreviewRef = useRef(clearLinePreview);
+  clearLinePreviewRef.current = clearLinePreview;
 
   const onMapPickRef = useRef(onMapPick);
   onMapPickRef.current = onMapPick;
@@ -358,6 +406,7 @@ export default function TransitMap({
     return () => {
       cancelled = true;
       stopDetailAbortRef.current?.abort();
+      linePreviewAbortRef.current?.abort();
       prevBasemapRef.current = null;
       if (mapRef.current) {
         mapRef.current.remove();
@@ -493,6 +542,8 @@ export default function TransitMap({
     ensureSource("jtg-net-non-brt");
     ensureSource("jtg-net-mikrotrans");
     ensureSource("jtg-net-stops");
+    ensureSource("jtg-line-preview-path");
+    ensureSource("jtg-line-preview-stops");
     ensureSource("banjirku-tma");
     ensureSource("jtg-route-transit");
     ensureSource("jtg-route-street");
@@ -555,6 +606,196 @@ export default function TransitMap({
       });
     }
 
+    const openStopPopup = (
+      props: Record<string, string>,
+      coords: [number, number]
+    ) => {
+      const wrap = document.createElement("div");
+      wrap.className = "space-y-1.5 w-[256px] max-w-[78vw] text-slate-800";
+
+      const title = document.createElement("strong");
+      title.className = "block text-[13px] font-bold text-slate-900 leading-snug";
+      title.textContent = props.name;
+
+      const sub = document.createElement("div");
+      sub.className = "text-[11px] text-slate-600";
+      const typeLabel =
+        props.stop_type === "rail"
+          ? "Stasiun Rel"
+          : props.stop_type === "mikrotrans"
+          ? "Pemberhentian JakLingko"
+          : props.stop_type === "non_brt"
+          ? "Bus Stop Non-BRT"
+          : "Halte BRT";
+      sub.textContent = `${formatModeLabel(props.mode)} · ${typeLabel}`;
+
+      const detailBox = document.createElement("div");
+      detailBox.className = "text-[11px] text-slate-500 pt-1.5 border-t border-slate-200";
+      detailBox.textContent = "Memuat rute layanan...";
+
+      const btnRow = document.createElement("div");
+      btnRow.className = "flex gap-1.5 pt-1";
+      const btnA = document.createElement("button");
+      btnA.type = "button";
+      btnA.textContent = "Asal (A)";
+      btnA.className =
+        "flex-1 px-2.5 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold cursor-pointer transition-colors";
+      btnA.onclick = () => {
+        onStopPointRef.current("origin", {
+          label: `${props.name} (${formatModeLabel(props.mode)})`,
+          lat: coords[1],
+          lon: coords[0],
+          stop_id: props.id,
+        });
+        popupRef.current?.remove();
+      };
+
+      const btnB = document.createElement("button");
+      btnB.type = "button";
+      btnB.textContent = "Tujuan (B)";
+      btnB.className =
+        "flex-1 px-2.5 py-1.5 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white text-xs font-bold cursor-pointer transition-colors";
+      btnB.onclick = () => {
+        onStopPointRef.current("dest", {
+          label: `${props.name} (${formatModeLabel(props.mode)})`,
+          lat: coords[1],
+          lon: coords[0],
+          stop_id: props.id,
+        });
+        popupRef.current?.remove();
+      };
+
+      btnRow.append(btnA, btnB);
+      wrap.append(title, sub, detailBox, btnRow);
+
+      popupRef.current?.remove();
+      waterPopupRef.current?.remove();
+      popupRef.current = new maplibregl.Popup({ offset: 10, maxWidth: "300px" })
+        .setLngLat(coords)
+        .setDOMContent(wrap)
+        .addTo(map);
+
+      stopDetailAbortRef.current?.abort();
+      const controller = new AbortController();
+      stopDetailAbortRef.current = controller;
+
+      const formatConnType = (conn: StopCuratedConnection): string => {
+        if (conn.connector_type === "paid_jpo" && !conn.tap_out_required) {
+          return "JPO BRT · Tanpa tap ulang";
+        }
+        if (conn.connector_type === "skybridge") {
+          return "Skybridge · Tap out & tap in";
+        }
+        if (conn.connector_type === "tunnel") {
+          return "Terowongan · Tap out & tap in";
+        }
+        if (conn.connector_type === "underground") {
+          return "Akses Bawah Tanah · Tap out & tap in";
+        }
+        if (conn.connector_type === "jpo") {
+          return "JPO · Tap out & tap in";
+        }
+        return conn.tap_out_required ? "Terhubung · Tap out & tap in" : "Terhubung";
+      };
+
+      fetchStopDetail(props.id, controller.signal)
+        .then((detail) => {
+          if (controller.signal.aborted) return;
+          detailBox.replaceChildren();
+
+          if (detail.lines.length > 0) {
+            const heading = document.createElement("div");
+            heading.className = "text-[11px] font-bold text-slate-700 mb-1.5";
+            heading.textContent = `Melayani ${detail.lines.length} rute · klik untuk lihat jalur:`;
+            detailBox.appendChild(heading);
+
+            const list = document.createElement("div");
+            list.className = "max-h-40 overflow-y-auto space-y-1 pr-0.5";
+            for (const line of detail.lines) {
+              const rowBtn = document.createElement("button");
+              rowBtn.type = "button";
+              rowBtn.className =
+                "w-full text-left flex items-center justify-between gap-2 px-1.5 py-1 rounded-lg border border-transparent hover:bg-sky-50 hover:border-sky-200 transition-colors cursor-pointer";
+              rowBtn.onclick = () => {
+                selectLinePreviewRef.current(line.id, props.id);
+              };
+
+              const left = document.createElement("div");
+              left.className = "flex items-start gap-1.5 min-w-0";
+
+              const badge = document.createElement("span");
+              const bg = line.color || "#0284c7";
+              badge.style.backgroundColor = bg;
+              badge.style.color = isLightHexColor(bg) ? "#0f172a" : "#ffffff";
+              badge.className =
+                "inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 min-w-[32px] leading-tight border border-black/10";
+              badge.textContent = line.code;
+
+              const meta = document.createElement("div");
+              meta.className = "min-w-0 leading-tight";
+              const trayek = line.name.includes(":")
+                ? line.name.split(":").slice(1).join(":").trim()
+                : line.name;
+              const nameEl = document.createElement("div");
+              nameEl.className = "text-[11px] font-semibold text-slate-800 break-words";
+              nameEl.textContent = trayek || line.name;
+              meta.appendChild(nameEl);
+
+              const hrs = line.is_24h ? "24 Jam" : line.operating_hours;
+              if (hrs) {
+                const hrsEl = document.createElement("div");
+                hrsEl.className = "text-[10px] text-slate-500 tabular-nums";
+                hrsEl.textContent = hrs;
+                meta.appendChild(hrsEl);
+              }
+
+              left.append(badge, meta);
+
+              const hint = document.createElement("span");
+              hint.className = "text-[10px] font-bold text-sky-700 shrink-0 whitespace-nowrap";
+              hint.textContent = "Lihat ›";
+
+              rowBtn.append(left, hint);
+              list.appendChild(rowBtn);
+            }
+            detailBox.appendChild(list);
+          } else {
+            const empty = document.createElement("div");
+            empty.className = "text-[11px] text-slate-500";
+            empty.textContent = "Info rute tidak tersedia.";
+            detailBox.appendChild(empty);
+          }
+
+          if (detail.connections.length > 0) {
+            const connSection = document.createElement("div");
+            connSection.className = "pt-1.5 mt-1.5 border-t border-slate-200 space-y-1";
+            const connHeading = document.createElement("div");
+            connHeading.className = "text-[11px] font-bold text-slate-700";
+            connHeading.textContent = "Terhubung langsung:";
+            connSection.appendChild(connHeading);
+
+            for (const conn of detail.connections) {
+              const connRow = document.createElement("div");
+              connRow.className = "text-[10px] leading-snug text-slate-700";
+              const namePart = document.createElement("span");
+              namePart.className = "font-semibold text-slate-900";
+              namePart.textContent = `${conn.to_name} (${formatModeLabel(conn.to_mode)})`;
+              const metaPart = document.createElement("span");
+              metaPart.className = "text-slate-600";
+              metaPart.textContent = ` · ${formatConnType(conn)} · ${conn.distance_m} m`;
+              connRow.append(namePart, metaPart);
+              connSection.appendChild(connRow);
+            }
+            detailBox.appendChild(connSection);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            detailBox.remove();
+          }
+        });
+    };
+
     if (!map.getLayer("jtg-net-stops-circle")) {
       map.addLayer({
         id: "jtg-net-stops-circle",
@@ -574,179 +815,10 @@ export default function TransitMap({
         if (pickModeRef.current) return;
         const feat = e.features?.[0];
         if (!feat || feat.geometry.type !== "Point") return;
-        const props = feat.properties as Record<string, string>;
-        const coords = feat.geometry.coordinates as [number, number];
-
-        const wrap = document.createElement("div");
-        wrap.className = "space-y-1.5 max-w-[270px] text-slate-800";
-
-        const title = document.createElement("strong");
-        title.className = "block text-[13px] font-bold text-slate-900 leading-snug";
-        title.textContent = props.name;
-
-        const sub = document.createElement("div");
-        sub.className = "text-[11px] text-slate-600";
-        const typeLabel =
-          props.stop_type === "rail"
-            ? "Stasiun Rel"
-            : props.stop_type === "mikrotrans"
-            ? "Pemberhentian JakLingko"
-            : props.stop_type === "non_brt"
-            ? "Bus Stop Non-BRT"
-            : "Halte BRT";
-        sub.textContent = `${formatModeLabel(props.mode)} · ${typeLabel}`;
-
-        const detailBox = document.createElement("div");
-        detailBox.className = "text-[11px] text-slate-500 pt-1 border-t border-slate-200";
-        detailBox.textContent = "Memuat rute layanan...";
-
-        const btnRow = document.createElement("div");
-        btnRow.className = "flex gap-1.5 pt-1";
-        const btnA = document.createElement("button");
-        btnA.type = "button";
-        btnA.textContent = "Asal (A)";
-        btnA.className =
-          "px-2.5 py-1 rounded bg-[#0284c7] text-white text-xs font-bold cursor-pointer";
-        btnA.onclick = () => {
-          onStopPointRef.current("origin", {
-            label: `${props.name} (${formatModeLabel(props.mode)})`,
-            lat: coords[1],
-            lon: coords[0],
-            stop_id: props.id,
-          });
-          popupRef.current?.remove();
-        };
-
-        const btnB = document.createElement("button");
-        btnB.type = "button";
-        btnB.textContent = "Tujuan (B)";
-        btnB.className =
-          "px-2.5 py-1 rounded bg-[#e11d48] text-white text-xs font-bold cursor-pointer";
-        btnB.onclick = () => {
-          onStopPointRef.current("dest", {
-            label: `${props.name} (${formatModeLabel(props.mode)})`,
-            lat: coords[1],
-            lon: coords[0],
-            stop_id: props.id,
-          });
-          popupRef.current?.remove();
-        };
-
-        btnRow.append(btnA, btnB);
-        wrap.append(title, sub, detailBox, btnRow);
-
-        popupRef.current?.remove();
-        waterPopupRef.current?.remove();
-        popupRef.current = new maplibregl.Popup({ offset: 10 })
-          .setLngLat(coords)
-          .setDOMContent(wrap)
-          .addTo(map);
-
-        stopDetailAbortRef.current?.abort();
-        const controller = new AbortController();
-        stopDetailAbortRef.current = controller;
-
-        const formatConnType = (conn: StopCuratedConnection): string => {
-          if (conn.connector_type === "paid_jpo" && !conn.tap_out_required) {
-            return "JPO BRT · Tanpa tap ulang";
-          }
-          if (conn.connector_type === "skybridge") {
-            return "Skybridge · Tap out & tap in";
-          }
-          if (conn.connector_type === "tunnel") {
-            return "Terowongan · Tap out & tap in";
-          }
-          if (conn.connector_type === "underground") {
-            return "Akses Bawah Tanah · Tap out & tap in";
-          }
-          if (conn.connector_type === "jpo") {
-            return "JPO · Tap out & tap in";
-          }
-          return conn.tap_out_required ? "Terhubung · Tap out & tap in" : "Terhubung";
-        };
-
-        fetchStopDetail(props.id, controller.signal)
-          .then((detail) => {
-            if (controller.signal.aborted) return;
-            detailBox.replaceChildren();
-
-            if (detail.lines.length > 0) {
-              const heading = document.createElement("div");
-              heading.className = "text-[11px] font-bold text-slate-700 mb-1";
-              heading.textContent = `Melayani ${detail.lines.length} rute:`;
-              detailBox.appendChild(heading);
-
-              const list = document.createElement("div");
-              list.className = "max-h-36 overflow-y-auto space-y-1 pr-0.5";
-              for (const line of detail.lines) {
-                const row = document.createElement("div");
-                row.className = "flex items-start gap-1.5";
-
-                const badge = document.createElement("span");
-                const bg = line.color || "#0284c7";
-                badge.style.backgroundColor = bg;
-                badge.style.color = isLightHexColor(bg) ? "#0f172a" : "#ffffff";
-                badge.className =
-                  "inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 min-w-[30px] leading-tight";
-                badge.textContent = line.code;
-
-                const meta = document.createElement("div");
-                meta.className = "min-w-0 leading-tight";
-                const trayek = line.name.includes(":")
-                  ? line.name.split(":").slice(1).join(":").trim()
-                  : line.name;
-                const nameEl = document.createElement("div");
-                nameEl.className = "text-[11px] font-medium text-slate-800 break-words";
-                nameEl.textContent = trayek || line.name;
-                meta.appendChild(nameEl);
-
-                const hrs = line.is_24h ? "24 Jam" : line.operating_hours;
-                if (hrs) {
-                  const hrsEl = document.createElement("div");
-                  hrsEl.className = "text-[10px] text-slate-500 tabular-nums";
-                  hrsEl.textContent = hrs;
-                  meta.appendChild(hrsEl);
-                }
-
-                row.append(badge, meta);
-                list.appendChild(row);
-              }
-              detailBox.appendChild(list);
-            } else {
-              const empty = document.createElement("div");
-              empty.className = "text-[11px] text-slate-500";
-              empty.textContent = "Info rute tidak tersedia.";
-              detailBox.appendChild(empty);
-            }
-
-            if (detail.connections.length > 0) {
-              const connSection = document.createElement("div");
-              connSection.className = "pt-1.5 mt-1.5 border-t border-slate-200 space-y-1";
-              const connHeading = document.createElement("div");
-              connHeading.className = "text-[11px] font-bold text-slate-700";
-              connHeading.textContent = "Terhubung langsung:";
-              connSection.appendChild(connHeading);
-
-              for (const conn of detail.connections) {
-                const connRow = document.createElement("div");
-                connRow.className = "text-[10px] leading-snug text-slate-700";
-                const namePart = document.createElement("span");
-                namePart.className = "font-semibold text-slate-900";
-                namePart.textContent = `${conn.to_name} (${formatModeLabel(conn.to_mode)})`;
-                const metaPart = document.createElement("span");
-                metaPart.className = "text-slate-600";
-                metaPart.textContent = ` · ${formatConnType(conn)} · ${conn.distance_m} m`;
-                connRow.append(namePart, metaPart);
-                connSection.appendChild(connRow);
-              }
-              detailBox.appendChild(connSection);
-            }
-          })
-          .catch(() => {
-            if (!controller.signal.aborted) {
-              detailBox.remove();
-            }
-          });
+        openStopPopup(
+          feat.properties as Record<string, string>,
+          feat.geometry.coordinates as [number, number]
+        );
       });
 
       map.on("mouseenter", "jtg-net-stops-circle", () => {
@@ -754,6 +826,110 @@ export default function TransitMap({
       });
       map.on("mouseleave", "jtg-net-stops-circle", () => {
         map.getCanvas().style.cursor = pickModeRef.current ? "crosshair" : "";
+      });
+    }
+
+    if (!map.getLayer("jtg-line-preview-casing")) {
+      map.addLayer({
+        id: "jtg-line-preview-casing",
+        type: "line",
+        source: "jtg-line-preview-path",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": [
+            "case",
+            ["==", ["get", "is_light"], true],
+            "#0f172a",
+            "#ffffff",
+          ],
+          "line-width": 10,
+          "line-opacity": 0.92,
+        },
+      });
+    }
+
+    if (!map.getLayer("jtg-line-preview-line")) {
+      map.addLayer({
+        id: "jtg-line-preview-line",
+        type: "line",
+        source: "jtg-line-preview-path",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 5.5,
+          "line-opacity": 0.98,
+        },
+      });
+    }
+
+    if (!map.getLayer("jtg-line-preview-stops-circle")) {
+      map.addLayer({
+        id: "jtg-line-preview-stops-circle",
+        type: "circle",
+        source: "jtg-line-preview-stops",
+        paint: {
+          "circle-radius": [
+            "case",
+            ["==", ["get", "is_anchor"], true],
+            7,
+            4.3,
+          ],
+          "circle-color": [
+            "case",
+            ["==", ["get", "is_anchor"], true],
+            ["get", "stroke_color"],
+            "#ffffff",
+          ],
+          "circle-stroke-color": [
+            "case",
+            ["==", ["get", "is_anchor"], true],
+            "#ffffff",
+            ["get", "stroke_color"],
+          ],
+          "circle-stroke-width": 2.2,
+          "circle-opacity": 1,
+        },
+      });
+
+      map.on("click", "jtg-line-preview-stops-circle", (e) => {
+        if (pickModeRef.current) return;
+        const feat = e.features?.[0];
+        if (!feat || feat.geometry.type !== "Point") return;
+        openStopPopup(
+          feat.properties as Record<string, string>,
+          feat.geometry.coordinates as [number, number]
+        );
+      });
+
+      map.on("mouseenter", "jtg-line-preview-stops-circle", () => {
+        if (!pickModeRef.current) map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "jtg-line-preview-stops-circle", () => {
+        map.getCanvas().style.cursor = pickModeRef.current ? "crosshair" : "";
+      });
+    }
+
+    const previewStyleObj = map.getStyle();
+    if (previewStyleObj?.glyphs && !map.getLayer("jtg-line-preview-stops-label")) {
+      map.addLayer({
+        id: "jtg-line-preview-stops-label",
+        type: "symbol",
+        source: "jtg-line-preview-stops",
+        minzoom: 12.2,
+        layout: {
+          "text-field": ["get", "name"],
+          "text-size": 11,
+          "text-offset": [0, 1.05],
+          "text-anchor": "top",
+          "text-optional": true,
+          "text-allow-overlap": false,
+          "text-max-width": 10,
+        },
+        paint: {
+          "text-color": "#0f172a",
+          "text-halo-color": "#ffffff",
+          "text-halo-width": 1.8,
+        },
       });
     }
 
@@ -1071,6 +1247,95 @@ export default function TransitMap({
       cancelled = true;
     };
   }, [showLines, showNonBrt, showMikrotrans, showStops, styleReadySeq]);
+
+  useEffect(() => {
+    if (activeRoute || pickMode) {
+      clearLinePreviewRef.current();
+    }
+  }, [activeRoute, pickMode]);
+
+  useEffect(() => {
+    if (!previewLine) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        clearLinePreviewRef.current();
+      }
+    };
+    document.addEventListener("keydown", onEsc);
+    return () => document.removeEventListener("keydown", onEsc);
+  }, [previewLine]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleLoadedRef.current || styleReadySeq === 0) return;
+
+    const pathSrc = map.getSource("jtg-line-preview-path") as maplibregl.GeoJSONSource | undefined;
+    const stopsSrc = map.getSource("jtg-line-preview-stops") as maplibregl.GeoJSONSource | undefined;
+    if (!pathSrc || !stopsSrc) return;
+
+    if (!previewLine) {
+      pathSrc.setData(EMPTY_FC);
+      stopsSrc.setData(EMPTY_FC);
+      return;
+    }
+
+    const lineColor = previewLine.color || "#0284c7";
+    const isLight = isLightHexColor(lineColor);
+    const strokeColor = isLight ? "#0f172a" : lineColor;
+
+    const pathFeatures: GeoJSON.Feature[] = previewLine.paths
+      .filter((coords) => coords.length >= 2)
+      .map((coords) => ({
+        type: "Feature",
+        properties: {
+          color: lineColor,
+          is_light: isLight,
+        },
+        geometry: { type: "LineString", coordinates: coords },
+      }));
+
+    const stopFeatures: GeoJSON.Feature[] = previewLine.stops.map((s) => ({
+      type: "Feature",
+      properties: {
+        id: s.id,
+        name: s.name,
+        mode: s.mode,
+        stop_type: s.stop_type,
+        stroke_color: strokeColor,
+        is_anchor: Boolean(previewAnchorStopId && s.id === previewAnchorStopId),
+      },
+      geometry: { type: "Point", coordinates: [s.lon, s.lat] },
+    }));
+
+    pathSrc.setData({ type: "FeatureCollection", features: pathFeatures });
+    stopsSrc.setData({ type: "FeatureCollection", features: stopFeatures });
+
+    const bounds = new maplibregl.LngLatBounds();
+    let hasBounds = false;
+    for (const coords of previewLine.paths) {
+      for (const pt of coords) {
+        bounds.extend(pt);
+        hasBounds = true;
+      }
+    }
+    if (!hasBounds) {
+      for (const s of previewLine.stops) {
+        bounds.extend([s.lon, s.lat]);
+        hasBounds = true;
+      }
+    }
+    if (hasBounds) {
+      map.fitBounds(bounds, {
+        padding: getFitPadding(
+          detailOpenRef.current,
+          hudExpandedRef.current,
+          mobileActiveRef.current
+        ),
+        maxZoom: 15.2,
+        duration: 500,
+      });
+    }
+  }, [previewLine, previewAnchorStopId, styleReadySeq]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1489,6 +1754,89 @@ export default function TransitMap({
             </div>
           </div>
         </>
+      )}
+
+      {(previewLine || previewLineLoading) && !pickMode && (
+        <div
+          role="region"
+          aria-label="Sorotan rute koridor"
+          className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-auto md:top-3 left-3 right-3 md:right-auto md:max-w-[360px] z-20 ${
+            detailOpen
+              ? "md:left-[calc(min(50vw,680px)+12px)]"
+              : hudExpanded
+              ? "md:left-[432px]"
+              : "md:left-48"
+          }`}
+        >
+          {previewLineLoading && !previewLine ? (
+            <div className="bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-slate-700">
+              Memuat jalur koridor...
+            </div>
+          ) : previewLine ? (
+            <div className="bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg rounded-2xl overflow-hidden flex">
+              <div
+                style={{ backgroundColor: previewLine.color || "#0284c7" }}
+                className="w-1.5 shrink-0"
+                aria-hidden="true"
+              />
+              <div className="flex-1 min-w-0 px-3 py-2.5 space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      style={{
+                        backgroundColor: previewLine.color || "#0284c7",
+                        color: isLightHexColor(previewLine.color || "#0284c7")
+                          ? "#0f172a"
+                          : "#ffffff",
+                      }}
+                      className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-xs font-extrabold shrink-0 border border-black/10 leading-tight"
+                    >
+                      {previewLine.code}
+                    </span>
+                    <span className="text-[13px] font-bold text-slate-900 leading-snug truncate">
+                      {previewLine.name.includes(":")
+                        ? previewLine.name.split(":").slice(1).join(":").trim()
+                        : previewLine.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearLinePreview}
+                    aria-label="Tutup sorotan koridor"
+                    className="p-1 -mr-1 -mt-0.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
+                  <span>{formatModeLabel(previewLine.mode)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {previewLine.stops.length}{" "}
+                    {["krl", "mrt", "lrt_jakarta", "lrt_jabodebek"].includes(
+                      previewLine.mode
+                    )
+                      ? "stasiun"
+                      : "halte"}
+                  </span>
+                  {(previewLine.is_24h || previewLine.operating_hours) && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {previewLine.is_24h
+                          ? "24 Jam"
+                          : previewLine.operating_hours}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  Klik titik di jalur untuk info halte / stasiun
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
       )}
 
       {(streetLoading || streetError) && !pickMode && !boundaryWarning && (
