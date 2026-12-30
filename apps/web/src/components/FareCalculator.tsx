@@ -13,6 +13,11 @@ import {
   X,
 } from "lucide-react";
 import { fetchGeocode, fetchRoutes } from "@/lib/api";
+import {
+  isStopsIndexReady,
+  preloadStopsIndex,
+  searchLocalStopsIndex,
+} from "@/lib/stops-index";
 import { formatRange, formatRupiah, getJakartaNow } from "@/lib/format";
 import type { GeoPoint, PlaceSuggestion, RouteOption, RouteResponse } from "@/lib/types";
 import { TransitRibbon } from "./RouteCard";
@@ -98,6 +103,10 @@ function StopOnlyInput({
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    preloadStopsIndex().catch(() => {});
+  }, []);
+
+  useEffect(() => {
     setText(value?.label ?? "");
     setSuggestions([]);
     setSearchError(null);
@@ -133,11 +142,19 @@ function StopOnlyInput({
       return;
     }
     cancelPending();
-    const controller = new AbortController();
-    abortRef.current = controller;
     setOpen(true);
     setActiveIdx(-1);
     setSearchError(null);
+    if (isStopsIndexReady()) {
+      const localHits = searchLocalStopsIndex(q, 8);
+      if (localHits.length > 0) {
+        setSuggestions(localHits);
+        setLoading(false);
+        return;
+      }
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
       const res = await fetchGeocode(q, "stops", controller.signal);

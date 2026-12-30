@@ -8,6 +8,7 @@ export const maxDuration = 30;
 const ALLOWED_GET_PATHS = new Set([
   "meta",
   "network",
+  "stops-index",
   "geocode",
   "reverse",
   "reports/active",

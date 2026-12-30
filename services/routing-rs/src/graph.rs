@@ -98,6 +98,7 @@ pub struct TransitIndex {
     pub poi_norm_names: Vec<String>,
     pub poi_access_by_poi: HashMap<String, Vec<PoiAccess>>,
     pub network_geojson: NetworkGeoJsonCache,
+    pub stops_index: PrecompressedLayer,
 }
 
 impl TransitIndex {
@@ -254,6 +255,8 @@ impl TransitIndex {
             &pois,
         );
 
+        let stops_index = build_stops_index_cache(&graph_file.stops, &stop_to_line_dirs);
+
         let stop_norm_names: Vec<String> = graph_file
             .stops
             .iter()
@@ -284,6 +287,7 @@ impl TransitIndex {
             poi_norm_names,
             poi_access_by_poi,
             network_geojson,
+            stops_index,
         })
     }
 
@@ -294,6 +298,31 @@ impl TransitIndex {
     pub fn get_line(&self, line_id: &str) -> Option<&Line> {
         self.line_by_id.get(line_id).map(|&idx| &self.lines[idx])
     }
+}
+
+fn build_stops_index_cache(
+    stops: &[Stop],
+    stop_to_line_dirs: &HashMap<String, HashSet<String>>,
+) -> PrecompressedLayer {
+    let rows: Vec<serde_json::Value> = stops
+        .iter()
+        .map(|s| {
+            let stop_type = s.stop_type.as_deref().unwrap_or("brt");
+            let lat = (s.lat * 100_000.0).round() / 100_000.0;
+            let lon = (s.lon * 100_000.0).round() / 100_000.0;
+            let hub_weight = stop_to_line_dirs
+                .get(&s.id)
+                .map(|set| set.len().min(8))
+                .unwrap_or(0);
+            json!([s.id, s.name, s.mode, stop_type, lat, lon, hub_weight])
+        })
+        .collect();
+    let payload = json!({
+        "v": 1,
+        "stops": rows,
+    })
+    .to_string();
+    PrecompressedLayer::from_string(payload)
 }
 
 fn read_json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {

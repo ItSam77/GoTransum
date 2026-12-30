@@ -14,8 +14,8 @@ use crate::reports::ReportService;
 use crate::router::{
     check_service_coverage, collect_ojol_table_stops, compute_point_to_point_alternatives,
     compute_point_to_point_alternatives_with_options, infer_period_for_day,
-    is_within_service_coverage, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M,
-    SERVICE_MIN_LAT, SERVICE_MIN_LON,
+    is_within_service_coverage, time_to_minutes, SERVICE_MAX_LAT, SERVICE_MAX_LON,
+    SERVICE_MAX_NEAREST_STOP_M, SERVICE_MIN_LAT, SERVICE_MIN_LON,
 };
 use crate::street::StreetCacheService;
 use axum::extract::{ConnectInfo, Extension, Query, State};
@@ -24,12 +24,48 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::future::join_all;
+use moka::future::Cache;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+type RouteResponseCache = Cache<String, RouteResponse>;
+
+fn build_route_cache_key(
+    req: &RouteRequest,
+    day_type: &str,
+    period: &str,
+    max_routes: usize,
+) -> String {
+    let origin_key = req
+        .origin
+        .stop_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("s:{s}"))
+        .unwrap_or_else(|| format!("{:.4},{:.4}", req.origin.lat, req.origin.lon));
+    let dest_key = req
+        .dest
+        .stop_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("s:{s}"))
+        .unwrap_or_else(|| format!("{:.4},{:.4}", req.dest.lat, req.dest.lon));
+    let time_bucket = time_to_minutes(&req.depart_time).div_euclid(5);
+    format!(
+        "{origin_key}|{dest_key}|{day_type}|{period}|{time_bucket}|{}|{}|{}|{}|{}",
+        u8::from(req.use_integration),
+        u8::from(req.prefer_ojol_short_walk),
+        u8::from(req.exclude_mikrotrans),
+        max_routes,
+        u8::from(req.skip_remote_table),
+    )
+}
 use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::KeyExtractor;
 use tower_governor::{GovernorError, GovernorLayer};
@@ -260,6 +296,51 @@ async fn get_network(
         .into_response()
 }
 
+async fn get_stops_index(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let accepts_gzip = headers
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_ascii_lowercase().contains("gzip"))
+        .unwrap_or(false);
+
+    if accepts_gzip && !state.index.stops_index.gzip.is_empty() {
+        return (
+            StatusCode::OK,
+            [
+                (
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/json; charset=utf-8"),
+                ),
+                (header::CONTENT_ENCODING, HeaderValue::from_static("gzip")),
+                (header::VARY, HeaderValue::from_static("Accept-Encoding")),
+                (
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("public, max-age=86400"),
+                ),
+            ],
+            state.index.stops_index.gzip.clone(),
+        )
+            .into_response();
+    }
+
+    (
+        StatusCode::OK,
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/json; charset=utf-8"),
+            ),
+            (header::VARY, HeaderValue::from_static("Accept-Encoding")),
+            (
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("public, max-age=86400"),
+            ),
+        ],
+        state.index.stops_index.raw.clone(),
+    )
+        .into_response()
+}
+
 #[derive(Deserialize)]
 struct GeocodeQuery {
     q: Option<String>,
@@ -400,6 +481,7 @@ async fn get_reverse(
 
 async fn post_route(
     State(state): State<Arc<AppState>>,
+    Extension(route_cache): Extension<RouteResponseCache>,
     Json(req): Json<RouteRequest>,
 ) -> Result<Json<RouteResponse>, (StatusCode, Json<serde_json::Value>)> {
     validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
@@ -416,6 +498,13 @@ async fn post_route(
     } else {
         req.period.clone()
     };
+    let max_routes = req.max_routes.clamp(1, 5);
+    let cache_key = build_route_cache_key(&req, day_type, &period, max_routes);
+    if let Some(mut cached) = route_cache.get(&cache_key).await {
+        cached.depart_time = req.depart_time;
+        cached.latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
+        return Ok(Json(cached));
+    }
 
     let (origin_road_dist, dest_road_dist) = if !req.skip_remote_table {
         let candidate_stops: Vec<_> = if req.exclude_mikrotrans {
@@ -478,7 +567,6 @@ async fn post_route(
     let use_integration = req.use_integration;
     let prefer_ojol = req.prefer_ojol_short_walk;
     let exclude_mikrotrans = req.exclude_mikrotrans;
-    let max_routes = req.max_routes.clamp(1, 5);
     let out = tokio::task::spawn_blocking(move || {
         compute_point_to_point_alternatives_with_options(
             &st.index,
@@ -504,7 +592,7 @@ async fn post_route(
     })?;
 
     let latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
-    Ok(Json(RouteResponse {
+    let resp = RouteResponse {
         period,
         depart_time: req.depart_time,
         day_type: day_type.to_string(),
@@ -513,7 +601,9 @@ async fn post_route(
         direct_street_m: out.direct_street_m,
         latency_ms,
         routes: out.routes,
-    }))
+    };
+    route_cache.insert(cache_key, resp.clone()).await;
+    Ok(Json(resp))
 }
 
 const MAX_STREET_BATCH_JOBS: usize = 12;
@@ -1077,10 +1167,16 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
     }
     let ai_and_report_routes = ai_and_report_routes.layer(GovernorLayer::new(ai_governor_conf));
 
+    let route_cache: RouteResponseCache = Cache::builder()
+        .max_capacity(4_000)
+        .time_to_live(Duration::from_secs(15 * 60))
+        .build();
+
     Router::new()
         .route("/healthz", get(healthz))
         .route("/api/meta", get(get_meta))
         .route("/api/network", get(get_network))
+        .route("/api/stops-index", get(get_stops_index))
         .route("/api/geocode", get(get_geocode))
         .route("/api/reverse", get(get_reverse))
         .route("/api/route", post(post_route))
@@ -1088,6 +1184,7 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .route("/api/reports/active", get(get_active_reports))
         .merge(street_routes)
         .merge(ai_and_report_routes)
+        .layer(Extension(route_cache))
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(CompressionLayer::new())
         .layer(GovernorLayer::new(governor_conf))
@@ -1148,6 +1245,44 @@ mod tests {
     #[test]
     fn street_batch_limit_is_capped_at_12() {
         assert_eq!(MAX_STREET_BATCH_JOBS, 12);
+    }
+
+    #[test]
+    fn route_cache_key_uses_stop_ids_time_buckets_and_flags() {
+        let base_req = |depart: &str, origin_stop: Option<&str>, exclude_mk: bool| RouteRequest {
+            origin: GeoPointInput {
+                label: Some("A".into()),
+                lat: -6.24421,
+                lon: 106.80123,
+                stop_id: origin_stop.map(str::to_string),
+            },
+            dest: GeoPointInput {
+                label: Some("B".into()),
+                lat: -6.17542,
+                lon: 106.82724,
+                stop_id: None,
+            },
+            depart_time: depart.to_string(),
+            day_type: "weekday".to_string(),
+            period: "offpeak".to_string(),
+            use_integration: true,
+            prefer_ojol_short_walk: false,
+            exclude_mikrotrans: exclude_mk,
+            skip_remote_table: true,
+            max_routes: 3,
+        };
+
+        let k_1000 = build_route_cache_key(&base_req("10:00", None, false), "weekday", "offpeak", 3);
+        let k_1004 = build_route_cache_key(&base_req("10:04", None, false), "weekday", "offpeak", 3);
+        let k_1005 = build_route_cache_key(&base_req("10:05", None, false), "weekday", "offpeak", 3);
+        let k_stop = build_route_cache_key(&base_req("10:00", Some("mrt_a"), false), "weekday", "offpeak", 3);
+        let k_no_mk = build_route_cache_key(&base_req("10:00", None, true), "weekday", "offpeak", 3);
+
+        assert_eq!(k_1000, k_1004);
+        assert_ne!(k_1000, k_1005);
+        assert_ne!(k_1000, k_stop);
+        assert!(k_stop.starts_with("s:mrt_a|"));
+        assert_ne!(k_1000, k_no_mk);
     }
 }
 

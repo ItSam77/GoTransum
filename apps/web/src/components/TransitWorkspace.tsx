@@ -29,6 +29,15 @@ import {
 } from "@/lib/api";
 import { getJakartaNow } from "@/lib/format";
 import {
+  buildRouteClientCacheKey,
+  buildStreetBatchCacheKey,
+  readRouteClientCache,
+  readStreetBatchCache,
+  writeRouteClientCache,
+  writeStreetBatchCache,
+} from "@/lib/route-cache";
+import { preloadStopsIndex } from "@/lib/stops-index";
+import {
   buildSavedRouteId,
   deleteOfflineRoute,
   loadLastRouteCache,
@@ -180,6 +189,7 @@ export function TransitWorkspace() {
     fetchMeta()
       .then((m) => setMeta(m))
       .catch(() => {});
+    preloadStopsIndex().catch(() => {});
 
     const refreshAlerts = () => {
       fetchActiveCommunityAlerts()
@@ -260,6 +270,24 @@ export function TransitWorkspace() {
     }
 
     routeAbortRef.current?.abort();
+    const routeCacheKey = buildRouteClientCacheKey({
+      origin,
+      dest,
+      departTime,
+      dayType,
+      excludeMikrotrans,
+      maxRoutes: 3,
+    });
+    const cachedResp = readRouteClientCache(routeCacheKey);
+    if (cachedResp) {
+      setRouteResp(cachedResp);
+      setLastLatencyMs(0);
+      setRouteLoading(false);
+      setRouteError(null);
+      setSelectedRouteIdx((idx) => (idx >= cachedResp.routes.length ? 0 : idx));
+      return;
+    }
+
     const controller = new AbortController();
     routeAbortRef.current = controller;
     setRouteLoading(true);
@@ -281,6 +309,7 @@ export function TransitWorkspace() {
     )
       .then((res) => {
         if (controller.signal.aborted) return;
+        writeRouteClientCache(routeCacheKey, res);
         setRouteResp(res);
         setLastLatencyMs(res.latency_ms);
         setSelectedRouteIdx((idx) => (idx >= res.routes.length ? 0 : idx));
@@ -431,6 +460,13 @@ export function TransitWorkspace() {
       setStreetLoading(false);
       return;
     }
+    const streetCacheKey = buildStreetBatchCacheKey(jobs);
+    const cachedStreet = readStreetBatchCache(streetCacheKey);
+    if (cachedStreet) {
+      setStreetSegments(cachedStreet);
+      setStreetLoading(false);
+      return;
+    }
     const controller = new AbortController();
     streetAbortRef.current = controller;
     const statusTimer = setTimeout(() => {
@@ -447,6 +483,9 @@ export function TransitWorkspace() {
         map[slot] = seg;
         if (!seg) missing += 1;
       });
+      if (missing === 0) {
+        writeStreetBatchCache(streetCacheKey, map);
+      }
       setStreetSegments(map);
       if (missing > 0) {
         setStreetError("Gagal memuat sebagian jalur jalan kaki/ojol — jalur lurus disembunyikan.");

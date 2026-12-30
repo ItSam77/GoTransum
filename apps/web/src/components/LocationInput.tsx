@@ -3,6 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Search, X, Crosshair } from "lucide-react";
 import { fetchGeocode, fetchReverse } from "@/lib/api";
+import {
+  isStopsIndexReady,
+  preloadStopsIndex,
+  searchLocalStopsIndex,
+} from "@/lib/stops-index";
 import type { GeoPoint, PlaceSuggestion } from "@/lib/types";
 
 const STOP_INTENT_WORDS = new Set([
@@ -106,6 +111,10 @@ export function LocationInput({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    preloadStopsIndex().catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (autoFocus && typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches) {
       const id = setTimeout(() => inputRef.current?.focus(), 30);
       return () => clearTimeout(id);
@@ -159,7 +168,18 @@ export function LocationInput({
     setOfflineFallback(false);
 
     const qKey = q.toLowerCase();
-    if (isStopIntentQuery(q)) {
+    const stopIntent = isStopIntentQuery(q);
+    if (stopIntent) {
+      if (!forceRemote && isStopsIndexReady()) {
+        const instantStops = searchLocalStopsIndex(q, 8);
+        if (instantStops.length > 0) {
+          setSuggestions(instantStops);
+          setLoadingLocal(false);
+          setLoadingRemote(false);
+          setSearchedQuery(q);
+          return;
+        }
+      }
       const stopCacheKey = `stops|${qKey}`;
       const cachedStops = !forceRemote ? readLocalCache(stopCacheKey) : undefined;
       if (cachedStops && cachedStops.length > 0) {
@@ -193,6 +213,8 @@ export function LocationInput({
       }
     }
 
+    const instantStops =
+      !forceRemote && isStopsIndexReady() ? searchLocalStopsIndex(q, 8) : [];
     let localHits = 0;
     const localCacheKey = `local|${qKey}`;
     const cachedLocal = !forceRemote ? readLocalCache(localCacheKey) : undefined;
@@ -202,17 +224,29 @@ export function LocationInput({
       setLoadingLocal(false);
       setSearchedQuery(q);
     } else {
-      setLoadingLocal(true);
+      if (instantStops.length > 0) {
+        setSuggestions(instantStops);
+        setSearchedQuery(q);
+      }
+      setLoadingLocal(instantStops.length === 0);
       setLoadingRemote(false);
       try {
         const localRes = await fetchGeocode(q, "local", controller.signal);
         if (controller.signal.aborted) return;
         localHits = localRes.results.length;
         writeLocalCache(localCacheKey, localRes.results);
-        setSuggestions(localRes.results);
+        setSuggestions(localRes.results.length > 0 ? localRes.results : instantStops);
         setSearchedQuery(q);
       } catch (err) {
         if (controller.signal.aborted) return;
+        if (instantStops.length > 0) {
+          setSuggestions(instantStops);
+          setOfflineFallback(true);
+          setLoadingLocal(false);
+          setLoadingRemote(false);
+          setSearchedQuery(q);
+          return;
+        }
         const msg = err instanceof Error ? err.message : "Gagal terhubung ke server";
         setSuggestions([]);
         setSearchError(`Server pencari sedang sibuk / tidak merespons (${msg}).`);
@@ -257,7 +291,8 @@ export function LocationInput({
   const handleInputChange = (val: string) => {
     setText(val);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (val.trim().length < 2) {
+    const trimmed = val.trim();
+    if (trimmed.length < 2) {
       cancelSearch();
       setSuggestions([]);
       setSearchError(null);
@@ -267,9 +302,26 @@ export function LocationInput({
       setSearchedQuery("");
       return;
     }
+    const stopIntent = isStopIntentQuery(trimmed);
+    if (isStopsIndexReady()) {
+      const instantStops = searchLocalStopsIndex(trimmed, 8);
+      if (instantStops.length > 0) {
+        setSuggestions(instantStops);
+        setOpenDropdown(true);
+        setSearchError(null);
+        setOfflineFallback(false);
+        setSearchedQuery(trimmed);
+        if (stopIntent) {
+          cancelSearch();
+          setLoadingLocal(false);
+          setLoadingRemote(false);
+          return;
+        }
+      }
+    }
     debounceRef.current = setTimeout(() => {
       runSearch(val);
-    }, isStopIntentQuery(val) ? 75 : 120);
+    }, stopIntent ? 75 : 120);
   };
 
   const handlePickSuggestion = (item: PlaceSuggestion) => {
@@ -349,6 +401,9 @@ export function LocationInput({
           onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => {
+            if (!isStopsIndexReady()) {
+              preloadStopsIndex().catch(() => {});
+            }
             if (suggestions.length > 0) setOpenDropdown(true);
           }}
           placeholder={placeholder}

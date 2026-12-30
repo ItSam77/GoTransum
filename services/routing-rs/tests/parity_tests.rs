@@ -782,6 +782,62 @@ async fn test_curated_skybridge_and_http_endpoints() {
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
+    let r1_bytes = axum::body::to_bytes(resp.into_body(), 2 * 1024 * 1024).await.unwrap();
+    let r1_val: serde_json::Value = serde_json::from_slice(&r1_bytes).unwrap();
+
+    let resp_cached = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/route")
+                .header("content-type", "application/json")
+                .body(Body::from(route_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_cached.status(), StatusCode::OK);
+    let r2_bytes = axum::body::to_bytes(resp_cached.into_body(), 2 * 1024 * 1024).await.unwrap();
+    let r2_val: serde_json::Value = serde_json::from_slice(&r2_bytes).unwrap();
+    assert_eq!(
+        r1_val["routes"].as_array().map(|a| a.len()),
+        r2_val["routes"].as_array().map(|a| a.len())
+    );
+    assert_eq!(r1_val["routes"][0]["signature"], r2_val["routes"][0]["signature"]);
+
+    let resp_stops_raw = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/stops-index")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_stops_raw.status(), StatusCode::OK);
+    let stops_bytes = axum::body::to_bytes(resp_stops_raw.into_body(), 4 * 1024 * 1024).await.unwrap();
+    let stops_val: serde_json::Value = serde_json::from_slice(&stops_bytes).unwrap();
+    assert_eq!(stops_val["v"], 1);
+    assert!(stops_val["stops"].as_array().map(|a| a.len()).unwrap_or(0) >= 7000);
+
+    let resp_stops_gz = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/stops-index")
+                .header("accept-encoding", "gzip")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp_stops_gz.status(), StatusCode::OK);
+    assert_eq!(
+        resp_stops_gz.headers().get("content-encoding").and_then(|v| v.to_str().ok()),
+        Some("gzip")
+    );
 
     // 5. /api/network?layer=rail
     let resp = app
