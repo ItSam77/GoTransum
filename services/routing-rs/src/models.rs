@@ -98,6 +98,10 @@ pub struct TransferShape {
     pub street_names: Vec<String>,
     #[serde(default)]
     pub source: String,
+    #[serde(default, alias = "connector_type")]
+    pub connector_type: Option<String>,
+    #[serde(default, alias = "tap_out_required")]
+    pub tap_out_required: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -403,6 +407,10 @@ pub struct StreetSegmentResult {
     pub duration_min: f64,
     pub street_names: Vec<String>,
     pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap_out_required: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

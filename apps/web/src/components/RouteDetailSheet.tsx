@@ -175,6 +175,7 @@ function AccessConnectorRow({
   mins,
   isOjol,
   bridgeLabel = null,
+  tapNotice = null,
   isDirectWalk = false,
   title,
   distanceLabel,
@@ -186,6 +187,7 @@ function AccessConnectorRow({
   mins: number;
   isOjol: boolean;
   bridgeLabel?: string | null;
+  tapNotice?: string | null;
   isDirectWalk?: boolean;
   title: string;
   distanceLabel: string;
@@ -249,6 +251,11 @@ function AccessConnectorRow({
         {bridgeLabel && (
           <span className="px-2 py-0.5 rounded-full bg-hud-cyan-tint border border-sky-300 text-xs font-bold text-hud-cyan-deep">
             {bridgeLabel}
+          </span>
+        )}
+        {tapNotice && (
+          <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900">
+            {tapNotice}
           </span>
         )}
         {gmapsHref && (
@@ -1074,21 +1081,41 @@ export function RouteDetailSheet({
                   const seg = streetBySlot[`transfer-${legIdx}`];
                   const mins = Math.round(seg ? seg.duration_min : leg.walk_min);
                   const dist = seg ? formatDistance(seg.distance_m) : `~${Math.round(leg.walk_min * 75)} m`;
-                  const isSkybridge = seg?.source === "curated_skybridge";
+                  const isCurated = seg?.source === "curated_skybridge";
                   const isBrtToBrt =
                     leg.from_stop_type === "brt" && leg.to_stop_type === "brt";
-                  const bridgeLabel = isSkybridge
-                    ? isBrtToBrt
-                      ? "JPO Transit BRT (tanpa tap ulang)"
-                      : "Skybridge Antar-Moda"
+                  const tapOutRequired = isCurated
+                    ? (seg?.tap_out_required ??
+                      (seg?.connector_type
+                        ? seg.connector_type !== "paid_jpo"
+                        : !isBrtToBrt))
+                    : true;
+                  const connectorType = isCurated
+                    ? (seg?.connector_type ??
+                      (tapOutRequired ? "skybridge" : "paid_jpo"))
                     : null;
+                  const bridgeLabel = !isCurated
+                    ? null
+                    : connectorType === "paid_jpo" && !tapOutRequired
+                    ? "JPO / Skybridge BRT · Tanpa tap ulang"
+                    : connectorType === "skybridge"
+                    ? "Skybridge · Tap out & tap in"
+                    : connectorType === "tunnel"
+                    ? "Terowongan · Tap out & tap in"
+                    : connectorType === "underground"
+                    ? "Akses Bawah Tanah · Tap out & tap in"
+                    : connectorType === "jpo"
+                    ? "JPO · Tap out & tap in"
+                    : "Penghubung · Tap out & tap in";
+                  const tapNotice = !isCurated ? "Tap out & tap in" : null;
                   const roadNames = seg?.street_names ?? [];
-                  const transferTitle =
-                    !isSkybridge && isBrtToBrt
-                      ? `Keluar halte, pindah ke ${leg.to_name}`
-                      : `Pindah ke ${leg.to_name}`;
+                  const transferTitle = isCurated
+                    ? `Pindah ke ${leg.to_name}`
+                    : isBrtToBrt
+                    ? `Keluar halte, pindah ke ${leg.to_name}`
+                    : `Keluar & pindah ke ${leg.to_name}`;
                   const gmapsHref =
-                    !isSkybridge && leg.coords.length >= 2
+                    !isCurated && leg.coords.length >= 2
                       ? buildGoogleMapsDirHref(
                           { lat: leg.coords[0][0], lon: leg.coords[0][1] },
                           {
@@ -1106,7 +1133,7 @@ export function RouteDetailSheet({
                       ? {
                           id: `transfer-${legIdx}`,
                           label: transferTitle,
-                          color: isSkybridge ? "#0284c7" : "#d97706",
+                          color: isCurated ? "#0284c7" : "#d97706",
                           dashed: true,
                           coordinates: seg.geometry,
                         }
@@ -1117,6 +1144,7 @@ export function RouteDetailSheet({
                       mins={mins}
                       isOjol={false}
                       bridgeLabel={bridgeLabel}
+                      tapNotice={tapNotice}
                       title={transferTitle}
                       distanceLabel={dist}
                       roadNames={roadNames}

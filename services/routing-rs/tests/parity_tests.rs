@@ -756,6 +756,8 @@ async fn test_curated_skybridge_and_http_endpoints() {
     let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
     let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(val["results"][0]["source"], "curated_skybridge");
+    assert_eq!(val["results"][0]["connector_type"], "skybridge");
+    assert_eq!(val["results"][0]["tap_out_required"], true);
 
     // 4. /api/route (Blok M -> Monas, skip_remote_table=true for deterministic offline test)
     let route_body = serde_json::json!({
@@ -1065,17 +1067,19 @@ async fn test_major_skybridge_and_jpo_connectors() {
     };
 
     let pairs = vec![
-        (find_id("Jaga Jakarta", "tj"), find_id("Senen TOYOTA Rangga", "tj"), "Senen JPO"),
-        (find_id("Matraman", "tj"), find_id("Flyover Pramuka", "tj"), "Matraman JPO"),
-        (find_id("Bendungan Hilir", "tj"), find_id("Semanggi", "tj"), "Benhil-Semanggi JPO"),
-        (find_id("Grogol", "tj"), find_id("Grogol Reformasi", "tj"), "Grogol JPO"),
-        (find_id("Lebak Bulus Bank Syariah Indonesia", "mrt"), find_id("Lebak Bulus", "tj"), "MRT-TJ Lebak Bulus"),
-        (find_id("Velodrome", "lrt_jakarta"), find_id("Pemuda Rawamangun", "tj"), "LRTJ Velodrome-Pemuda"),
-        (find_id("Cawang", "lrt_jabodebek"), find_id("Cawang", "tj"), "LRTJB-TJ Cawang"),
-        (find_id("Jakarta Kota", "krl"), find_id("Kota", "tj"), "KRL Jakarta Kota-Kota"),
+        (find_id("Jaga Jakarta", "tj"), find_id("Senen TOYOTA Rangga", "tj"), "Senen JPO", "paid_jpo", false),
+        (find_id("Matraman", "tj"), find_id("Flyover Pramuka", "tj"), "Matraman JPO", "paid_jpo", false),
+        (find_id("Bendungan Hilir", "tj"), find_id("Semanggi", "tj"), "Benhil-Semanggi JPO", "paid_jpo", false),
+        (find_id("Grogol", "tj"), find_id("Grogol Reformasi", "tj"), "Grogol JPO", "paid_jpo", false),
+        (find_id("ASEAN Headquarters", "mrt"), find_id("CSW 1", "tj"), "MRT ASEAN-CSW 1", "skybridge", true),
+        (find_id("Juanda", "krl"), find_id("Juanda", "tj"), "KRL-TJ Juanda", "jpo", true),
+        (find_id("Sudirman", "krl"), find_id("Dukuh Atas BNI", "mrt"), "Terowongan Kendal", "tunnel", true),
+        (find_id("Bundaran HI Bank Jakarta", "mrt"), find_id("Bundaran HI Astra", "tj"), "MRT-TJ Bundaran HI", "underground", true),
+        (find_id("Velodrome", "lrt_jakarta"), find_id("Pemuda Rawamangun", "tj"), "LRTJ Velodrome-Pemuda", "skybridge", true),
+        (find_id("Cawang", "lrt_jabodebek"), find_id("Cawang", "tj"), "LRTJB-TJ Cawang", "skybridge", true),
     ];
 
-    for (u, v, label) in &pairs {
+    for (u, v, label, _, _) in &pairs {
         let key = format!("{u}|{v}");
         assert!(
             index.transfer_shapes.contains_key(&key),
@@ -1087,10 +1091,15 @@ async fn test_major_skybridge_and_jpo_connectors() {
     let tp_timur_id = find_id("Tegal Parang Arah Timur", "tj");
     let tp_barat_id = find_id("Tegal Parang Arah Barat", "tj");
     for (u, v, label) in [
-        (&tm_id, &tp_timur_id, "Tegal Mampang -> Tegal Parang Arah Timur"),
-        (&tp_timur_id, &tm_id, "Tegal Parang Arah Timur -> Tegal Mampang"),
-        (&tm_id, &tp_barat_id, "Tegal Mampang -> Tegal Parang Arah Barat"),
-        (&tp_barat_id, &tm_id, "Tegal Parang Arah Barat -> Tegal Mampang"),
+        (tm_id.clone(), tp_timur_id.clone(), "Tegal Mampang -> Tegal Parang Arah Timur"),
+        (tp_timur_id, tm_id.clone(), "Tegal Parang Arah Timur -> Tegal Mampang"),
+        (tm_id.clone(), tp_barat_id.clone(), "Tegal Mampang -> Tegal Parang Arah Barat"),
+        (tp_barat_id, tm_id, "Tegal Parang Arah Barat -> Tegal Mampang"),
+        (find_id("Sudirman", "krl"), find_id("Dukuh Atas", "tj"), "KRL Sudirman -> TJ Dukuh Atas"),
+        (find_id("Cililitan", "tj"), find_id("PGC", "tj"), "TJ Cililitan -> TJ PGC"),
+        (find_id("Blok M BCA", "mrt"), find_id("Blok M", "tj"), "MRT Blok M BCA -> TJ Blok M"),
+        (find_id("Pulomas", "lrt_jakarta"), find_id("Pulo Mas", "tj"), "LRTJ Pulomas -> TJ Pulo Mas"),
+        (find_id("Lebak Bulus Bank Syariah Indonesia", "mrt"), find_id("Lebak Bulus", "tj"), "MRT Lebak Bulus -> TJ Lebak Bulus"),
     ] {
         let key = format!("{u}|{v}");
         assert!(
@@ -1099,8 +1108,7 @@ async fn test_major_skybridge_and_jpo_connectors() {
         );
     }
 
-    // Check GTFS paid-area JPO walk_min is realistic (< 8.0 min), not old NaN 10.0 bug
-    for (u, v, label) in &pairs[0..4] {
+    for (u, v, label, _, _) in &pairs[0..4] {
         let edge = index
             .adj
             .get(u)
@@ -1113,11 +1121,10 @@ async fn test_major_skybridge_and_jpo_connectors() {
         );
     }
 
-    // Resolve all bridges via /api/street/batch and assert curated_skybridge source
     let jobs: Vec<StreetJobInput> = pairs
         .iter()
         .enumerate()
-        .map(|(idx, (u, v, _))| {
+        .map(|(idx, (u, v, _, _, _))| {
             let su = index.get_stop(u).unwrap();
             let sv = index.get_stop(v).unwrap();
             StreetJobInput {
@@ -1152,10 +1159,18 @@ async fn test_major_skybridge_and_jpo_connectors() {
     assert_eq!(resp.status(), StatusCode::OK);
     let bytes = axum::body::to_bytes(resp.into_body(), 1024 * 1024).await.unwrap();
     let val: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    for (idx, (_, _, label)) in pairs.iter().enumerate() {
+    for (idx, (_, _, label, expected_type, expected_tap_out)) in pairs.iter().enumerate() {
         assert_eq!(
             val["results"][idx]["source"], "curated_skybridge",
             "Expected curated_skybridge for {label}"
+        );
+        assert_eq!(
+            val["results"][idx]["connector_type"], *expected_type,
+            "Expected connector_type={expected_type} for {label}"
+        );
+        assert_eq!(
+            val["results"][idx]["tap_out_required"], *expected_tap_out,
+            "Expected tap_out_required={expected_tap_out} for {label}"
         );
     }
 }

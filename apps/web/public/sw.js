@@ -1,9 +1,14 @@
 /* eslint-disable no-restricted-globals */
-const SHELL_CACHE = "gotransum-shell-v1";
-const STATIC_CACHE = "gotransum-static-v1";
-const API_CACHE = "gotransum-api-v1";
-const TILE_CACHE = "gotransum-tiles-v1";
+const SHELL_CACHE = "gotransum-shell-v2";
+const STATIC_CACHE = "gotransum-static-v2";
+const API_CACHE = "gotransum-api-v2";
+const TILE_CACHE = "gotransum-tiles-v2";
 const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, API_CACHE, TILE_CACHE]);
+
+const IS_LOCAL_DEV =
+  self.location.hostname === "localhost" ||
+  self.location.hostname === "127.0.0.1" ||
+  self.location.hostname === "[::1]";
 
 const MAX_TILE_ENTRIES = 150;
 
@@ -43,6 +48,10 @@ async function trimCache(cacheName, maxEntries) {
 }
 
 self.addEventListener("install", (event) => {
+  if (IS_LOCAL_DEV) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches
       .open(SHELL_CACHE)
@@ -67,7 +76,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => !ACTIVE_CACHES.has(key))
+            .filter((key) => IS_LOCAL_DEV || !ACTIVE_CACHES.has(key))
             .map((key) => caches.delete(key))
         )
       )
@@ -136,6 +145,7 @@ async function networkFirstNavigation(request) {
 }
 
 self.addEventListener("fetch", (event) => {
+  if (IS_LOCAL_DEV) return;
   const { request } = event;
   if (request.method !== "GET") return;
 

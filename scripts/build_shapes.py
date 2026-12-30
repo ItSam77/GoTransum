@@ -293,6 +293,10 @@ def build_transfer_shapes() -> tuple[dict[str, dict[str, Any]], int]:
 
     for item in entries:
         label = str(item.get("label") or "Skybridge / JPO")
+        connector_type = str(item.get("connector_type") or "skybridge")
+        tap_out_required = bool(
+            item.get("tap_out_required", connector_type != "paid_jpo")
+        )
         raw_coords = [[round(float(p[0]), 6), round(float(p[1]), 6)] for p in item.get("coords", [])]
         if len(raw_coords) < 2:
             continue
@@ -325,6 +329,8 @@ def build_transfer_shapes() -> tuple[dict[str, dict[str, Any]], int]:
                     "durationMin": dur_min,
                     "streetNames": [label],
                     "source": "curated_skybridge",
+                    "connectorType": connector_type,
+                    "tapOutRequired": tap_out_required,
                 }
                 out[rev_key] = {
                     "coords": list(reversed(pts)),
@@ -332,6 +338,8 @@ def build_transfer_shapes() -> tuple[dict[str, dict[str, Any]], int]:
                     "durationMin": dur_min,
                     "streetNames": [label],
                     "source": "curated_skybridge",
+                    "connectorType": connector_type,
+                    "tapOutRequired": tap_out_required,
                 }
                 print(f"  [TRANSFER] {fs['id']} ({fs['name']}) <-> {ts['id']} ({ts['name']}): {dist_m} m ({label})")
 

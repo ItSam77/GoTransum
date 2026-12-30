@@ -79,12 +79,21 @@ impl StreetCacheService {
                     } else {
                         ts.source.clone()
                     },
+                    connector_type: ts.connector_type.clone(),
+                    tap_out_required: ts.tap_out_required,
                 });
             }
         }
 
+        let (from_is_stop, to_is_stop) = infer_stop_endpoints(&job.slot, &job.profile);
         let seg = self
-            .fetch_street_segment(&job.from, &job.to, &job.profile)
+            .fetch_street_segment_with_endpoints(
+                &job.from,
+                &job.to,
+                &job.profile,
+                from_is_stop,
+                to_is_stop,
+            )
             .await?;
         Some(StreetSegmentResult {
             slot: job.slot.clone(),
@@ -93,6 +102,8 @@ impl StreetCacheService {
             duration_min: seg.duration_min,
             street_names: seg.street_names,
             source: seg.source,
+            connector_type: None,
+            tap_out_required: None,
         })
     }
 
@@ -101,6 +112,19 @@ impl StreetCacheService {
         from: &LatLon,
         to: &LatLon,
         profile: &str,
+    ) -> Option<CachedStreetSegment> {
+        let is_transfer = profile == "transfer";
+        self.fetch_street_segment_with_endpoints(from, to, profile, is_transfer, is_transfer)
+            .await
+    }
+
+    pub async fn fetch_street_segment_with_endpoints(
+        &self,
+        from: &LatLon,
+        to: &LatLon,
+        profile: &str,
+        from_is_stop: bool,
+        to_is_stop: bool,
     ) -> Option<CachedStreetSegment> {
         if !from.lat.is_finite()
             || !from.lon.is_finite()
@@ -127,7 +151,9 @@ impl StreetCacheService {
             _ => "walk",
         };
         let cache_key = format!(
-            "{norm_profile}|{:.5},{:.5}|{:.5},{:.5}",
+            "{norm_profile}|{}{}|{:.5},{:.5}|{:.5},{:.5}",
+            u8::from(from_is_stop),
+            u8::from(to_is_stop),
             from.lat, from.lon, to.lat, to.lon
         );
 
@@ -137,8 +163,14 @@ impl StreetCacheService {
 
         let resolved = match norm_profile {
             "ojol" => self.resolve_ojol_segment(from, to, straight_m).await,
-            "transfer" => self.resolve_transfer_segment(from, to, straight_m).await,
-            _ => self.resolve_walk_segment(from, to, straight_m).await,
+            "transfer" => {
+                self.resolve_transfer_segment(from, to, straight_m, from_is_stop, to_is_stop)
+                    .await
+            }
+            _ => {
+                self.resolve_walk_segment(from, to, straight_m, from_is_stop, to_is_stop)
+                    .await
+            }
         };
 
         if let Some(ref seg) = resolved {
@@ -260,6 +292,8 @@ impl StreetCacheService {
         to: &LatLon,
         straight_m: f64,
         is_transfer: bool,
+        from_is_stop: bool,
+        to_is_stop: bool,
     ) -> Option<CachedStreetSegment> {
         let osrm_profile = if is_transfer { "transfer" } else { "walk" };
         let osrm_url = format!(
@@ -271,9 +305,16 @@ impl StreetCacheService {
             from.lon, from.lat, to.lon, to.lat
         );
 
-        if is_transfer {
+        if is_transfer || from_is_stop || to_is_stop {
             if let Some(res) = self
-                .query_valhalla_pedestrian(from, to, straight_m, true)
+                .query_valhalla_pedestrian(
+                    from,
+                    to,
+                    straight_m,
+                    is_transfer,
+                    from_is_stop,
+                    to_is_stop,
+                )
                 .await
             {
                 return Some(res);
@@ -290,7 +331,7 @@ impl StreetCacheService {
             {
                 return Some(res);
             }
-            return build_short_walk_fallback(from, to, straight_m, true);
+            return build_short_walk_fallback(from, to, straight_m, is_transfer);
         }
 
         if let Some(res) = self
@@ -305,7 +346,7 @@ impl StreetCacheService {
         {
             return Some(res);
         }
-        self.query_valhalla_pedestrian(from, to, straight_m, false)
+        self.query_valhalla_pedestrian(from, to, straight_m, false, false, false)
             .await
             .or_else(|| build_short_walk_fallback(from, to, straight_m, false))
     }
@@ -315,8 +356,10 @@ impl StreetCacheService {
         from: &LatLon,
         to: &LatLon,
         straight_m: f64,
+        from_is_stop: bool,
+        to_is_stop: bool,
     ) -> Option<CachedStreetSegment> {
-        self.resolve_foot_or_valhalla(from, to, straight_m, false)
+        self.resolve_foot_or_valhalla(from, to, straight_m, false, from_is_stop, to_is_stop)
             .await
     }
 
@@ -325,8 +368,10 @@ impl StreetCacheService {
         from: &LatLon,
         to: &LatLon,
         straight_m: f64,
+        from_is_stop: bool,
+        to_is_stop: bool,
     ) -> Option<CachedStreetSegment> {
-        self.resolve_foot_or_valhalla(from, to, straight_m, true)
+        self.resolve_foot_or_valhalla(from, to, straight_m, true, from_is_stop, to_is_stop)
             .await
     }
 
@@ -435,13 +480,16 @@ impl StreetCacheService {
         to: &LatLon,
         straight_m: f64,
         is_transfer: bool,
+        from_is_stop: bool,
+        to_is_stop: bool,
     ) -> Option<CachedStreetSegment> {
-        let payload = if is_transfer {
+        let stop_radius_m = compute_stop_snap_radius_m(straight_m);
+        let loc_from = build_valhalla_pedestrian_location(from, from_is_stop, stop_radius_m);
+        let loc_to = build_valhalla_pedestrian_location(to, to_is_stop, stop_radius_m);
+        let use_shortest = is_transfer || from_is_stop || to_is_stop;
+        let payload = if use_shortest {
             serde_json::json!({
-                "locations": [
-                    { "lat": from.lat, "lon": from.lon },
-                    { "lat": to.lat, "lon": to.lon }
-                ],
+                "locations": [loc_from, loc_to],
                 "costing": "pedestrian",
                 "costing_options": {
                     "pedestrian": {
@@ -455,10 +503,7 @@ impl StreetCacheService {
             })
         } else {
             serde_json::json!({
-                "locations": [
-                    { "lat": from.lat, "lon": from.lon },
-                    { "lat": to.lat, "lon": to.lon }
-                ],
+                "locations": [loc_from, loc_to],
                 "costing": "pedestrian",
                 "costing_options": {
                     "pedestrian": {
@@ -485,7 +530,16 @@ impl StreetCacheService {
         let trip = data.trip?;
         let leg = trip.legs.into_iter().next()?;
         let raw_lat_lon = decode_polyline6(&leg.shape, 1e6);
-        let distance_m = (trip.summary.length * 1000.0).round() as u32;
+        if raw_lat_lon.len() < 2 {
+            return None;
+        }
+        let snap_start_m =
+            haversine_meters(from.lat, from.lon, raw_lat_lon[0][0], raw_lat_lon[0][1]);
+        let last = raw_lat_lon[raw_lat_lon.len() - 1];
+        let snap_end_m = haversine_meters(to.lat, to.lon, last[0], last[1]);
+        let extra_anchor_m = if snap_start_m > 12.0 { snap_start_m } else { 0.0 }
+            + if snap_end_m > 12.0 { snap_end_m } else { 0.0 };
+        let distance_m = ((trip.summary.length * 1000.0) + extra_anchor_m).round() as u32;
         if !is_sane_walk_route(&raw_lat_lon, distance_m, straight_m, is_transfer) {
             return None;
         }
@@ -706,6 +760,42 @@ fn normalize_street_names(raw: Vec<String>) -> Vec<String> {
     out
 }
 
+fn infer_stop_endpoints(slot: &str, profile: &str) -> (bool, bool) {
+    if profile == "transfer" || slot.starts_with("transfer") {
+        (true, true)
+    } else if slot.starts_with("first-mile") {
+        (false, true)
+    } else if slot.starts_with("last-mile") {
+        (true, false)
+    } else {
+        (false, false)
+    }
+}
+
+fn compute_stop_snap_radius_m(straight_m: f64) -> u32 {
+    ((straight_m * 0.35).floor() as u32).clamp(15, 35)
+}
+
+fn build_valhalla_pedestrian_location(
+    pt: &LatLon,
+    is_stop: bool,
+    stop_radius_m: u32,
+) -> serde_json::Value {
+    if is_stop {
+        serde_json::json!({
+            "lat": pt.lat,
+            "lon": pt.lon,
+            "radius": stop_radius_m,
+            "rank_candidates": false
+        })
+    } else {
+        serde_json::json!({
+            "lat": pt.lat,
+            "lon": pt.lon
+        })
+    }
+}
+
 fn has_excessive_snap_jump(raw_coords: &[[f64; 2]], from: &LatLon, to: &LatLon, max_snap_m: f64) -> bool {
     if raw_coords.len() < 2 {
         return true;
@@ -861,7 +951,10 @@ fn build_short_walk_fallback(
 
 #[cfg(test)]
 mod tests {
-    use super::{build_short_walk_fallback, contains_toll_road_name, is_sane_walk_route};
+    use super::{
+        build_short_walk_fallback, build_valhalla_pedestrian_location, compute_stop_snap_radius_m,
+        contains_toll_road_name, infer_stop_endpoints, is_sane_walk_route,
+    };
     use crate::models::LatLon;
 
     #[test]
@@ -910,5 +1003,29 @@ mod tests {
         assert!(!is_sane_walk_route(&coords, 2_247, 138.0, true));
         assert!(is_sane_walk_route(&coords, 324, 138.0, true));
         assert!(is_sane_walk_route(&coords, 1_464, 397.3, true));
+    }
+
+    #[test]
+    fn infers_stop_endpoints_from_slot_and_profile() {
+        assert_eq!(infer_stop_endpoints("transfer-0", "transfer"), (true, true));
+        assert_eq!(infer_stop_endpoints("first-mile", "walk"), (false, true));
+        assert_eq!(infer_stop_endpoints("last-mile", "walk"), (true, false));
+        assert_eq!(infer_stop_endpoints("direct-walk", "walk"), (false, false));
+    }
+
+    #[test]
+    fn builds_multi_exit_valhalla_locations_for_stops_only() {
+        assert_eq!(compute_stop_snap_radius_m(50.0), 17);
+        assert_eq!(compute_stop_snap_radius_m(98.0), 34);
+        assert_eq!(compute_stop_snap_radius_m(390.0), 35);
+
+        let pt = LatLon { lat: -6.205702, lon: 106.82223 };
+        let stop_loc = build_valhalla_pedestrian_location(&pt, true, 35);
+        assert_eq!(stop_loc["radius"], 35);
+        assert_eq!(stop_loc["rank_candidates"], false);
+
+        let pin_loc = build_valhalla_pedestrian_location(&pt, false, 35);
+        assert!(pin_loc.get("radius").is_none());
+        assert!(pin_loc.get("rank_candidates").is_none());
     }
 }

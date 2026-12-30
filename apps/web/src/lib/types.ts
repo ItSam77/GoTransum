@@ -185,6 +185,8 @@ export interface StreetSegmentResult {
   duration_min: number;
   street_names: string[];
   source: string;
+  connector_type?: "paid_jpo" | "skybridge" | "jpo" | "tunnel" | "underground" | string | null;
+  tap_out_required?: boolean | null;
 }
 
 export interface StreetBatchResponse {
