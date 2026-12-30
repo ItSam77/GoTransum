@@ -10,6 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const CONSENSUS_MIN_REPORTS: usize = 3;
 pub const REPORT_TTL_SECS: u64 = 90 * 60;
 const MAX_STORED_REPORTS: usize = 500;
+const MAX_ADMIN_ALERTS: usize = 50;
 
 #[derive(Debug, Clone)]
 struct StoredReport {
@@ -19,6 +20,16 @@ struct StoredReport {
     summary_id: String,
     reporter_hash: [u8; 32],
     created_at_epoch: u64,
+}
+
+#[derive(Debug, Clone)]
+struct VerifiedAdminAlert {
+    line_id: String,
+    issue_type: String,
+    direction_hint: Option<String>,
+    summary_id: String,
+    created_at_epoch: u64,
+    expires_at_epoch: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -32,12 +43,14 @@ pub struct ActiveCommunityAlert {
     pub summary_id: String,
     pub report_count: usize,
     pub updated_at_epoch: u64,
+    pub source: String,
+    pub expires_at_epoch: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SubmitReportOutcome {
     pub accepted: bool,
-    pub status: String, // "active" | "pending_consensus" | "needs_corridor" | "rejected_spam"
+    pub status: String,
     pub message: String,
     pub classification: ReportClassification,
     pub consensus_count: usize,
@@ -54,6 +67,7 @@ pub struct ActiveReportsResponse {
 
 pub struct ReportService {
     reports: Mutex<Vec<StoredReport>>,
+    admin_alerts: Mutex<Vec<VerifiedAdminAlert>>,
 }
 
 impl Default for ReportService {
@@ -66,7 +80,54 @@ impl ReportService {
     pub fn new() -> Self {
         Self {
             reports: Mutex::new(Vec::new()),
+            admin_alerts: Mutex::new(Vec::new()),
         }
+    }
+
+    pub fn publish_verified_admin_alert(
+        &self,
+        classification: ReportClassification,
+        ttl_secs: u64,
+    ) -> Vec<String> {
+        if classification.line_ids.is_empty() {
+            return Vec::new();
+        }
+        let now = now_epoch_secs();
+        let expires_at_epoch = now.saturating_add(ttl_secs);
+        let mut guard = self.admin_alerts.lock().unwrap_or_else(|e| e.into_inner());
+        prune_expired_admin(&mut guard, now);
+
+        let mut published = Vec::new();
+        for lid in classification.line_ids {
+            guard.retain(|a| !(a.line_id == lid && a.issue_type == classification.issue_type));
+            guard.push(VerifiedAdminAlert {
+                line_id: lid.clone(),
+                issue_type: classification.issue_type.clone(),
+                direction_hint: classification.direction_hint.clone(),
+                summary_id: classification.summary_id.clone(),
+                created_at_epoch: now,
+                expires_at_epoch,
+            });
+            published.push(lid);
+        }
+
+        if guard.len() > MAX_ADMIN_ALERTS {
+            let drop_n = guard.len() - MAX_ADMIN_ALERTS;
+            guard.drain(0..drop_n);
+        }
+        published
+    }
+
+    pub fn clear_verified_alerts(&self, target_line_id: Option<&str>) -> usize {
+        let now = now_epoch_secs();
+        let mut guard = self.admin_alerts.lock().unwrap_or_else(|e| e.into_inner());
+        prune_expired_admin(&mut guard, now);
+        let before = guard.len();
+        match target_line_id {
+            None => guard.clear(),
+            Some(lid) => guard.retain(|a| !a.line_id.eq_ignore_ascii_case(lid)),
+        }
+        before.saturating_sub(guard.len())
     }
 
     pub fn record_classified_report(
@@ -161,6 +222,34 @@ impl ReportService {
 
     pub fn list_active_alerts(&self, index: &TransitIndex) -> ActiveReportsResponse {
         let now = now_epoch_secs();
+        let mut alerts = Vec::new();
+        let mut admin_keys: HashSet<(String, String)> = HashSet::new();
+
+        {
+            let mut admin_guard = self.admin_alerts.lock().unwrap_or_else(|e| e.into_inner());
+            prune_expired_admin(&mut admin_guard, now);
+            for a in admin_guard.iter() {
+                admin_keys.insert((a.line_id.clone(), a.issue_type.clone()));
+                let (line_name, mode) = index
+                    .get_line(&a.line_id)
+                    .map(|l| (l.name.clone(), l.mode.clone()))
+                    .unwrap_or_else(|| (a.line_id.clone(), "tj".to_string()));
+                alerts.push(ActiveCommunityAlert {
+                    line_id: a.line_id.clone(),
+                    line_name,
+                    mode,
+                    issue_label: issue_type_label(&a.issue_type).to_string(),
+                    issue_type: a.issue_type.clone(),
+                    direction_hint: a.direction_hint.clone(),
+                    summary_id: a.summary_id.clone(),
+                    report_count: 1,
+                    updated_at_epoch: a.created_at_epoch,
+                    source: "verified_admin".to_string(),
+                    expires_at_epoch: Some(a.expires_at_epoch),
+                });
+            }
+        }
+
         let mut guard = self.reports.lock().unwrap_or_else(|e| e.into_inner());
         prune_expired(&mut guard, now);
 
@@ -172,10 +261,12 @@ impl ReportService {
                 .push(r);
         }
 
-        let mut alerts = Vec::new();
         let mut pending_clusters = 0usize;
 
         for ((line_id, issue_type), items) in clusters {
+            if admin_keys.contains(&(line_id.clone(), issue_type.clone())) {
+                continue;
+            }
             let unique_reporters: HashSet<[u8; 32]> = items.iter().map(|r| r.reporter_hash).collect();
             let count = unique_reporters.len();
             if count < CONSENSUS_MIN_REPORTS {
@@ -201,12 +292,17 @@ impl ReportService {
                 summary_id: latest.summary_id.clone(),
                 report_count: count,
                 updated_at_epoch: latest.created_at_epoch,
+                source: "community".to_string(),
+                expires_at_epoch: Some(latest.created_at_epoch.saturating_add(REPORT_TTL_SECS)),
             });
         }
 
         alerts.sort_by(|a, b| {
-            b.report_count
-                .cmp(&a.report_count)
+            let a_admin = a.source == "verified_admin";
+            let b_admin = b.source == "verified_admin";
+            b_admin
+                .cmp(&a_admin)
+                .then_with(|| b.report_count.cmp(&a.report_count))
                 .then_with(|| b.updated_at_epoch.cmp(&a.updated_at_epoch))
         });
 
@@ -232,6 +328,10 @@ fn issue_type_label(issue_type: &str) -> &'static str {
 
 fn prune_expired(reports: &mut Vec<StoredReport>, now: u64) {
     reports.retain(|r| now.saturating_sub(r.created_at_epoch) <= REPORT_TTL_SECS);
+}
+
+fn prune_expired_admin(alerts: &mut Vec<VerifiedAdminAlert>, now: u64) {
+    alerts.retain(|a| now < a.expires_at_epoch);
 }
 
 fn now_epoch_secs() -> u64 {
@@ -314,5 +414,23 @@ mod tests {
         assert_eq!(h1, h1_repeat);
         assert_ne!(h1, h2);
         assert_ne!(h1, h1_other_key);
+    }
+
+    #[test]
+    fn verified_admin_alert_is_immediately_active_and_clearable() {
+        let svc = ReportService::new();
+        let published = svc.publish_verified_admin_alert(sample_class("TJ_1"), 7200);
+        assert_eq!(published, vec!["TJ_1".to_string()]);
+
+        let published_dup = svc.publish_verified_admin_alert(sample_class("TJ_1"), 3600);
+        assert_eq!(published_dup, vec!["TJ_1".to_string()]);
+        {
+            let guard = svc.admin_alerts.lock().unwrap();
+            assert_eq!(guard.len(), 1);
+        }
+
+        assert_eq!(svc.clear_verified_alerts(Some("MRT_NS")), 0);
+        assert_eq!(svc.clear_verified_alerts(Some("tj_1")), 1);
+        assert_eq!(svc.clear_verified_alerts(None), 0);
     }
 }

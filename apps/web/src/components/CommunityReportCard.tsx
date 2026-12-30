@@ -83,31 +83,50 @@ export function CommunityReportCard() {
               <span>Laporan Lapangan Penumpang</span>
             </h2>
             <p className="text-xs sm:text-sm text-hud-muted leading-relaxed">
-              Alternatif crowdsourcing aman tanpa scraping media sosial. Laporan akan tampil aktif
-              di saran rute setelah dikonfirmasi minimal{" "}
-              <strong>{consensusRequired} pelapor berbeda</strong> dalam 90 menit.
+              Alternatif aman tanpa scraping media sosial — gabungan info{" "}
+              <strong>terverifikasi admin</strong> dan laporan warga yang tampil aktif setelah
+              dikonfirmasi minimal <strong>{consensusRequired} pelapor berbeda</strong> dalam 90
+              menit.
             </p>
           </div>
 
           {alerts.length > 0 ? (
             <ul className="space-y-2">
-              {alerts.map((al) => (
-                <li
-                  key={`${al.line_id}-${al.issue_type}`}
-                  className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2 font-bold text-amber-950">
-                    <span className="inline-flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" aria-hidden="true" />
-                      {al.line_name}
-                    </span>
-                    <span className="tabular-nums">{al.report_count} laporan</span>
-                  </div>
-                  <p className="text-amber-900">
-                    <strong>{al.issue_label}:</strong> {al.summary_id}
-                  </p>
-                </li>
-              ))}
+              {alerts.map((al) => {
+                const isAdmin = al.source === "verified_admin";
+                return (
+                  <li
+                    key={`${al.source || "community"}-${al.line_id}-${al.issue_type}`}
+                    className={`rounded-xl border px-3 py-2.5 text-xs space-y-1 ${
+                      isAdmin
+                        ? "bg-rose-50 border-rose-200"
+                        : "bg-amber-50 border-amber-200"
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center justify-between gap-2 font-bold ${
+                        isAdmin ? "text-rose-950" : "text-amber-950"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <AlertTriangle
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isAdmin ? "text-rose-700" : "text-amber-700"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {al.line_name}
+                      </span>
+                      <span className="tabular-nums shrink-0">
+                        {isAdmin ? "Terverifikasi Admin" : `${al.report_count} laporan`}
+                      </span>
+                    </div>
+                    <p className={isAdmin ? "text-rose-900" : "text-amber-900"}>
+                      <strong>{al.issue_label}:</strong> {al.summary_id}
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <div className="rounded-xl bg-hud-inset border border-hud-border px-3.5 py-3 text-xs text-hud-muted flex items-start gap-2">

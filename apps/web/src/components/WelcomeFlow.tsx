@@ -60,7 +60,6 @@ export function PreloaderOverlay({ visible, stopsCount }: PreloaderOverlayProps)
           </p>
         </div>
 
-        {/* Transit corridor track progress indicator */}
         <div className="w-full space-y-2 pt-1">
           <div className="relative h-2 w-full rounded-full bg-slate-200 overflow-hidden">
             <div className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-sky-500 to-hud-navy animate-gotransit-track" />
@@ -152,7 +151,6 @@ export function WelcomeModal({
       className="fixed inset-0 z-40 flex items-start sm:items-center justify-center p-3 sm:p-4 pt-6 sm:pt-4 overflow-y-auto bg-slate-900/20 backdrop-blur-[2px]"
     >
       <div className="my-auto animate-gotransit-fade-up w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200/90 p-4 sm:p-6 space-y-4">
-        {/* Card Top Row */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <GoTransitMark className="w-7 h-7 shrink-0" />

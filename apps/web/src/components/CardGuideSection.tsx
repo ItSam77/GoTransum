@@ -67,7 +67,6 @@ export function CardGuideSection() {
 
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-5">
-      {/* Header + Mode Filter Chips */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-hud-navy flex items-center gap-2">
@@ -124,7 +123,6 @@ export function CardGuideSection() {
         </div>
       </div>
 
-      {/* Active Mode Filter Banner */}
       {selectedModeMeta && (
         <div className="rounded-xl bg-white border border-sky-300 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-hud-ink font-semibold">
@@ -148,7 +146,6 @@ export function CardGuideSection() {
         </div>
       )}
 
-      {/* Visual Payment Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {TRANSIT_CARDS.map((card) => {
           const modeSupport = activeMode === "all" ? null : card.support[activeMode];
@@ -168,7 +165,6 @@ export function CardGuideSection() {
               className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition-colors ${containerStyle}`}
             >
               <div className="space-y-3">
-                {/* Title + Status */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <CardInstrumentIcon type={card.icon} />
@@ -180,15 +176,12 @@ export function CardGuideSection() {
                   {modeSupport && <SupportStatusPill level={modeSupport} />}
                 </div>
 
-                {/* Issuers */}
                 <p className="text-xs font-semibold text-hud-cyan-deep leading-snug">
                   {card.issuers}
                 </p>
 
-                {/* Description */}
                 <p className="text-xs text-hud-muted leading-relaxed">{card.description}</p>
 
-                {/* Mode Coverage Chips */}
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {TRANSIT_MODES.map((m) => {
                     const level = card.support[m.key];
@@ -225,7 +218,6 @@ export function CardGuideSection() {
                 </div>
               </div>
 
-              {/* Safe Balance & Note Footer */}
               <div className="pt-3 border-t border-slate-200/80 space-y-1 text-xs">
                 <div className="flex flex-wrap items-baseline justify-between gap-1.5 tabular-nums">
                   <span className="font-semibold text-hud-muted">Saldo aman:</span>
@@ -238,7 +230,6 @@ export function CardGuideSection() {
         })}
       </div>
 
-      {/* Collapsible Matrix Table Toggle */}
       <div className="space-y-3">
         <button
           type="button"
@@ -304,7 +295,6 @@ export function CardGuideSection() {
         )}
       </div>
 
-      {/* 3 Practical Tap Rules Strip (single unified surface with dividers) */}
       <div className="rounded-2xl bg-white border border-slate-200 divide-y md:divide-y-0 md:divide-x divide-slate-200 grid grid-cols-1 md:grid-cols-3">
         {TAP_GOLDEN_RULES.map((rule) => (
           <div key={rule.title} className="p-4 space-y-1">

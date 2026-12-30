@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronRight } from "lucide-react";
 import {
   formatRange,
   formatRupiahRange,
@@ -361,12 +361,34 @@ export function RouteCard({
         directOjolHigh={option.total_high}
       />
 
-      {activeAlerts.length > 0 && (
-        <div className="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs text-amber-950">
-          <strong>Info warga ({activeAlerts[0].report_count}x):</strong>{" "}
-          {activeAlerts[0].issue_label} — {activeAlerts[0].summary_id}
-        </div>
-      )}
+      {activeAlerts.length > 0 && (() => {
+        const lead = activeAlerts[0];
+        const isAdmin = lead.source === "verified_admin";
+        return (
+          <div
+            className={`mt-1.5 rounded-lg border px-2.5 py-1 text-xs flex items-start gap-1.5 ${
+              isAdmin
+                ? "bg-rose-50 border-rose-300 text-rose-950"
+                : "bg-amber-50 border-amber-200 text-amber-950"
+            }`}
+          >
+            <AlertTriangle
+              className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                isAdmin ? "text-rose-700" : "text-amber-700"
+              }`}
+              aria-hidden="true"
+            />
+            <span>
+              <strong>
+                {isAdmin
+                  ? "Info gangguan terverifikasi:"
+                  : `Info warga (${lead.report_count}x):`}
+              </strong>{" "}
+              {lead.issue_label} — {lead.summary_id}
+            </span>
+          </div>
+        );
+      })()}
     </article>
   );
 }

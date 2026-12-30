@@ -78,7 +78,6 @@ export function FareSummarySection() {
           </span>
         </div>
 
-        {/* Mobile stacked fare list (no horizontal clipping) */}
         <div className="sm:hidden divide-y divide-slate-100">
           {FARE_TABLE.map((row) => (
             <div key={row.mode} className="py-3 space-y-1.5">
@@ -99,7 +98,6 @@ export function FareSummarySection() {
           ))}
         </div>
 
-        {/* Desktop & tablet structured fare table */}
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
@@ -133,7 +131,6 @@ export function FareSummarySection() {
           </table>
         </div>
 
-        {/* Cashback Info Callout */}
         <div className="rounded-xl bg-amber-50/80 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-950 leading-relaxed space-y-1">
           <div className="font-bold">Info Cashback Tarif Integrasi (Aplikasi JakLingko)</div>
           <p>
@@ -148,7 +145,6 @@ export function FareSummarySection() {
           </p>
         </div>
 
-        {/* Related Feature Links */}
         <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
           <Link
             href="/kalkulator"

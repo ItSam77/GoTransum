@@ -1,4 +1,3 @@
-// Tactical Anime Daylight vector basemap builder (clean ceramic roads, cel-cyan water, blueprint buildings)
 export function buildCleanVectorStyle(rawStyle: Record<string, unknown>) {
   const style = JSON.parse(JSON.stringify(rawStyle || {})) as {
     layers?: Array<Record<string, unknown>>;

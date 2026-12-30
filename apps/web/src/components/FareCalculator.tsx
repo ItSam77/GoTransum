@@ -404,10 +404,8 @@ export function FareCalculator() {
     const totalSeparateCost = nonIntegratedRail + tjSpecialAirport;
     const withinThreeHours = !fare.jaklingko_expired_180 && activeOption.total_high <= 180;
 
-    // 1. Kartu Reguler (per tap jika di luar plafon intramoda 3 jam)
     const regularCardTotal = fare.regular_transit_total + extraTjCost;
 
-    // 2. Kartu Berhak Tarif Integrasi (Pergub DKI No. 31/2026: maks Rp5.000 intramoda TJ / Rp10.000 antarmoda & Transjabodetabek per 3 jam)
     const integrationBaseTotal = fare.jaklingko_eligible
       ? fare.transit_total
       : fare.regular_transit_total;
@@ -430,7 +428,6 @@ export function FareCalculator() {
       integrationStatus = "Hangus (> 180 mnt)";
     }
 
-    // 3. Kartu JakLingko (otomatis dapat intramoda Rp5.000 / Transjabodetabek Rp10.000 & Integrasi antarmoda)
     const tjFamilyTotal = tjTransjaboInRoute + tjRegularInRoute + extraTjCost;
     const tjJaklingkoFlat =
       tjFamilyTotal > 0
@@ -494,7 +491,6 @@ export function FareCalculator() {
       </div>
 
       <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
-        {/* Preset Chips + Multi-tap TJ Toggle */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             {STOP_PRESETS.map((preset) => {
@@ -542,7 +538,6 @@ export function FareCalculator() {
           </button>
         </div>
 
-        {/* Stop A <-> Stop B Pickers */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <StopOnlyInput
             roleLabel="Halte atau stasiun asal"
@@ -577,7 +572,6 @@ export function FareCalculator() {
           />
         </div>
 
-        {/* Result Area */}
         {loading && !resp ? (
           <div className="rounded-xl bg-hud-inset border border-hud-border p-3.5 text-xs sm:text-sm font-medium text-hud-muted">
             Menghitung tarif antar-halte...
@@ -592,7 +586,6 @@ export function FareCalculator() {
           </div>
         ) : (
           <div className="space-y-3.5 pt-2 border-t border-slate-100">
-            {/* Compact Single Header Bar: Route Options + Ribbon + Duration + Map Link */}
             <div className="rounded-xl bg-hud-inset border border-hud-border px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <div className="flex items-center gap-1">
@@ -628,9 +621,7 @@ export function FareCalculator() {
               </div>
             </div>
 
-            {/* 3 Minimalist Price Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* 1. Kartu Reguler */}
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-hud-muted">
@@ -644,7 +635,6 @@ export function FareCalculator() {
                 <div className="text-xs text-hud-muted sm:truncate leading-snug">Tarif normal per moda</div>
               </div>
 
-              {/* 2. Kartu Hak Integrasi */}
               <div
                 className={`rounded-xl p-3.5 space-y-1 border ${
                   cardComparison.integrationEligible
@@ -669,7 +659,6 @@ export function FareCalculator() {
                 </div>
               </div>
 
-              {/* 3. Kartu JakLingko */}
               <div
                 className={`rounded-xl p-3.5 space-y-1 border ${
                   cardComparison.beneficial
@@ -724,7 +713,6 @@ export function FareCalculator() {
               </div>
             )}
 
-            {/* Collapsible Details Toggle + Link to Card Guide */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button

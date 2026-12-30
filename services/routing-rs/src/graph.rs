@@ -333,7 +333,6 @@ fn build_network_geojson(
     let mut non_brt_features = Vec::new();
     let mut mikrotrans_features = Vec::new();
 
-    // Stable iteration order sorted by line_dir key
     let mut keys: Vec<&String> = ride_by_line_dir.keys().collect();
     keys.sort();
     let mut drawn_lines: HashSet<String> = HashSet::new();

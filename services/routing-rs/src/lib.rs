@@ -9,4 +9,5 @@ pub mod reports;
 pub mod router;
 pub mod shapes;
 pub mod street;
+pub mod telegram;
 

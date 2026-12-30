@@ -899,7 +899,6 @@ impl GeocodeService {
             dest.push((item, dist_m));
         };
 
-        // 1. Curated POIs matching query tokens
         for parsed_poi in &index.pois {
             let poi = &parsed_poi.poi;
             let nl = poi.name.to_lowercase();
@@ -923,7 +922,6 @@ impl GeocodeService {
             );
         }
 
-        // 2. Deep SQLite FTS5 places sorted by squared distance to anchor
         if let Some(ref pool) = self.places_pool {
             let mut fts_queries = Vec::new();
             if let Some(fq) = build_fts_query(&expanded) {

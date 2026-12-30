@@ -897,9 +897,7 @@ mod tests {
     #[test]
     fn rejects_extreme_pedestrian_transfer_detours() {
         let coords = [[-6.207, 106.797], [-6.208, 106.796]];
-        // 2,247 m loop for a 138 m station transfer must be rejected
         assert!(!is_sane_walk_route(&coords, 2_247, 138.0, true));
-        // Clean 324 m walkway for a 138 m station transfer must be accepted
         assert!(is_sane_walk_route(&coords, 324, 138.0, true));
     }
 }

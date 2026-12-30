@@ -183,7 +183,6 @@ export function LandingPage() {
   return (
     <>
       <SiteShell mapHref={mapHref} hideMobileBackLink>
-        {/* Hero: Calm Daylight Sky Canvas */}
         <section className="relative border-b border-[#dce6f2] bg-gradient-to-b from-[#ebf4fc] via-[#f4f8fd] to-[#f6f9fc]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-12 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
@@ -204,7 +203,6 @@ export function LandingPage() {
                 </p>
               </div>
 
-              {/* Primary Search Surface */}
               <div className="rounded-2xl bg-white border border-[#cbd9e8] shadow-[0_14px_34px_-16px_rgba(17,28,51,0.14)] p-4 sm:p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-bold text-[#111c33]">
@@ -257,12 +255,10 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Right: Live-Feeling Transit Pulse (Stats + Rotating Fact + Official Operator Channels) */}
             <aside
               aria-label="Fakta jaringan transit GoTransum"
               className="lg:col-span-5 rounded-2xl bg-white border border-[#dce6f2] shadow-[0_14px_34px_-16px_rgba(17,28,51,0.12)] p-5 sm:p-6 space-y-5"
             >
-              {/* Network Scale Numbers */}
               <div className="grid grid-cols-2 gap-4 divide-x divide-[#e5edf6]">
                 <div>
                   <strong className="block font-display text-4xl sm:text-[2.5rem] font-bold tracking-[-0.03em] text-[#0369a1] tabular-nums leading-none">
@@ -283,7 +279,6 @@ export function LandingPage() {
                 </div>
               </div>
 
-              {/* Rotating "Tahukah kamu?" Fact (auto-cycles every 4.5s with fade) */}
               <div className="border-t border-[#e5edf6] pt-4 space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-base font-bold text-[#111c33]">
@@ -317,10 +312,8 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Asymmetric Editorial Wayfinding Directory */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left: Single Unified Station-Board Style Directory */}
             <div className="lg:col-span-7 space-y-4">
               <div className="space-y-1">
                 <h2 className="font-display text-2xl font-bold text-[#111c33]">
@@ -362,7 +355,6 @@ export function LandingPage() {
               </div>
             </div>
 
-            {/* Right: Calm Misty-Sky Quick Start Panel */}
             <aside
               aria-label="Cara memulai perjalanan di GoTransum"
               className="lg:col-span-5 rounded-2xl bg-[#ebf3fa] border border-[#d5e3f0] p-5 sm:p-6 space-y-5"

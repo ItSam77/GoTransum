@@ -1099,7 +1099,6 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert("x-real-ip", HeaderValue::from_static("198.51.100.7"));
 
-        // Missing secret -> falls back to direct socket IP
         let ip_missing = extract_client_ip_with_config(
             &headers,
             Some("203.0.113.10".to_string()),
@@ -1108,7 +1107,6 @@ mod tests {
         );
         assert_eq!(ip_missing, "203.0.113.10");
 
-        // Wrong secret -> falls back to direct socket IP
         headers.insert("x-proxy-secret", HeaderValue::from_static("wrong-secret"));
         let ip_wrong = extract_client_ip_with_config(
             &headers,
@@ -1118,7 +1116,6 @@ mod tests {
         );
         assert_eq!(ip_wrong, "203.0.113.10");
 
-        // Matching secret -> trusts forwarded IP
         headers.insert("x-proxy-secret", HeaderValue::from_static("super-secret"));
         let ip_ok = extract_client_ip_with_config(
             &headers,

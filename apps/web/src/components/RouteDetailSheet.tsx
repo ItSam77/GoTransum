@@ -2,9 +2,12 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bike,
+  Bookmark,
+  BookmarkCheck,
   ChevronDown,
   Clock,
   ExternalLink,
@@ -29,6 +32,7 @@ import {
   isLightHexColor,
 } from "@/lib/format";
 import type {
+  ActiveCommunityAlert,
   BanjirkuNearbyPoint,
   BanjirkuNearbyRouteResponse,
   MapFocusSegment,
@@ -51,7 +55,10 @@ interface RouteDetailSheetProps {
   originCoords: LatLonPoint;
   destCoords: LatLonPoint;
   streetBySlot: Record<string, StreetSegmentResult | null>;
+  activeAlerts?: ActiveCommunityAlert[];
   focusedSegmentId?: string | null;
+  isSavedOffline?: boolean;
+  onToggleSaveOffline?: () => void;
   onFocusSegment?: (seg: MapFocusSegment | null) => void;
   onSelectOption?: (idx: number) => void;
   onClose: () => void;
@@ -273,7 +280,10 @@ export function RouteDetailSheet({
   originCoords,
   destCoords,
   streetBySlot,
+  activeAlerts = [],
   focusedSegmentId = null,
+  isSavedOffline = false,
+  onToggleSaveOffline,
   onFocusSegment,
   onSelectOption: _onSelectOption,
   onClose,
@@ -465,7 +475,6 @@ export function RouteDetailSheet({
       out.push(label ? { lat, lon, label } : { lat, lon });
     };
 
-    // Prioritize boarding/alighting stops with human-readable labels, then origin/dest
     for (const leg of option.transit_route.legs) {
       if (leg.kind !== "ride") continue;
       if (leg.coords.length >= 1) {
@@ -480,7 +489,6 @@ export function RouteDetailSheet({
     pushPoint(originCoords.lat, originCoords.lon, originLabel);
     pushPoint(destCoords.lat, destCoords.lon, destLabel);
 
-    // Sample intermediate route coordinates up to 50 points
     for (const leg of option.transit_route.legs) {
       if (leg.kind !== "ride" || out.length >= 50) break;
       const step = Math.max(1, Math.ceil(leg.coords.length / 8));
@@ -511,7 +519,6 @@ export function RouteDetailSheet({
         }
       })
       .catch(() => {
-        // Strictly fail-open: never disturb routing or show a red error
         if (!controller.signal.aborted) setNearbyWaterAlert(null);
       });
     return () => controller.abort();
@@ -632,7 +639,6 @@ export function RouteDetailSheet({
       } rounded-t-2xl border-t border-slate-200 md:inset-y-0 md:left-0 md:right-auto md:w-1/2 md:min-w-[440px] md:max-w-[680px] md:rounded-none md:h-dvh md:border-t-0 md:border-r bg-white/98 backdrop-blur-md shadow-2xl z-30 flex flex-col`}
     >
       <div ref={headerDragRef} className="shrink-0 bg-white md:rounded-none rounded-t-2xl">
-        {/* Mobile Bottom Sheet Interactive Pill Handle */}
         <button
           ref={pillHandleRef}
           type="button"
@@ -667,7 +673,6 @@ export function RouteDetailSheet({
           <span className="w-10 h-1.5 rounded-full bg-slate-300" aria-hidden="true" />
         </button>
 
-        {/* Sticky Header */}
         <div className="px-3 sm:px-4 pt-1 pb-2.5 sm:py-3 border-b border-slate-200 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <button
@@ -684,17 +689,48 @@ export function RouteDetailSheet({
               Detail Perjalanan
             </span>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Tutup detail rute"
-              className="p-1.5 rounded-lg bg-hud-inset border border-hud-border text-hud-muted hover:text-hud-ink hover:border-slate-400 cursor-pointer transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onToggleSaveOffline && (
+                <button
+                  type="button"
+                  onClick={onToggleSaveOffline}
+                  aria-pressed={isSavedOffline}
+                  title={
+                    isSavedOffline
+                      ? "Hapus dari rute tersimpan offline"
+                      : "Simpan rute untuk dibuka saat offline"
+                  }
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                    isSavedOffline
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100"
+                      : "bg-hud-inset border-hud-border text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep"
+                  }`}
+                >
+                  {isSavedOffline ? (
+                    <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isSavedOffline ? "Tersimpan" : "Simpan Offline"}
+                  </span>
+                  <span className="sm:hidden">
+                    {isSavedOffline ? "Tersimpan" : "Simpan"}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup detail rute"
+                className="p-1.5 rounded-lg bg-hud-inset border border-hud-border text-hud-muted hover:text-hud-ink hover:border-slate-400 cursor-pointer transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          {/* Compact A -> B Strip */}
           <div className="flex items-center gap-2 text-xs font-semibold text-hud-ink min-w-0 bg-hud-inset border border-hud-border rounded-xl px-2.5 py-1.5">
             <span className="w-4 h-4 rounded-full bg-hud-cyan text-white text-xs font-bold flex items-center justify-center shrink-0">
               A
@@ -709,12 +745,10 @@ export function RouteDetailSheet({
         </div>
       </div>
 
-      {/* Scrollable Visual Body */}
       <div
         ref={bodyScrollRef}
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain slim-scroll p-3 sm:p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3.5 sm:space-y-4"
       >
-        {/* 1. Visual KPI Tiles */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <div className="col-span-2 sm:col-span-1 rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2 sm:py-2.5 space-y-0.5">
             <div className="text-xs font-semibold text-emerald-900">Tarif</div>
@@ -750,6 +784,48 @@ export function RouteDetailSheet({
             armada.
           </span>
         </div>
+
+        {activeAlerts.length > 0 && (() => {
+          const lead = activeAlerts[0];
+          const isAdmin = lead.source === "verified_admin";
+          return (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`rounded-xl border px-3 py-2 flex items-start gap-2 text-xs leading-relaxed ${
+                isAdmin
+                  ? "bg-rose-50/90 border-rose-300 text-rose-950"
+                  : "bg-amber-50/90 border-amber-300 text-amber-950"
+              }`}
+            >
+              <AlertTriangle
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  isAdmin ? "text-rose-700" : "text-amber-700"
+                }`}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <p>
+                  <strong>
+                    {isAdmin
+                      ? "Info Gangguan Terverifikasi:"
+                      : `Info Warga (${lead.report_count}x):`}
+                  </strong>{" "}
+                  {lead.line_name} — {lead.issue_label}. {lead.summary_id}
+                </p>
+                {activeAlerts.length > 1 && (
+                  <ul className="text-[11px] opacity-90 space-y-0.5 list-disc list-inside">
+                    {activeAlerts.slice(1, 3).map((extra) => (
+                      <li key={`${extra.source || "c"}-${extra.line_id}-${extra.issue_type}`}>
+                        {extra.line_name}: {extra.issue_label} — {extra.summary_id}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {nearbyWaterAlert?.hasAlert && nearbyWaterAlert.matches.length > 0 && (() => {
           const lead = nearbyWaterAlert.matches[0];
@@ -806,7 +882,6 @@ export function RouteDetailSheet({
           );
         })()}
 
-        {/* 2. Proportional Stacked Time Bar */}
         {timeSegments.length > 0 && (
           <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs font-bold text-hud-ink">
@@ -853,7 +928,6 @@ export function RouteDetailSheet({
           </div>
         )}
 
-        {/* 3. Metro-Style Vertical Transit Line Diagram */}
         <div className="rounded-xl bg-white border border-slate-200 p-3 sm:p-3.5 space-y-0">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-hud-navy">Diagram Jalur &amp; Stasiun</span>
@@ -1073,7 +1147,6 @@ export function RouteDetailSheet({
                 const isAltsOpen = Boolean(expandedAltsLegs[altKey]);
                 return (
                   <React.Fragment key={`ride-${legIdx}`}>
-                    {/* Boarding Node */}
                     <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
                       <div />
                       <div className="flex justify-center">
@@ -1093,7 +1166,6 @@ export function RouteDetailSheet({
                       </div>
                     </div>
 
-                    {/* Solid Rail + Visual Leg Card */}
                     <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-stretch">
                       <div className="text-right text-xs font-bold text-hud-navy tabular-nums self-center">
                         {rideMin} mnt
@@ -1233,7 +1305,6 @@ export function RouteDetailSheet({
                       </div>
                     </div>
 
-                    {/* Alighting Node */}
                     <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
                       <div />
                       <div className="flex justify-center">
@@ -1299,7 +1370,6 @@ export function RouteDetailSheet({
           )}
         </div>
 
-        {/* 4. Compact Visual Fare Breakdown Card */}
         <div className="rounded-xl bg-hud-inset border border-hud-border p-3 space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs font-bold text-hud-navy">
             <span>Rincian Tarif</span>

@@ -24,7 +24,6 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
       const errData = (await resp.json()) as { error?: string };
       if (errData?.error) msg = errData.error;
     } catch {
-      // ignore non-json error body
     }
     throw new Error(msg);
   }

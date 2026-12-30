@@ -296,7 +296,6 @@ export function LocationInput({
           const rev = await fetchReverse(lat, lon);
           if (rev.label) label = rev.label;
         } catch {
-          // keep fallback label
         }
         setLocatingGps(false);
         onSelectPoint({ label, lat, lon, stop_id: null });

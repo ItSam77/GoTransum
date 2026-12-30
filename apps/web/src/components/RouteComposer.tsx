@@ -159,7 +159,6 @@ export function RouteComposer({
 
   const scheduleOptionsPanel = optionsOpen ? (
     <div className="rounded-xl bg-hud-inset border border-hud-border p-2.5 space-y-2.5 text-xs">
-      {/* Row 1: Auto Period Badge + Quick "Sekarang" */}
       <div className="flex items-center justify-between gap-2">
         <span
           title="Ditentukan otomatis dari jam berangkat & hari (Jam Sibuk: Sen–Jum 06:00–09:30 & 16:30–20:00)"
@@ -185,7 +184,6 @@ export function RouteComposer({
         )}
       </div>
 
-      {/* Row 2: Segmented Day Picker */}
       <div
         role="group"
         aria-label="Pilih hari perjalanan"
@@ -211,7 +209,6 @@ export function RouteComposer({
         })}
       </div>
 
-      {/* Row 3: Stepper (-15m / HH : MM WIB / +15m) */}
       <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -265,7 +262,6 @@ export function RouteComposer({
         </button>
       </div>
 
-      {/* Row 4: Quick Time Presets */}
       <div className="flex flex-wrap gap-1">
         {TIME_PRESETS.map((preset) => {
           const active = !isRealtimeClock && departTime === preset.time;
@@ -351,7 +347,6 @@ export function RouteComposer({
       )}
 
       <div className={showCompactMobile ? "hidden md:block space-y-2.5" : "space-y-2 sm:space-y-2.5"}>
-      {/* Top Bar: GoTransum Brand + Quick Actions */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <GoTransitMark className="w-6 h-6 shrink-0" />
@@ -413,7 +408,6 @@ export function RouteComposer({
         </div>
       </div>
 
-      {/* Origin -> Destination Inputs */}
       <div className="flex items-stretch gap-2">
         <div className="flex flex-col items-center justify-center py-1.5 shrink-0" aria-hidden="true">
           <span className="w-5 h-5 rounded-full bg-hud-cyan text-white font-display text-xs font-bold flex items-center justify-center shadow-xs">
@@ -458,7 +452,6 @@ export function RouteComposer({
         </button>
       </div>
 
-      {/* Inline Schedule & Tariff Summary / Controls */}
       <div className="flex items-center justify-between gap-2 text-xs text-hud-muted">
         <button
           type="button"
@@ -495,7 +488,6 @@ export function RouteComposer({
 
       {scheduleOptionsPanel}
 
-      {/* Compact Live Status */}
       <div
         className={`${
           hasRoutes ? "hidden md:flex" : "flex"

@@ -1256,7 +1256,6 @@ export default function TransitMap({
 
       {pickMode && (
         <>
-          {/* Desktop: click directly on map + Esc hint */}
           <div
             role="status"
             className="hidden md:flex items-center gap-3 fixed top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-hud-navy text-hud-cyan-bright text-xs font-bold shadow-lg"
@@ -1275,7 +1274,6 @@ export default function TransitMap({
             </button>
           </div>
 
-          {/* Mobile: top instruction pill (no Esc mention) */}
           <div
             role="status"
             className="md:hidden fixed top-3 left-3 right-3 z-30 px-3.5 py-2 rounded-full bg-hud-navy text-white text-xs font-semibold shadow-lg flex items-center justify-center gap-2 text-center"
@@ -1293,7 +1291,6 @@ export default function TransitMap({
             </span>
           </div>
 
-          {/* Mobile: fixed center pinpoint crosshair */}
           <div
             aria-hidden="true"
             className="md:hidden fixed inset-0 z-20 pointer-events-none"
@@ -1339,7 +1336,6 @@ export default function TransitMap({
             </div>
           </div>
 
-          {/* Mobile: bottom confirm/cancel bar */}
           <div className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)] px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <div className="flex items-center gap-2 max-w-lg mx-auto">
               <button
@@ -1422,7 +1418,6 @@ export default function TransitMap({
         </div>
       )}
 
-      {/* Map Layers Popover (desktop always; mobile while viewing map) */}
       <div
         className={`${
           mobileActive && !pickMode && !detailOpen ? "flex" : "hidden md:flex"
@@ -1521,7 +1516,6 @@ export default function TransitMap({
         )}
       </div>
 
-      {/* Bottom-right collapsible Legend + Attribution */}
       <div className="hidden md:flex flex-col items-end gap-1.5 fixed bottom-3 right-12 z-10 pointer-events-none">
         {legendOpen && <LegendItemsGrid />}
 

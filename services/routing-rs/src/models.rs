@@ -132,7 +132,6 @@ pub struct PoiAccess {
     pub tier: u8,
 }
 
-// --- API Request & Response DTOs ---
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct GeoPointInput {

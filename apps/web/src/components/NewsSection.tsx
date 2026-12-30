@@ -84,7 +84,6 @@ export function NewsSection() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Featured Lead Article */}
             {featuredNews && (
               <article className="lg:col-span-5 rounded-2xl bg-white border border-hud-border shadow-sm p-4 sm:p-6 flex flex-col justify-between gap-5">
                 <div className="space-y-3">
@@ -133,7 +132,6 @@ export function NewsSection() {
               </article>
             )}
 
-            {/* News Feed List */}
             <div className="lg:col-span-7 rounded-2xl bg-white border border-hud-border shadow-sm divide-y divide-slate-200 overflow-hidden">
               {remainingNews.map((item) => (
                 <article
@@ -197,7 +195,6 @@ export function NewsSection() {
 
       <CommunityReportCard />
 
-      {/* Article Reader Modal */}
       {readingArticle && (
         <div
           role="dialog"

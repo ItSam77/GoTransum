@@ -5,6 +5,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowRight,
+  Bookmark,
+  History,
   Home,
   Info,
   List,
@@ -13,6 +16,7 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import {
   fetchActiveCommunityAlerts,
@@ -23,6 +27,16 @@ import {
   fetchStreetBatch,
 } from "@/lib/api";
 import { getJakartaNow } from "@/lib/format";
+import {
+  buildSavedRouteId,
+  deleteOfflineRoute,
+  loadLastRouteCache,
+  loadSavedOfflineRoutes,
+  saveLastRouteCache,
+  saveOfflineRoute,
+  type SavedOfflineRoute,
+} from "@/lib/offline-routes";
+import { usePwa } from "./PwaProvider";
 import type {
   ActiveCommunityAlert,
   GeoPoint,
@@ -49,6 +63,7 @@ const TransitMap = dynamic(() => import("./TransitMap"), {
 
 export function TransitWorkspace() {
   const searchParams = useSearchParams();
+  const { isOnline } = usePwa();
   const initialOrigin = useMemo<GeoPoint | null>(() => {
     const label = searchParams.get("origLabel");
     const lat = Number(searchParams.get("origLat"));
@@ -123,10 +138,13 @@ export function TransitWorkspace() {
   const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
   const [routeInsight, setRouteInsight] = useState<string | null>(null);
   const [communityAlerts, setCommunityAlerts] = useState<ActiveCommunityAlert[]>([]);
+  const [savedRoutes, setSavedRoutes] = useState<SavedOfflineRoute[]>([]);
+  const [lastCachedRoute, setLastCachedRoute] = useState<SavedOfflineRoute | null>(null);
 
   const routeAbortRef = useRef<AbortController | null>(null);
   const streetAbortRef = useRef<AbortController | null>(null);
   const insightAbortRef = useRef<AbortController | null>(null);
+  const skipNextRouteFetchRef = useRef(false);
   const detailOpenRef = useRef(detailOpen);
   detailOpenRef.current = detailOpen;
 
@@ -147,6 +165,11 @@ export function TransitWorkspace() {
   }, [isRealtimeClock]);
 
   useEffect(() => {
+    setSavedRoutes(loadSavedOfflineRoutes());
+    setLastCachedRoute(loadLastRouteCache());
+  }, []);
+
+  useEffect(() => {
     const now = getJakartaNow();
     setLiveClock(now);
     setDepartTime(now.time);
@@ -157,9 +180,13 @@ export function TransitWorkspace() {
       .then((m) => setMeta(m))
       .catch(() => {});
 
-    fetchActiveCommunityAlerts()
-      .then((res) => setCommunityAlerts(res.alerts))
-      .catch(() => {});
+    const refreshAlerts = () => {
+      fetchActiveCommunityAlerts()
+        .then((res) => setCommunityAlerts(res.alerts))
+        .catch(() => {});
+    };
+    refreshAlerts();
+    const alertInterval = setInterval(refreshAlerts, 60_000);
 
     let alreadyLoaded = fromLandingParam;
     try {
@@ -169,18 +196,18 @@ export function TransitWorkspace() {
         sessionStorage.setItem("gotransit_loaded", "1");
       }
     } catch {
-      // ignore storage unavailability
     }
 
     if (alreadyLoaded) {
       setMapReady(true);
       setMinSplashElapsed(true);
-      return;
+      return () => clearInterval(alertInterval);
     }
 
     const minTimer = setTimeout(() => setMinSplashElapsed(true), 350);
     const safetyTimer = setTimeout(() => setMapReady(true), 1200);
     return () => {
+      clearInterval(alertInterval);
       clearTimeout(minTimer);
       clearTimeout(safetyTimer);
     };
@@ -223,6 +250,11 @@ export function TransitWorkspace() {
       setRouteResp(null);
       setRouteError(null);
       setStreetSegments({});
+      return;
+    }
+
+    if (skipNextRouteFetchRef.current) {
+      skipNextRouteFetchRef.current = false;
       return;
     }
 
@@ -310,6 +342,87 @@ export function TransitWorkspace() {
     if (!routeResp || routeResp.routes.length === 0) return null;
     return routeResp.routes[selectedRouteIdx] ?? routeResp.routes[0];
   }, [routeResp, selectedRouteIdx]);
+
+  const activeSavedId = useMemo(() => {
+    if (!origin || !dest || !activeRoute) return null;
+    return buildSavedRouteId(origin, dest, activeRoute.signature);
+  }, [origin, dest, activeRoute]);
+
+  const isActiveSavedOffline = useMemo(() => {
+    if (!activeSavedId) return false;
+    return savedRoutes.some((r) => r.id === activeSavedId);
+  }, [activeSavedId, savedRoutes]);
+
+  useEffect(() => {
+    if (!origin || !dest || !routeResp || routeResp.routes.length === 0 || !activeRoute) {
+      return;
+    }
+    const entry: SavedOfflineRoute = {
+      id: buildSavedRouteId(origin, dest, activeRoute.signature),
+      savedAt: new Date().toISOString(),
+      origin,
+      dest,
+      departTime,
+      dayType,
+      routeResp,
+      selectedIdx: selectedRouteIdx,
+      streetSegments,
+    };
+    saveLastRouteCache(entry);
+    setLastCachedRoute(entry);
+  }, [origin, dest, routeResp, activeRoute, departTime, dayType, selectedRouteIdx, streetSegments]);
+
+  const handleToggleSaveOffline = useCallback(() => {
+    if (!origin || !dest || !routeResp || !activeRoute || !activeSavedId) return;
+    if (savedRoutes.some((r) => r.id === activeSavedId)) {
+      setSavedRoutes(deleteOfflineRoute(activeSavedId));
+      return;
+    }
+    const entry: SavedOfflineRoute = {
+      id: activeSavedId,
+      savedAt: new Date().toISOString(),
+      origin,
+      dest,
+      departTime,
+      dayType,
+      routeResp,
+      selectedIdx: selectedRouteIdx,
+      streetSegments,
+    };
+    setSavedRoutes(saveOfflineRoute(entry));
+  }, [
+    origin,
+    dest,
+    routeResp,
+    activeRoute,
+    activeSavedId,
+    savedRoutes,
+    departTime,
+    dayType,
+    selectedRouteIdx,
+    streetSegments,
+  ]);
+
+  const handleOpenSavedRoute = useCallback((entry: SavedOfflineRoute) => {
+    skipNextRouteFetchRef.current = true;
+    setIsRealtimeClock(false);
+    setBoundaryWarning(null);
+    setRouteError(null);
+    setOrigin(entry.origin);
+    setDest(entry.dest);
+    setDepartTime(entry.departTime);
+    setDayType(entry.dayType);
+    setRouteResp(entry.routeResp);
+    setSelectedRouteIdx(entry.selectedIdx);
+    setStreetSegments(entry.streetSegments || {});
+    setWelcomeStep("done");
+    setMobileEditing(false);
+    setDetailOpen(true);
+  }, []);
+
+  const handleDeleteSavedRoute = useCallback((id: string) => {
+    setSavedRoutes(deleteOfflineRoute(id));
+  }, []);
 
   const runStreetJobs = useCallback(async (jobs: StreetJobInput[]) => {
     streetAbortRef.current?.abort();
@@ -498,7 +611,6 @@ export function TransitWorkspace() {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-hud-ground">
-      {/* Full-Bleed Vector Map Canvas (always mounted) */}
       <main aria-label="Peta interaktif jaringan transit GoTransum" className="fixed inset-0 w-screen h-dvh">
         <TransitMap
           origin={origin}
@@ -551,10 +663,8 @@ export function TransitWorkspace() {
         />
       </main>
 
-      {/* Preloader Overlay */}
       <PreloaderOverlay visible={preloaderVisible} stopsCount={meta?.stops_count ?? null} />
 
-      {/* 2-Step Welcome Onboarding Modal */}
       {!preloaderVisible && welcomeStep !== "done" && !pickMode && (
         <WelcomeModal
           step={welcomeStep}
@@ -594,7 +704,6 @@ export function TransitWorkspace() {
         />
       )}
 
-      {/* Floating Single Maps Search Pill on Desktop when exploring without active A/B */}
       {showFloatingSearchPill && (
         <div className="hidden md:flex fixed top-3 left-3 w-[448px] z-20 items-center gap-2">
           <Link
@@ -634,7 +743,6 @@ export function TransitWorkspace() {
         </div>
       )}
 
-      {/* Desktop Re-open Panel Pill when collapsed */}
       {showPanel && !hudExpanded && !showDetailSheet && (
         <button
           type="button"
@@ -646,7 +754,6 @@ export function TransitWorkspace() {
         </button>
       )}
 
-      {/* Directions & Recommendations: Separated Top Bar + Bottom Route Sheet on Mobile, Left Dock on Desktop */}
       {showPanel && !pickMode && !showDetailSheet && (
         <aside
           aria-label="Panel navigasi dan rekomendasi rute GoTransum"
@@ -738,7 +845,6 @@ export function TransitWorkspace() {
             />
           </div>
 
-          {/* Route List Bottom Sheet on Mobile / Scrollable Panel on Desktop */}
           <div
             className={`fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] h-[40dvh] rounded-t-2xl border-t border-slate-200 bg-[#f4f8fc]/96 backdrop-blur-md shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.22)] px-3 py-2.5 pointer-events-auto z-[25] md:static md:inset-auto md:h-auto md:flex-1 md:min-h-0 md:rounded-none md:border-t-0 md:bg-transparent md:backdrop-blur-none md:shadow-none md:p-0 md:z-auto flex-col gap-1.5 ${
               mobileView === "list" && !mobileEditing ? "flex" : "hidden md:flex"
@@ -746,22 +852,119 @@ export function TransitWorkspace() {
           >
             <div className="flex-1 min-h-0 overflow-y-auto slim-scroll space-y-2 pr-0.5">
             {!origin || !dest ? (
-              <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] text-hud-muted space-y-2">
-                <strong className="font-display block text-sm text-hud-navy">
-                  Lengkapi titik asal dan tujuan
-                </strong>
-                <p>
-                  Ketik alamat, pilih stasiun/halte, atau klik tombol <strong>Pin A / Pin B</strong>{" "}
-                  untuk menentukan lokasi langsung di peta.
-                </p>
+              <div className="space-y-2.5">
+                <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] text-hud-muted space-y-2">
+                  <strong className="font-display block text-sm text-hud-navy">
+                    Lengkapi titik asal dan tujuan
+                  </strong>
+                  <p>
+                    Ketik alamat, pilih stasiun/halte, atau klik tombol <strong>Pin A / Pin B</strong>{" "}
+                    untuk menentukan lokasi langsung di peta.
+                  </p>
+                </div>
+
+                {(savedRoutes.length > 0 || lastCachedRoute) && (
+                  <div className="maps-surface rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-hud-navy">
+                      <Bookmark className="w-3.5 h-3.5 text-[#0369a1] shrink-0" aria-hidden="true" />
+                      <span>Rute Tersimpan Offline</span>
+                    </div>
+
+                    {lastCachedRoute &&
+                      !savedRoutes.some((r) => r.id === lastCachedRoute.id) && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSavedRoute(lastCachedRoute)}
+                          className="w-full text-left rounded-xl bg-sky-50/90 hover:bg-sky-100 border border-sky-200 px-3 py-2 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-[#0369a1] flex items-center gap-1">
+                              <History className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>Rute Terakhir Dicari</span>
+                            </div>
+                            <div className="text-xs font-semibold text-hud-navy truncate flex items-center gap-1">
+                              <span className="truncate">{lastCachedRoute.origin.label}</span>
+                              <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" aria-hidden="true" />
+                              <span className="truncate">{lastCachedRoute.dest.label}</span>
+                            </div>
+                          </div>
+                        </button>
+                      )}
+
+                    {savedRoutes.length > 0 && (
+                      <ul className="space-y-1.5">
+                        {savedRoutes.map((entry) => (
+                          <li
+                            key={entry.id}
+                            className="rounded-xl bg-white border border-hud-border hover:border-[#0369a1] px-2.5 py-2 flex items-center gap-2 transition-colors"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSavedRoute(entry)}
+                              className="min-w-0 flex-1 text-left cursor-pointer"
+                            >
+                              <div className="text-xs font-bold text-hud-navy truncate flex items-center gap-1">
+                                <span className="truncate">{entry.origin.label}</span>
+                                <ArrowRight className="w-3 h-3 shrink-0 text-slate-400" aria-hidden="true" />
+                                <span className="truncate">{entry.dest.label}</span>
+                              </div>
+                              <div className="text-[11px] text-hud-muted tabular-nums">
+                                Berangkat {entry.departTime} WIB
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSavedRoute(entry.id)}
+                              aria-label="Hapus rute tersimpan"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
             ) : routeLoading && !routeResp ? (
               <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] font-medium text-hud-muted">
                 Menghitung pilihan rute &amp; estimasi biaya perjalanan...
               </div>
             ) : routeError ? (
-              <div className="rounded-2xl bg-rose-50 border border-rose-300 p-4 text-[0.8125rem] text-rose-900">
-                {routeError}
+              <div className="space-y-2.5">
+                <div className="rounded-2xl bg-rose-50 border border-rose-300 p-4 text-[0.8125rem] text-rose-900">
+                  {!isOnline
+                    ? "Sedang offline — pencarian rute baru butuh koneksi internet. Buka rute yang sudah tersimpan di bawah ini."
+                    : routeError}
+                </div>
+                {(savedRoutes.length > 0 || lastCachedRoute) && (
+                  <div className="maps-surface rounded-2xl p-3.5 space-y-2">
+                    <div className="text-xs font-bold text-hud-navy flex items-center gap-1.5">
+                      <Bookmark className="w-3.5 h-3.5 text-[#0369a1] shrink-0" aria-hidden="true" />
+                      <span>Buka Rute Tersimpan Offline</span>
+                    </div>
+                    {lastCachedRoute && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSavedRoute(lastCachedRoute)}
+                        className="w-full text-left rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-2 text-xs font-bold text-hud-navy truncate cursor-pointer"
+                      >
+                        Terakhir: {lastCachedRoute.origin.label} → {lastCachedRoute.dest.label}
+                      </button>
+                    )}
+                    {savedRoutes.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => handleOpenSavedRoute(entry)}
+                        className="w-full text-left rounded-xl bg-white hover:border-[#0369a1] border border-hud-border px-3 py-2 text-xs font-bold text-hud-navy truncate cursor-pointer"
+                      >
+                        {entry.origin.label} → {entry.dest.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : !routeResp || routeResp.routes.length === 0 ? (
               <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] text-hud-muted">
@@ -856,7 +1059,6 @@ export function TransitWorkspace() {
         </aside>
       )}
 
-      {/* Half-Map Visual Route Detail Overlay */}
       {showDetailSheet && routeResp && origin && dest && (
         <RouteDetailSheet
           routes={routeResp.routes}
@@ -866,14 +1068,22 @@ export function TransitWorkspace() {
           originCoords={{ lat: origin.lat, lon: origin.lon }}
           destCoords={{ lat: dest.lat, lon: dest.lon }}
           streetBySlot={streetSegments}
+          activeAlerts={
+            activeRoute
+              ? communityAlerts.filter((al) =>
+                  activeRoute.transit_route.lines_used.includes(al.line_id)
+                )
+              : []
+          }
           focusedSegmentId={focusedSegment?.id ?? null}
+          isSavedOffline={isActiveSavedOffline}
+          onToggleSaveOffline={handleToggleSaveOffline}
           onFocusSegment={setFocusedSegment}
           onSelectOption={setSelectedRouteIdx}
           onClose={() => setDetailOpen(false)}
         />
       )}
 
-      {/* Unified Mobile Bottom Navbar */}
       {!preloaderVisible && !pickMode && !showDetailSheet && welcomeStep === "done" && (
         <nav
           aria-label="Navigasi bawah peta mobile"

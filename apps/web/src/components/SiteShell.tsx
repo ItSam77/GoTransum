@@ -7,11 +7,14 @@ import {
   ArrowRight,
   Calculator,
   CreditCard,
+  Download,
   Home,
   Map as MapIcon,
   Newspaper,
   ShieldCheck,
+  X,
 } from "lucide-react";
+import { usePwa } from "./PwaProvider";
 import { GoTransitMark } from "./WelcomeFlow";
 
 interface SiteShellProps {
@@ -34,10 +37,26 @@ export function SiteShell({
   hideMobileBackLink = false,
 }: SiteShellProps) {
   const pathname = usePathname() || "/";
+  const {
+    isStandalone,
+    canPromptInstall,
+    isIosInstallable,
+    installDismissed,
+    promptInstall,
+    openIosGuide,
+    dismissInstall,
+  } = usePwa();
+  const showInstallUi = (canPromptInstall || isIosInstallable) && !isStandalone;
+  const handleInstallClick = () => {
+    if (canPromptInstall) {
+      void promptInstall();
+    } else if (isIosInstallable) {
+      openIosGuide();
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-[#f6f9fc] text-[#111c33] flex flex-col overflow-x-clip">
-      {/* Top Sticky Navbar (Desktop) */}
       <header className="hidden md:block sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-[#dce6f2]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
@@ -70,6 +89,16 @@ export function SiteShell({
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            {showInstallUi && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#eef5fb] hover:bg-[#e5f2fc] border border-[#dce6f2] text-[#0369a1] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+              >
+                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Install App</span>
+              </button>
+            )}
             <Link
               href={mapHref}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs sm:text-sm font-bold transition-colors shadow-xs"
@@ -81,7 +110,6 @@ export function SiteShell({
         </div>
       </header>
 
-      {/* Mobile Non-Sticky Brand Row on Sub-Pages */}
       {!hideMobileBackLink && pathname !== "/" && (
         <div className="md:hidden bg-white border-b border-[#dce6f2] px-4 py-3 flex items-center gap-2">
           <Link href="/" className="flex items-center gap-2 min-w-0">
@@ -95,7 +123,6 @@ export function SiteShell({
 
       <main className="flex-1">{children}</main>
 
-      {/* Sub-page Bottom App Invitation CTA (omitted on Beranda) */}
       {pathname !== "/" && (
         <section
           aria-label="Coba Peta Interaktif GoTransum"
@@ -123,7 +150,6 @@ export function SiteShell({
         </section>
       )}
 
-      {/* Shared Footer */}
       <footer className="border-t border-[#dce6f2] bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#42546e]">
           <div className="flex items-center gap-2 font-semibold text-[#111c33]">
@@ -163,7 +189,38 @@ export function SiteShell({
         </div>
       </footer>
 
-      {/* Fixed Mobile Bottom Navigation Bar */}
+      {showInstallUi && !installDismissed && (
+        <div
+          role="region"
+          aria-label="Pasang aplikasi GoTransum"
+          className="md:hidden fixed bottom-[calc(64px+env(safe-area-inset-bottom))] inset-x-3 z-30 rounded-2xl bg-[#0f172a]/96 backdrop-blur-md border border-slate-700 text-white shadow-xl px-3 py-2.5 flex items-center gap-2.5"
+        >
+          <GoTransitMark className="w-8 h-8 shrink-0" />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="text-xs font-bold truncate">Pasang GoTransum</div>
+            <div className="text-[11px] text-slate-300 truncate">
+              Bisa dibuka offline dari layar utama
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#0f172a] text-xs font-extrabold cursor-pointer shrink-0 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Install</span>
+          </button>
+          <button
+            type="button"
+            onClick={dismissInstall}
+            aria-label="Tutup ajakan install"
+            className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       <nav
         aria-label="Navigasi bawah mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#dce6f2] shadow-[0_-8px_24px_-12px_rgba(17,28,51,0.14)] pb-[env(safe-area-inset-bottom)]"

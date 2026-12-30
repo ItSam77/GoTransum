@@ -54,6 +54,8 @@ async fn main() {
         reports,
     });
 
+    routing_rs::telegram::spawn_telegram_bot(Arc::clone(&state));
+
     let app = build_app(state);
     let port: u16 = std::env::var("PORT")
         .ok()

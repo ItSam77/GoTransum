@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, M_PLUS_1p } from "next/font/google";
+import { PwaProvider } from "@/components/PwaProvider";
 import "./globals.css";
 
 const mPlus1p = M_PLUS_1p({
@@ -19,15 +20,26 @@ const chakraPetch = Chakra_Petch({
 });
 
 export const metadata: Metadata = {
+  applicationName: "GoTransum",
   title: "GoTransum — Navigasi Transportasi Umum Jabodetabek",
   description:
     "Panduan rute transportasi umum Jabodetabek (KRL, MRT, LRT, TransJakarta, JakLingko) dengan Tarif Integrasi.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "GoTransum",
+    statusBarStyle: "default",
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#0f172a",
 };
 
 export default function RootLayout({
@@ -37,7 +49,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id" className={`${mPlus1p.variable} ${chakraPetch.variable}`}>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <PwaProvider>{children}</PwaProvider>
+      </body>
     </html>
   );
 }

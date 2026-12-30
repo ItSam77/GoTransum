@@ -2248,11 +2248,9 @@ pub fn compute_point_to_point_alternatives(
     let mut selected: Vec<RouteOption> = selected_indices
         .into_iter()
         .map(|i| {
-            // clone out safely
             pool[i].clone()
         })
         .collect();
-    // drop mut borrow of pool not needed anymore
     pool.clear();
 
     for cand in &mut selected {

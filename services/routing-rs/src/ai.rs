@@ -9,7 +9,7 @@ use std::time::Duration;
 pub const MAX_AI_PROMPT_CHARS: usize = 240;
 pub const MAX_REPORT_TEXT_CHARS: usize = 300;
 
-fn read_env_or_dotenv(key: &str) -> Option<String> {
+pub(crate) fn read_env_or_dotenv(key: &str) -> Option<String> {
     if let Ok(val) = std::env::var(key) {
         let trimmed = val.trim().to_string();
         if !trimmed.is_empty() {
@@ -1055,7 +1055,7 @@ static RE_TJ_CODE: LazyLock<Regex> = LazyLock::new(|| {
 static RE_JAK_CODE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\bjak\.?\s*([0-9]{1,3}[a-z]?)\b").unwrap());
 
-fn normalize_valid_line_id(raw: &str, valid: &HashSet<String>) -> Option<String> {
+pub(crate) fn normalize_valid_line_id(raw: &str, valid: &HashSet<String>) -> Option<String> {
     let up = raw.trim().to_uppercase().replace(' ', "");
     if valid.contains(&up) {
         return Some(up);

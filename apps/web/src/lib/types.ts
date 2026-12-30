@@ -347,6 +347,8 @@ export interface ActiveCommunityAlert {
   summary_id: string;
   report_count: number;
   updated_at_epoch: number;
+  source?: "verified_admin" | "community";
+  expires_at_epoch?: number | null;
 }
 
 export interface ActiveReportsResponse {
