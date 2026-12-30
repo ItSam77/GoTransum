@@ -1128,6 +1128,9 @@ export default function TransitMap({
     const pushResolvedStreets = () => {
       Object.entries(streetSegments).forEach(([slot, seg]) => {
         if (!seg || !seg.geometry || seg.geometry.length < 2) return;
+        const isDirectShort =
+          seg.source === "direct_walk" || seg.source === "direct_transfer";
+        if (isDirectShort && seg.distance_m > 105) return;
         const isOjol = seg.source === "osrm_car" || slot.includes("ojol");
         const isSkybridge = seg.source === "curated_skybridge";
         streetFeatures.push({

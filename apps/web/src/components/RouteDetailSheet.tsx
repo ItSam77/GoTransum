@@ -1098,19 +1098,19 @@ export function RouteDetailSheet({
                           false
                         )
                       : null;
-                  const fallbackCoords = leg.coords.map(
-                    ([lat, lon]) => [lon, lat] as [number, number]
+                  const hasResolvedGeometry = Boolean(
+                    seg?.geometry && seg.geometry.length >= 2
                   );
-                  const focusSeg: MapFocusSegment = {
-                    id: `transfer-${legIdx}`,
-                    label: transferTitle,
-                    color: isSkybridge ? "#0284c7" : "#d97706",
-                    dashed: true,
-                    coordinates:
-                      seg?.geometry && seg.geometry.length >= 2
-                        ? seg.geometry
-                        : fallbackCoords,
-                  };
+                  const focusSeg: MapFocusSegment | null =
+                    hasResolvedGeometry && seg
+                      ? {
+                          id: `transfer-${legIdx}`,
+                          label: transferTitle,
+                          color: isSkybridge ? "#0284c7" : "#d97706",
+                          dashed: true,
+                          coordinates: seg.geometry,
+                        }
+                      : null;
                   return (
                     <AccessConnectorRow
                       key={`transfer-${legIdx}`}
@@ -1121,8 +1121,8 @@ export function RouteDetailSheet({
                       distanceLabel={dist}
                       roadNames={roadNames}
                       gmapsHref={gmapsHref}
-                      isFocused={focusedSegmentId === focusSeg.id}
-                      onFocus={() => toggleFocus(focusSeg)}
+                      isFocused={Boolean(focusSeg && focusedSegmentId === focusSeg.id)}
+                      onFocus={focusSeg ? () => toggleFocus(focusSeg) : undefined}
                     />
                   );
                 }

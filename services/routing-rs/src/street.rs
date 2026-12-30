@@ -736,9 +736,9 @@ fn is_sane_walk_route(
         return false;
     }
     let max_walk_m = if is_transfer {
-        (straight_m * 3.5).max(450.0)
+        (straight_m * 4.5).max(550.0)
     } else {
-        (straight_m * 4.0).max(600.0)
+        (straight_m * 4.5).max(650.0)
     };
     (distance_m as f64) <= max_walk_m
 }
@@ -841,8 +841,13 @@ fn build_short_walk_fallback(
     let est_dist = (straight_m * 1.2).round() as u32;
     let speed_m_per_min = if is_transfer { 70.0 } else { 75.0 };
     let duration_min = (((est_dist as f64 / speed_m_per_min) * 10.0).round() / 10.0).max(1.0);
+    let geometry = if straight_m <= 85.0 {
+        vec![[from.lon, from.lat], [to.lon, to.lat]]
+    } else {
+        vec![]
+    };
     Some(CachedStreetSegment {
-        geometry: vec![[from.lon, from.lat], [to.lon, to.lat]],
+        geometry,
         distance_m: est_dist,
         duration_min,
         street_names: vec![],
@@ -864,15 +869,20 @@ mod tests {
         let a = LatLon { lat: -6.289, lon: 106.774 };
         let b = LatLon { lat: -6.287, lon: 106.775 };
 
+        let cross = build_short_walk_fallback(&a, &b, 70.0, true).unwrap();
+        assert_eq!(cross.geometry.len(), 2);
+
         let walk = build_short_walk_fallback(&a, &b, 250.0, false).unwrap();
         assert_eq!(walk.source, "direct_walk");
         assert_eq!(walk.distance_m, 300);
         assert_eq!(walk.duration_min, 4.0);
+        assert!(walk.geometry.is_empty());
 
         let transfer = build_short_walk_fallback(&a, &b, 250.0, true).unwrap();
         assert_eq!(transfer.source, "direct_transfer");
         assert_eq!(transfer.distance_m, 300);
         assert!((transfer.duration_min - 4.3).abs() < 0.05);
+        assert!(transfer.geometry.is_empty());
 
         assert!(build_short_walk_fallback(&a, &b, 450.0, false).is_none());
         assert!(build_short_walk_fallback(&a, &b, 450.0, true).is_none());
@@ -899,5 +909,6 @@ mod tests {
         let coords = [[-6.207, 106.797], [-6.208, 106.796]];
         assert!(!is_sane_walk_route(&coords, 2_247, 138.0, true));
         assert!(is_sane_walk_route(&coords, 324, 138.0, true));
+        assert!(is_sane_walk_route(&coords, 1_464, 397.3, true));
     }
 }
