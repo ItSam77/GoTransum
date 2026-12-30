@@ -13,8 +13,9 @@ use crate::recommend::compute_recommendations;
 use crate::reports::ReportService;
 use crate::router::{
     check_service_coverage, collect_ojol_table_stops, compute_point_to_point_alternatives,
-    infer_period_for_day, is_within_service_coverage, SERVICE_MAX_LAT, SERVICE_MAX_LON,
-    SERVICE_MAX_NEAREST_STOP_M, SERVICE_MIN_LAT, SERVICE_MIN_LON,
+    compute_point_to_point_alternatives_with_options, infer_period_for_day,
+    is_within_service_coverage, SERVICE_MAX_LAT, SERVICE_MAX_LON, SERVICE_MAX_NEAREST_STOP_M,
+    SERVICE_MIN_LAT, SERVICE_MIN_LON,
 };
 use crate::street::StreetCacheService;
 use axum::extract::{ConnectInfo, Extension, Query, State};
@@ -417,8 +418,24 @@ async fn post_route(
     };
 
     let (origin_road_dist, dest_road_dist) = if !req.skip_remote_table {
-        let origin_stops = collect_ojol_table_stops(&state.index.stops, &req.origin, 12);
-        let dest_stops = collect_ojol_table_stops(&state.index.stops, &req.dest, 12);
+        let candidate_stops: Vec<_> = if req.exclude_mikrotrans {
+            state
+                .index
+                .stops
+                .iter()
+                .filter(|s| s.mode != "mikrotrans")
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let stops_slice = if req.exclude_mikrotrans {
+            candidate_stops.as_slice()
+        } else {
+            state.index.stops.as_slice()
+        };
+        let origin_stops = collect_ojol_table_stops(stops_slice, &req.origin, 12);
+        let dest_stops = collect_ojol_table_stops(stops_slice, &req.dest, 12);
         let o_anchor = LatLon {
             lat: req.origin.lat,
             lon: req.origin.lon,
@@ -460,9 +477,10 @@ async fn post_route(
     let day_type_c = day_type.to_string();
     let use_integration = req.use_integration;
     let prefer_ojol = req.prefer_ojol_short_walk;
+    let exclude_mikrotrans = req.exclude_mikrotrans;
     let max_routes = req.max_routes.clamp(1, 5);
     let out = tokio::task::spawn_blocking(move || {
-        compute_point_to_point_alternatives(
+        compute_point_to_point_alternatives_with_options(
             &st.index,
             &origin_req,
             &dest_req,
@@ -474,6 +492,7 @@ async fn post_route(
             origin_road_dist.as_ref(),
             dest_road_dist.as_ref(),
             max_routes,
+            exclude_mikrotrans,
         )
     })
     .await

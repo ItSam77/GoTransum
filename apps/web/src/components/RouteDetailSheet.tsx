@@ -114,6 +114,15 @@ function shortSegmentLabel(leg: RouteLeg): string {
   return code ? `TJ ${code}` : "TJ";
 }
 
+function getSingleRouteDirection(leg: RouteLeg): string | null {
+  const fromApi = leg.direction_label?.trim();
+  if (fromApi) return fromApi;
+  const raw = leg.line_name?.trim();
+  if (!raw) return null;
+  const afterColon = raw.includes(":") ? raw.split(":").slice(1).join(":").trim() : raw;
+  return afterColon || null;
+}
+
 function DashedRail({ color }: { color: string }) {
   return (
     <div className="relative flex-1 w-1 min-h-[22px]" aria-hidden="true">
@@ -1067,25 +1076,17 @@ export function RouteDetailSheet({
                   const dist = seg ? formatDistance(seg.distance_m) : `~${Math.round(leg.walk_min * 75)} m`;
                   const isSkybridge = seg?.source === "curated_skybridge";
                   const isBrtToBrt =
-                    (leg.from_stop_type === "brt" && leg.to_stop_type === "brt") ||
-                    Boolean(
-                      seg?.street_names.some((n) =>
-                        n.toLowerCase().includes("penghubung halte")
-                      )
-                    );
+                    leg.from_stop_type === "brt" && leg.to_stop_type === "brt";
                   const bridgeLabel = isSkybridge
                     ? isBrtToBrt
                       ? "JPO Transit BRT (tanpa tap ulang)"
                       : "Skybridge Antar-Moda"
                     : null;
-                  const roadNames = (seg?.street_names ?? []).filter((n) => {
-                    if (!bridgeLabel) return true;
-                    const nl = n.trim().toLowerCase();
-                    return (
-                      nl !== "jpo penghubung halte" &&
-                      nl !== "jpo / skybridge integrasi"
-                    );
-                  });
+                  const roadNames = seg?.street_names ?? [];
+                  const transferTitle =
+                    !isSkybridge && isBrtToBrt
+                      ? `Keluar halte, pindah ke ${leg.to_name}`
+                      : `Pindah ke ${leg.to_name}`;
                   const gmapsHref =
                     !isSkybridge && leg.coords.length >= 2
                       ? buildGoogleMapsDirHref(
@@ -1102,7 +1103,7 @@ export function RouteDetailSheet({
                   );
                   const focusSeg: MapFocusSegment = {
                     id: `transfer-${legIdx}`,
-                    label: `Pindah ke ${leg.to_name}`,
+                    label: transferTitle,
                     color: isSkybridge ? "#0284c7" : "#d97706",
                     dashed: true,
                     coordinates:
@@ -1116,7 +1117,7 @@ export function RouteDetailSheet({
                       mins={mins}
                       isOjol={false}
                       bridgeLabel={bridgeLabel}
-                      title={`Pindah ke ${leg.to_name}`}
+                      title={transferTitle}
                       distanceLabel={dist}
                       roadNames={roadNames}
                       gmapsHref={gmapsHref}
@@ -1197,6 +1198,14 @@ export function RouteDetailSheet({
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <RideLineBadges leg={leg} showAll />
+                            {leg.alt_lines.length <= 1 && (() => {
+                              const directionLabel = getSingleRouteDirection(leg);
+                              return directionLabel ? (
+                                <span className="text-xs font-semibold text-hud-navy leading-snug">
+                                  {directionLabel}
+                                </span>
+                              ) : null;
+                            })()}
                             {leg.alt_lines.length > 1 && (
                               <button
                                 type="button"

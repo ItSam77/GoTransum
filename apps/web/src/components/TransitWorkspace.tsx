@@ -11,6 +11,7 @@ import {
   Home,
   Info,
   List,
+  Loader2,
   Map as MapIcon,
   PanelLeftOpen,
   Search,
@@ -103,7 +104,7 @@ export function TransitWorkspace() {
     time: string;
     dayType: "weekday" | "saturday" | "sunday";
   } | null>(null);
-  const [preferOjolShortWalk, setPreferOjolShortWalk] = useState(false);
+  const [excludeMikrotrans, setExcludeMikrotrans] = useState(false);
 
   const [mobileView, setMobileView] = useState<"list" | "map">("list");
   const [mobileEditing, setMobileEditing] = useState(false);
@@ -272,7 +273,8 @@ export function TransitWorkspace() {
         day_type: dayType,
         period: "auto",
         use_integration: true,
-        prefer_ojol_short_walk: preferOjolShortWalk,
+        prefer_ojol_short_walk: false,
+        exclude_mikrotrans: excludeMikrotrans,
         max_routes: 3,
       },
       controller.signal
@@ -281,9 +283,6 @@ export function TransitWorkspace() {
         if (controller.signal.aborted) return;
         setRouteResp(res);
         setLastLatencyMs(res.latency_ms);
-        if (!res.has_optional_short_walk && preferOjolShortWalk) {
-          setPreferOjolShortWalk(false);
-        }
         setSelectedRouteIdx((idx) => (idx >= res.routes.length ? 0 : idx));
       })
       .catch((err) => {
@@ -293,7 +292,7 @@ export function TransitWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
-  }, [clockSynced, origin, dest, departTime, dayType, preferOjolShortWalk]);
+  }, [clockSynced, origin, dest, departTime, dayType, excludeMikrotrans]);
 
   useEffect(() => {
     insightAbortRef.current?.abort();
@@ -551,7 +550,6 @@ export function TransitWorkspace() {
       };
       setter(initial);
       setSelectedRouteIdx(0);
-      setPreferOjolShortWalk(false);
       setDetailOpen(false);
 
       fetchReverse(lat, lon)
@@ -585,7 +583,7 @@ export function TransitWorkspace() {
     setOrigin(null);
     setDest(null);
     setSelectedRouteIdx(0);
-    setPreferOjolShortWalk(false);
+    setExcludeMikrotrans(false);
     setDetailOpen(false);
     setManualComposerOpen(false);
     setWelcomeStep("dest");
@@ -665,6 +663,23 @@ export function TransitWorkspace() {
 
       <PreloaderOverlay visible={preloaderVisible} stopsCount={meta?.stops_count ?? null} />
 
+      {routeLoading &&
+        !preloaderVisible &&
+        !pickMode &&
+        (mobileView === "map" || !hudExpanded) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed top-3 left-1/2 -translate-x-1/2 z-30 rounded-full bg-white/95 backdrop-blur-md border border-hud-border shadow-lg px-3.5 py-2 flex items-center gap-2 text-xs font-bold text-hud-navy"
+          >
+            <GoTransitMark className="w-5 h-5 shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-hud-cyan shrink-0" aria-hidden="true" />
+            <span>
+              {excludeMikrotrans ? "Memproses rute tanpa JakLingko..." : "Memproses rute..."}
+            </span>
+          </div>
+        )}
+
       {!preloaderVisible && welcomeStep !== "done" && !pickMode && (
         <WelcomeModal
           step={welcomeStep}
@@ -672,7 +687,6 @@ export function TransitWorkspace() {
           onSelectDest={(pt) => {
             refreshClockIfLive();
             setSelectedRouteIdx(0);
-            setPreferOjolShortWalk(false);
             setDetailOpen(false);
             setDest(pt);
             if (origin) {
@@ -686,7 +700,6 @@ export function TransitWorkspace() {
           onSelectOrigin={(pt) => {
             refreshClockIfLive();
             setSelectedRouteIdx(0);
-            setPreferOjolShortWalk(false);
             setDetailOpen(false);
             setOrigin(pt);
             setWelcomeStep("done");
@@ -795,7 +808,6 @@ export function TransitWorkspace() {
                 refreshClockIfLive();
                 setPickMode(null);
                 setSelectedRouteIdx(0);
-                setPreferOjolShortWalk(false);
                 setDetailOpen(false);
                 setOrigin(pt);
               }}
@@ -803,7 +815,6 @@ export function TransitWorkspace() {
                 refreshClockIfLive();
                 setPickMode(null);
                 setSelectedRouteIdx(0);
-                setPreferOjolShortWalk(false);
                 setDetailOpen(false);
                 setDest(pt);
               }}
@@ -819,7 +830,6 @@ export function TransitWorkspace() {
                 if (!origin && !dest) return;
                 refreshClockIfLive();
                 setSelectedRouteIdx(0);
-                setPreferOjolShortWalk(false);
                 setDetailOpen(false);
                 const tmp = origin;
                 setOrigin(dest);
@@ -830,7 +840,7 @@ export function TransitWorkspace() {
                 setOrigin(null);
                 setDest(null);
                 setSelectedRouteIdx(0);
-                setPreferOjolShortWalk(false);
+                setExcludeMikrotrans(false);
                 setDetailOpen(false);
                 setManualComposerOpen(false);
               }}
@@ -928,8 +938,48 @@ export function TransitWorkspace() {
                 )}
               </div>
             ) : routeLoading && !routeResp ? (
-              <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] font-medium text-hud-muted">
-                Menghitung pilihan rute &amp; estimasi biaya perjalanan...
+              <div className="space-y-2.5">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="maps-surface rounded-2xl p-4 flex items-center gap-3.5"
+                >
+                  <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+                    <span
+                      className="absolute inset-0 rounded-full border-2 border-sky-200 border-t-hud-cyan animate-spin"
+                      aria-hidden="true"
+                    />
+                    <GoTransitMark className="w-7 h-7" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-display text-sm font-bold text-hud-navy">
+                      Sedang mencari rute terbaik...
+                    </div>
+                    <p className="text-xs text-hud-muted">
+                      {excludeMikrotrans
+                        ? "Menyusun alternatif rute tanpa JakLingko..."
+                        : "Membandingkan jadwal, transit & Tarif Integrasi..."}
+                    </p>
+                  </div>
+                </div>
+
+                {[0, 1].map((idx) => (
+                  <div
+                    key={idx}
+                    aria-hidden="true"
+                    className="rounded-xl bg-white/85 border border-hud-border p-3 space-y-2.5 animate-pulse"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-4 w-28 rounded bg-slate-200" />
+                      <div className="h-5 w-16 rounded-md bg-slate-200" />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="h-5 w-14 rounded-full bg-slate-200" />
+                      <div className="h-5 w-20 rounded-full bg-slate-200" />
+                      <div className="h-5 w-16 rounded-full bg-slate-200" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : routeError ? (
               <div className="space-y-2.5">
@@ -973,45 +1023,73 @@ export function TransitWorkspace() {
               </div>
             ) : (
               <div className="flex flex-col gap-2.5 pb-1">
-                {routeResp.has_optional_short_walk && (
+                <div
+                  role="group"
+                  aria-label="Filter layanan JakLingko"
+                  className="order-1 rounded-xl md:rounded-2xl bg-white md:maps-surface border border-slate-200 md:border-none px-3 md:px-3.5 py-2 md:py-2.5 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span className="text-xs font-bold text-hud-muted shrink-0">
+                    JakLingko:
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={!excludeMikrotrans}
+                      onClick={() => {
+                        if (!excludeMikrotrans) return;
+                        setSelectedRouteIdx(0);
+                        setDetailOpen(false);
+                        setExcludeMikrotrans(false);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+                        !excludeMikrotrans
+                          ? "bg-hud-cyan text-white border-hud-cyan"
+                          : "bg-hud-inset text-hud-ink border-hud-border hover:border-slate-400"
+                      }`}
+                    >
+                      Dengan JakLingko
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={excludeMikrotrans}
+                      onClick={() => {
+                        if (excludeMikrotrans) return;
+                        setSelectedRouteIdx(0);
+                        setDetailOpen(false);
+                        setExcludeMikrotrans(true);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
+                        excludeMikrotrans
+                          ? "bg-hud-navy text-white border-hud-navy"
+                          : "bg-hud-inset text-hud-ink border-hud-border hover:border-slate-400"
+                      }`}
+                    >
+                      Tanpa JakLingko
+                    </button>
+                  </div>
+                </div>
+
+                {routeLoading && (
                   <div
-                    role="group"
-                    aria-label="Pilihan akses jarak 300 m sampai 750 m"
-                    className="order-2 rounded-xl md:rounded-2xl bg-white md:maps-surface border border-slate-200 md:border-none px-3 md:px-3.5 py-2 md:py-2.5 flex items-center justify-between gap-2"
+                    role="status"
+                    aria-live="polite"
+                    className="order-2 rounded-xl bg-sky-50/95 border border-sky-200 px-3 py-2 flex items-center gap-2 text-xs font-bold text-hud-navy"
                   >
-                    <span className="text-xs font-bold text-hud-muted">
-                      Akses 300 m – 750 m:
+                    <GoTransitMark className="w-5 h-5 shrink-0" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-hud-cyan shrink-0" aria-hidden="true" />
+                    <span>
+                      {excludeMikrotrans
+                        ? "Menghitung rute tanpa JakLingko..."
+                        : "Memperbarui rute..."}
                     </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-pressed={!preferOjolShortWalk}
-                        onClick={() => setPreferOjolShortWalk(false)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
-                          !preferOjolShortWalk
-                            ? "bg-hud-cyan text-white border-hud-cyan"
-                            : "bg-hud-inset text-hud-ink border-hud-border"
-                        }`}
-                      >
-                        Jalan kaki
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={preferOjolShortWalk}
-                        onClick={() => setPreferOjolShortWalk(true)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors ${
-                          preferOjolShortWalk
-                            ? "bg-green-600 text-white border-green-600"
-                            : "bg-hud-inset text-hud-ink border-hud-border"
-                        }`}
-                      >
-                        Pakai Ojol
-                      </button>
-                    </div>
                   </div>
                 )}
 
-                <div className="order-1 md:order-4 space-y-2">
+                <div
+                  className={`order-3 md:order-4 space-y-2 transition-opacity ${
+                    routeLoading ? "opacity-50 pointer-events-none" : ""
+                  }`}
+                >
                   {routeResp.routes.map((opt, idx) => {
                     const matchedAlerts = communityAlerts.filter((al) =>
                       opt.transit_route.lines_used.includes(al.line_id)

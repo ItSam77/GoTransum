@@ -64,6 +64,7 @@ export async function fetchRoutes(
     period: string;
     use_integration: boolean;
     prefer_ojol_short_walk: boolean;
+    exclude_mikrotrans?: boolean;
     max_routes?: number;
   },
   signal?: AbortSignal

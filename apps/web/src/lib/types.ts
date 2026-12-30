@@ -36,6 +36,7 @@ export interface RouteLeg {
   dir?: number | null;
   line_name?: string;
   display_line_name?: string;
+  direction_label?: string | null;
   mode?: string;
   service_type?: string | null;
   fare_idr?: number | null;

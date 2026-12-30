@@ -90,6 +90,7 @@ pub struct TransitIndex {
     pub compact_adj: Vec<Vec<CompactEdge>>,
     pub adj: HashMap<String, Vec<Edge>>,
     pub line_dir_stops: HashMap<String, HashMap<String, Vec<LineStopPos>>>,
+    pub line_dir_chain: HashMap<String, Vec<String>>,
     pub stop_to_line_dirs: HashMap<String, HashSet<String>>,
     pub shapes_map: ShapesMap,
     pub transfer_shapes: HashMap<String, TransferShape>,
@@ -183,10 +184,12 @@ impl TransitIndex {
 
         let mut line_dir_stops: HashMap<String, HashMap<String, Vec<LineStopPos>>> =
             HashMap::new();
+        let mut line_dir_chain: HashMap<String, Vec<String>> = HashMap::new();
         let mut stop_to_line_dirs: HashMap<String, HashSet<String>> = HashMap::new();
 
         for (ld_key, edges) in &ride_by_line_dir {
             let mut pos_map: HashMap<String, Vec<LineStopPos>> = HashMap::new();
+            let mut chain: Vec<String> = Vec::with_capacity(edges.len() + 1);
             let mut idx = 0usize;
             let mut cum_min = 0.0f64;
             let mut prev_end: Option<&str> = None;
@@ -197,6 +200,7 @@ impl TransitIndex {
                         .entry(e.u.clone())
                         .or_default()
                         .push(LineStopPos { idx, cum_min });
+                    chain.push(e.u.clone());
                     idx += 1;
                     stop_to_line_dirs
                         .entry(e.u.clone())
@@ -208,6 +212,7 @@ impl TransitIndex {
                     .entry(e.v.clone())
                     .or_default()
                     .push(LineStopPos { idx, cum_min });
+                chain.push(e.v.clone());
                 idx += 1;
                 stop_to_line_dirs
                     .entry(e.v.clone())
@@ -216,6 +221,7 @@ impl TransitIndex {
                 prev_end = Some(e.v.as_str());
             }
             line_dir_stops.insert(ld_key.clone(), pos_map);
+            line_dir_chain.insert(ld_key.clone(), chain);
         }
 
         let pois: Vec<ParsedPoi> = raw_pois
@@ -270,6 +276,7 @@ impl TransitIndex {
             compact_adj,
             adj,
             line_dir_stops,
+            line_dir_chain,
             stop_to_line_dirs,
             shapes_map,
             transfer_shapes,

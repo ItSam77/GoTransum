@@ -157,6 +157,8 @@ pub struct RouteRequest {
     pub use_integration: bool,
     #[serde(default)]
     pub prefer_ojol_short_walk: bool,
+    #[serde(default)]
+    pub exclude_mikrotrans: bool,
     #[serde(default = "default_max_routes")]
     pub max_routes: usize,
     #[serde(default)]
@@ -201,6 +203,8 @@ pub struct RouteLeg {
     pub line_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_line_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

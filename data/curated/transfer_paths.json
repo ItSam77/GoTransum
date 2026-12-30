@@ -267,25 +267,6 @@
     ]
   },
   {
-    "label": "JPO Penghubung Tegal Parang Arah Timur - Tegal Mampang",
-    "from": { "mode": "tj", "exact_name": "Tegal Parang Arah Timur" },
-    "to": { "mode": "tj", "exact_name": "Tegal Mampang" },
-    "coords": [
-      [-6.239005, 106.831060],
-      [-6.240213, 106.831020]
-    ]
-  },
-  {
-    "label": "JPO Penghubung Tegal Parang Arah Barat - Tegal Mampang",
-    "from": { "mode": "tj", "exact_name": "Tegal Parang Arah Barat" },
-    "to": { "mode": "tj", "exact_name": "Tegal Mampang" },
-    "coords": [
-      [-6.238863, 106.830220],
-      [-6.239538, 106.830620],
-      [-6.240213, 106.831020]
-    ]
-  },
-  {
     "label": "JPM Dukuh Atas (LRT Dukuh Atas - Halte Galunggung)",
     "from": { "mode": "lrt_jabodebek", "name_contains": "Dukuh Atas" },
     "to": { "mode": "tj", "exact_name": "Galunggung" },

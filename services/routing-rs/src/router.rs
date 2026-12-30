@@ -667,6 +667,7 @@ fn reconstruct_route_for_stop(
                 dir: None,
                 line_name: None,
                 display_line_name: None,
+                direction_label: None,
                 mode: None,
                 service_type: None,
                 fare_idr: None,
@@ -723,6 +724,7 @@ fn reconstruct_route_for_stop(
                         .unwrap_or_else(|| lid.to_string()),
                 ),
                 display_line_name: None,
+                direction_label: None,
                 mode: Some(e.mode.clone()),
                 service_type: line_obj.and_then(|l| l.service_type.clone()),
                 fare_idr: line_obj.and_then(|l| l.fare_idr),
@@ -770,6 +772,7 @@ fn reconstruct_route_for_stop(
         leg.alt_lines =
             find_equivalent_lines_for_leg(leg, index, period, leg_depart_min, day_type);
         leg.display_line_name = Some(format_leg_display_line_name(leg));
+        leg.direction_label = compute_leg_direction_label(leg, index);
         if with_geometry {
             if let Some(ref lid) = leg.line_id {
                 let sliced = slice_shape_coords(lid, leg.dir, &leg.coords, &index.shapes_map);
@@ -1751,6 +1754,213 @@ fn build_direct_ojol_option(direct_ojol: &OjolEstimate, direct_street_m: u32) ->
     }
 }
 
+pub fn compute_leg_direction_label(leg: &RouteLeg, index: &TransitIndex) -> Option<String> {
+    if leg.kind != "ride" {
+        return None;
+    }
+    let lid = leg.line_id.as_deref()?;
+    let dir = leg.dir.unwrap_or(0);
+    let key = format!("{lid}|{dir}");
+    let chain = index.line_dir_chain.get(&key)?;
+    if chain.len() < 2 {
+        return None;
+    }
+
+    let start_stop = index.get_stop(&chain[0])?;
+    let end_stop = index.get_stop(chain.last()?)?;
+    let line_name = index
+        .get_line(lid)
+        .map(|l| l.name.as_str())
+        .or(leg.line_name.as_deref())
+        .unwrap_or(lid);
+    let parsed_endpoints = parse_line_endpoints(line_name);
+
+    if lid == "KRL_C" {
+        let turn_idx = farthest_chain_index(chain, start_stop, index);
+        let (from_idx, to_idx) = find_leg_chain_span(
+            chain,
+            &leg.from_stop_id,
+            &leg.to_stop_id,
+            leg.stops_count as usize,
+        );
+        let outbound_via = if dir == 0 {
+            "via Pasar Senen"
+        } else {
+            "via Manggarai"
+        };
+        let return_via = if dir == 0 {
+            "via Manggarai"
+        } else {
+            "via Pasar Senen"
+        };
+        return if to_idx <= turn_idx || (from_idx < turn_idx && from_idx + to_idx <= turn_idx * 2) {
+            Some(format!("Cikarang → Kampung Bandan ({outbound_via})"))
+        } else {
+            Some(format!("Kampung Bandan → Cikarang ({return_via})"))
+        };
+    }
+
+    if chain.first() == chain.last() {
+        let turn_idx = farthest_chain_index(chain, start_stop, index);
+        let turn_stop_name = index
+            .get_stop(&chain[turn_idx])
+            .map(|s| clean_terminal_name(&s.name))
+            .unwrap_or_default();
+        let start_clean = clean_terminal_name(&start_stop.name);
+        let (orig_label, turn_label) = match parsed_endpoints {
+            Some((a, b)) => {
+                if endpoint_overlap(&start_clean, &b) > endpoint_overlap(&start_clean, &a) {
+                    (b, a)
+                } else {
+                    (a, b)
+                }
+            }
+            None => (start_clean, turn_stop_name),
+        };
+        let (from_idx, to_idx) = find_leg_chain_span(
+            chain,
+            &leg.from_stop_id,
+            &leg.to_stop_id,
+            leg.stops_count as usize,
+        );
+        return if to_idx <= turn_idx || (from_idx < turn_idx && from_idx + to_idx <= turn_idx * 2) {
+            Some(format!("{orig_label} → {turn_label}"))
+        } else {
+            Some(format!("{turn_label} → {orig_label}"))
+        };
+    }
+
+    let first_name = clean_terminal_name(&start_stop.name);
+    let last_name = clean_terminal_name(&end_stop.name);
+    if let Some((a, b)) = parsed_endpoints {
+        let ab = endpoint_overlap(&first_name, &a) + endpoint_overlap(&last_name, &b);
+        let ba = endpoint_overlap(&first_name, &b) + endpoint_overlap(&last_name, &a);
+        if ab > ba {
+            return Some(format!("{a} → {b}"));
+        }
+        if ba > ab {
+            return Some(format!("{b} → {a}"));
+        }
+    }
+    Some(format!("{first_name} → {last_name}"))
+}
+
+fn clean_terminal_name(raw: &str) -> String {
+    let mut s = raw.trim().to_string();
+    for suffix in [" Bank Syariah Indonesia", " Bank Jakarta", " Bank DKI"] {
+        if s.len() >= suffix.len()
+            && s[s.len() - suffix.len()..].eq_ignore_ascii_case(suffix)
+        {
+            s.truncate(s.len() - suffix.len());
+            s = s.trim().to_string();
+        }
+    }
+    s
+}
+
+fn parse_line_endpoints(line_name: &str) -> Option<(String, String)> {
+    let body = line_name
+        .split_once(':')
+        .map(|(_, rest)| rest.trim())
+        .unwrap_or_else(|| line_name.trim());
+    let body = body
+        .split(" via ")
+        .next()
+        .unwrap_or(body)
+        .trim();
+    let (a, b) = body
+        .split_once(" - ")
+        .or_else(|| body.split_once(" – "))?;
+    let a = a.trim();
+    let b = b.trim();
+    if a.is_empty() || b.is_empty() {
+        return None;
+    }
+    Some((a.to_string(), b.to_string()))
+}
+
+fn endpoint_overlap(stop_name: &str, term: &str) -> usize {
+    let s_low = stop_name.to_ascii_lowercase();
+    let t_low = term.to_ascii_lowercase();
+    let mut score = 0usize;
+    if s_low.contains(&t_low) || t_low.contains(&s_low) {
+        score += 3;
+    }
+    let s_words: HashSet<String> = s_low
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| w.len() >= 2)
+        .map(|w| w.to_string())
+        .collect();
+    for w in t_low
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| w.len() >= 2)
+    {
+        if s_words.contains(w) {
+            score += 2;
+        }
+    }
+    score
+}
+
+fn farthest_chain_index(chain: &[String], start_stop: &Stop, index: &TransitIndex) -> usize {
+    let mut best_i = chain.len() / 2;
+    let mut best_d = -1.0_f64;
+    for (i, sid) in chain.iter().enumerate() {
+        if let Some(s) = index.get_stop(sid) {
+            let d = haversine_meters(start_stop.lat, start_stop.lon, s.lat, s.lon);
+            if d > best_d {
+                best_d = d;
+                best_i = i;
+            }
+        }
+    }
+    best_i
+}
+
+fn find_leg_chain_span(
+    chain: &[String],
+    from_stop_id: &str,
+    to_stop_id: &str,
+    stops_count: usize,
+) -> (usize, usize) {
+    if stops_count > 0 {
+        for i in 0..chain.len() {
+            if chain[i] == from_stop_id
+                && chain.get(i + stops_count).map(String::as_str) == Some(to_stop_id)
+            {
+                return (i, i + stops_count);
+            }
+        }
+    }
+    let mut best: Option<(usize, usize, usize)> = None;
+    for (i, fs) in chain.iter().enumerate() {
+        if fs != from_stop_id {
+            continue;
+        }
+        for (j, ts) in chain.iter().enumerate().skip(i + 1) {
+            if ts != to_stop_id {
+                continue;
+            }
+            let diff = (j - i).abs_diff(stops_count);
+            if best.is_none_or(|(_, _, bd)| diff < bd) {
+                best = Some((i, j, diff));
+            }
+        }
+    }
+    if let Some((i, j, _)) = best {
+        return (i, j);
+    }
+    let fallback_i = chain.iter().position(|s| s == from_stop_id).unwrap_or(0);
+    let fallback_j = chain
+        .iter()
+        .enumerate()
+        .skip(fallback_i)
+        .find(|(_, s)| s.as_str() == to_stop_id)
+        .map(|(j, _)| j)
+        .unwrap_or(fallback_i.saturating_add(stops_count).min(chain.len() - 1));
+    (fallback_i, fallback_j)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn compute_point_to_point_alternatives(
     index: &TransitIndex,
@@ -1765,6 +1975,59 @@ pub fn compute_point_to_point_alternatives(
     dest_road_dist: Option<&HashMap<String, u32>>,
     max_routes: usize,
 ) -> P2PAlternativesOutput {
+    compute_point_to_point_alternatives_with_options(
+        index,
+        origin,
+        dest,
+        period,
+        depart_hhmm,
+        day_type,
+        use_integration,
+        prefer_ojol_short_walk,
+        origin_road_dist,
+        dest_road_dist,
+        max_routes,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn compute_point_to_point_alternatives_with_options(
+    index: &TransitIndex,
+    origin: &GeoPointInput,
+    dest: &GeoPointInput,
+    period: &str,
+    depart_hhmm: &str,
+    day_type: &str,
+    use_integration: bool,
+    prefer_ojol_short_walk: bool,
+    origin_road_dist: Option<&HashMap<String, u32>>,
+    dest_road_dist: Option<&HashMap<String, u32>>,
+    max_routes: usize,
+    exclude_mikrotrans: bool,
+) -> P2PAlternativesOutput {
+    let mut origin_eff = origin.clone();
+    let mut dest_eff = dest.clone();
+    if exclude_mikrotrans {
+        if let Some(ref sid) = origin_eff.stop_id {
+            if index
+                .get_stop(sid)
+                .is_some_and(|s| s.mode == "mikrotrans")
+            {
+                origin_eff.stop_id = None;
+            }
+        }
+        if let Some(ref sid) = dest_eff.stop_id {
+            if index
+                .get_stop(sid)
+                .is_some_and(|s| s.mode == "mikrotrans")
+            {
+                dest_eff.stop_id = None;
+            }
+        }
+    }
+    let origin = &origin_eff;
+    let dest = &dest_eff;
     let direct_straight = haversine_meters(origin.lat, origin.lon, dest.lat, dest.lon);
     let direct_street_m = (direct_straight * 1.25).round() as u32;
     let direct_walk_min = (((direct_street_m as f64 / 75.0) * 10.0).round() / 10.0).max(1.0);
@@ -1934,6 +2197,16 @@ pub fn compute_point_to_point_alternatives(
 
     let mut unique_map: HashMap<String, RouteOption> = HashMap::new();
     for prof in &profiles {
+        if exclude_mikrotrans && prof.name == "no_mikrotrans" {
+            continue;
+        }
+        let merged_exclude = if exclude_mikrotrans {
+            let mut ex = prof.exclude_modes.clone().unwrap_or_default();
+            ex.insert("mikrotrans");
+            Some(ex)
+        } else {
+            prof.exclude_modes.clone()
+        };
         let cands = collect_p2p_candidates(
             index,
             origin,
@@ -1944,14 +2217,26 @@ pub fn compute_point_to_point_alternatives(
             prof.ojol_penalty,
             prof.transfer_penalty,
             prof.mode_multipliers.as_ref(),
-            prof.exclude_modes.as_ref(),
+            merged_exclude.as_ref(),
             origin_road_dist,
             dest_road_dist,
             Some(depart_hhmm),
             day_type,
         );
 
-        for res in cands {
+        for mut res in cands {
+            if exclude_mikrotrans {
+                for leg in &mut res.transit_route.legs {
+                    if leg.kind != "ride" {
+                        continue;
+                    }
+                    let prev_len = leg.alt_lines.len();
+                    leg.alt_lines.retain(|a| a.mode != "mikrotrans");
+                    if leg.alt_lines.len() != prev_len {
+                        leg.display_line_name = Some(format_leg_display_line_name(leg));
+                    }
+                }
+            }
             let sig = res
                 .transit_route
                 .legs

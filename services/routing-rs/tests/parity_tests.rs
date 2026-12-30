@@ -12,8 +12,9 @@ use routing_rs::recommend::compute_recommendations;
 use routing_rs::reports::ReportService;
 use routing_rs::router::{
     apply_short_walk_ojol_option, compute_point_to_point_alternatives,
-    compute_shortest_paths_from, find_nearest_access_stops, has_optional_short_walk_access,
-    is_line_operating_at, is_within_service_coverage, SearchOptions,
+    compute_point_to_point_alternatives_with_options, compute_shortest_paths_from,
+    find_nearest_access_stops, has_optional_short_walk_access, is_line_operating_at,
+    is_within_service_coverage, SearchOptions,
 };
 use routing_rs::street::StreetCacheService;
 use std::collections::HashMap;
@@ -417,6 +418,7 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
         dir: Some(0),
         line_name: Some(line_id.into()),
         display_line_name: Some(line_id.into()),
+        direction_label: None,
         mode: Some(mode.into()),
         service_type: None,
         fare_idr: Some(5000),
@@ -859,6 +861,7 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         dir: Some(0),
         line_name: Some(line_id.into()),
         display_line_name: Some(line_id.into()),
+        direction_label: None,
         mode: Some(mode.into()),
         service_type: if mode == "mikrotrans" { Some("mikrotrans".into()) } else { None },
         fare_idr: Some(if mode == "mikrotrans" { 2000 } else { 5000 }),
@@ -1077,6 +1080,22 @@ async fn test_major_skybridge_and_jpo_connectors() {
         assert!(
             index.transfer_shapes.contains_key(&key),
             "Missing transfer shape for {label} ({key})"
+        );
+    }
+
+    let tm_id = find_id("Tegal Mampang", "tj");
+    let tp_timur_id = find_id("Tegal Parang Arah Timur", "tj");
+    let tp_barat_id = find_id("Tegal Parang Arah Barat", "tj");
+    for (u, v, label) in [
+        (&tm_id, &tp_timur_id, "Tegal Mampang -> Tegal Parang Arah Timur"),
+        (&tp_timur_id, &tm_id, "Tegal Parang Arah Timur -> Tegal Mampang"),
+        (&tm_id, &tp_barat_id, "Tegal Mampang -> Tegal Parang Arah Barat"),
+        (&tp_barat_id, &tm_id, "Tegal Parang Arah Barat -> Tegal Mampang"),
+    ] {
+        let key = format!("{u}|{v}");
+        assert!(
+            !index.transfer_shapes.contains_key(&key),
+            "Non-integrated transfer must NOT be labeled as curated JPO/skybridge: {label} ({key})"
         );
     }
 
@@ -2910,6 +2929,7 @@ fn test_jaklingko_mikrotrans_amari_midnight() {
         dir: Some(0),
         line_name: Some(line_id.into()),
         display_line_name: Some(line_id.into()),
+        direction_label: None,
         mode: Some(mode.into()),
         service_type: Some(st.into()),
         fare_idr: Some(fare),
@@ -2955,4 +2975,150 @@ fn test_jaklingko_mikrotrans_amari_midnight() {
     );
     assert!(amari_inter.jaklingko_applied);
     assert!(amari_inter.transit_total <= 10_000);
+}
+
+#[test]
+fn test_exclude_mikrotrans_returns_no_mikrotrans_legs() {
+    let index = load_index();
+    let origin = GeoPointInput {
+        label: Some("Cisauk".into()),
+        lat: -6.324445,
+        lon: 106.641626,
+        stop_id: Some("krl_rail_node_7249140957".into()),
+    };
+    let dest = GeoPointInput {
+        label: Some("Shelter PIK 2".into()),
+        lat: -6.039902,
+        lon: 106.696259,
+        stop_id: Some("tj_non_brt_B08123P".into()),
+    };
+    let out = compute_point_to_point_alternatives_with_options(
+        &index,
+        &origin,
+        &dest,
+        "offpeak",
+        "15:22",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+        true,
+    );
+    assert!(!out.routes.is_empty(), "Expected at least one route without JakLingko");
+    for opt in &out.routes {
+        for leg in &opt.transit_route.legs {
+            assert_ne!(
+                leg.mode.as_deref(),
+                Some("mikrotrans"),
+                "Found forbidden mikrotrans leg in route {}",
+                opt.signature
+            );
+            for alt in &leg.alt_lines {
+                assert_ne!(
+                    alt.mode, "mikrotrans",
+                    "Found forbidden mikrotrans alt_line in route {}",
+                    opt.signature
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn test_leg_direction_label_shows_true_travel_direction() {
+    let index = load_index();
+    let chain = index
+        .line_dir_chain
+        .get("TJ_13B|0")
+        .expect("TJ_13B|0 chain must exist");
+    let stop_name = |sid: &str| index.get_stop(sid).unwrap().name.as_str();
+
+    let csw_out_idx = chain
+        .iter()
+        .position(|sid| stop_name(sid) == "CSW 1")
+        .expect("CSW 1 outbound");
+    let pancoran_timur_idx = chain
+        .iter()
+        .position(|sid| stop_name(sid) == "Pancoran Arah Timur")
+        .expect("Pancoran Arah Timur");
+    assert!(csw_out_idx < pancoran_timur_idx);
+
+    let make_13b_leg = |from_i: usize, to_i: usize| RouteLeg {
+        kind: "ride".into(),
+        line_id: Some("TJ_13B".into()),
+        dir: Some(0),
+        line_name: Some("TJ 13B: Puri Beta - Pancoran".into()),
+        display_line_name: Some("TJ 13B".into()),
+        direction_label: None,
+        mode: Some("tj".into()),
+        service_type: Some("brt".into()),
+        fare_idr: Some(5000),
+        color: Some("#8A2F7A".into()),
+        text_color: Some("#FFFFFF".into()),
+        conf: Some("headway".into()),
+        schedule_note: None,
+        from_stop_id: chain[from_i].clone(),
+        from_name: stop_name(&chain[from_i]).to_string(),
+        from_stop_type: Some("brt".into()),
+        to_stop_id: chain[to_i].clone(),
+        to_name: stop_name(&chain[to_i]).to_string(),
+        to_stop_type: Some("brt".into()),
+        stops_count: (to_i - from_i) as u32,
+        ride_min: 10.0,
+        walk_min: 0.0,
+        wait_low: 5.0,
+        wait_high: 10.0,
+        alt_lines: vec![],
+        coords: vec![],
+        geometry: vec![],
+    };
+
+    let leg_out = make_13b_leg(csw_out_idx, pancoran_timur_idx);
+    assert_eq!(
+        routing_rs::router::compute_leg_direction_label(&leg_out, &index).as_deref(),
+        Some("Puri Beta → Pancoran")
+    );
+
+    let pancoran_barat_idx = chain
+        .iter()
+        .position(|sid| stop_name(sid) == "Pancoran Arah Barat")
+        .expect("Pancoran Arah Barat");
+    let csw_back_idx = chain
+        .iter()
+        .enumerate()
+        .skip(pancoran_barat_idx + 1)
+        .find(|(_, sid)| stop_name(sid) == "CSW 1")
+        .map(|(i, _)| i)
+        .expect("CSW 1 return");
+
+    let leg_back = make_13b_leg(pancoran_barat_idx, csw_back_idx);
+    assert_eq!(
+        routing_rs::router::compute_leg_direction_label(&leg_back, &index).as_deref(),
+        Some("Pancoran → Puri Beta")
+    );
+
+    let mrt_d0 = index.line_dir_chain.get("MRT_NS|0").expect("MRT_NS|0");
+    let mrt_d1 = index.line_dir_chain.get("MRT_NS|1").expect("MRT_NS|1");
+    let mut mrt_leg = make_13b_leg(0, 1);
+    mrt_leg.line_id = Some("MRT_NS".into());
+    mrt_leg.mode = Some("mrt".into());
+    mrt_leg.line_name = Some("MRT Jakarta Lin Utara-Selatan".into());
+    mrt_leg.dir = Some(0);
+    mrt_leg.from_stop_id = mrt_d0[0].clone();
+    mrt_leg.to_stop_id = mrt_d0[1].clone();
+    mrt_leg.stops_count = 1;
+    assert_eq!(
+        routing_rs::router::compute_leg_direction_label(&mrt_leg, &index).as_deref(),
+        Some("Lebak Bulus → Bundaran HI")
+    );
+
+    mrt_leg.dir = Some(1);
+    mrt_leg.from_stop_id = mrt_d1[0].clone();
+    mrt_leg.to_stop_id = mrt_d1[1].clone();
+    assert_eq!(
+        routing_rs::router::compute_leg_direction_label(&mrt_leg, &index).as_deref(),
+        Some("Bundaran HI → Lebak Bulus")
+    );
 }

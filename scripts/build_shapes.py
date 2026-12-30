@@ -335,55 +335,7 @@ def build_transfer_shapes() -> tuple[dict[str, dict[str, Any]], int]:
                 }
                 print(f"  [TRANSFER] {fs['id']} ({fs['name']}) <-> {ts['id']} ({ts['name']}): {dist_m} m ({label})")
 
-    transfers_path = BUILD_DIR / "transfers.json"
-    auto_synthesized = 0
-    if transfers_path.exists():
-        stop_by_id = {s["id"]: s for s in stops}
-        transfers = json.loads(transfers_path.read_text(encoding="utf-8"))
-        for tr in transfers:
-            u = tr["from_stop_id"]
-            v = tr["to_stop_id"]
-            su = stop_by_id.get(u)
-            sv = stop_by_id.get(v)
-            if not su or not sv:
-                continue
-            if su.get("stop_type") not in ("rail", "brt") or sv.get("stop_type") not in ("rail", "brt"):
-                continue
-            fwd_key = f"{u}|{v}"
-            rev_key = f"{v}|{u}"
-            if fwd_key in out:
-                continue
-            d = haversine_m(float(su["lat"]), float(su["lon"]), float(sv["lat"]), float(sv["lon"]))
-            if d > 180.0:
-                continue
-            pts = [
-                [round(float(su["lat"]), 6), round(float(su["lon"]), 6)],
-                [round(float(sv["lat"]), 6), round(float(sv["lon"]), 6)],
-            ]
-            dist_m = max(15, round(d * 1.15))
-            dur_min = max(1, round(dist_m / 65.0))
-            label = (
-                "JPO Penghubung Halte"
-                if su.get("stop_type") == "brt" and sv.get("stop_type") == "brt"
-                else "JPO / Skybridge Integrasi"
-            )
-            out[fwd_key] = {
-                "coords": pts,
-                "distanceM": dist_m,
-                "durationMin": dur_min,
-                "streetNames": [label],
-                "source": "curated_skybridge",
-            }
-            out[rev_key] = {
-                "coords": list(reversed(pts)),
-                "distanceM": dist_m,
-                "durationMin": dur_min,
-                "streetNames": [label],
-                "source": "curated_skybridge",
-            }
-            auto_synthesized += 1
-
-    print(f"  [TRANSFER SUMMARY] {matched_entries} koridor kurasi, {auto_synthesized} pasangan JPO/skybridge langsung (<=180m)")
+    print(f"  [TRANSFER SUMMARY] {matched_entries} koridor kurasi")
     return out, matched_entries
 
 
