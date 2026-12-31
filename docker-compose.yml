@@ -10,6 +10,8 @@ services:
       - TRUST_PROXY=${TRUST_PROXY:-false}
       - ENABLE_AI_ENDPOINTS=${ENABLE_AI_ENDPOINTS:-false}
       - PROXY_SHARED_SECRET=${PROXY_SHARED_SECRET:-}
+      - MAX_CONCURRENT_REQUESTS=${MAX_CONCURRENT_REQUESTS:-256}
+      - MAX_CONCURRENT_COMPUTE=${MAX_CONCURRENT_COMPUTE:-24}
       - REPORT_HASH_SECRET=${REPORT_HASH_SECRET:-}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_ADMIN_CHAT_IDS=${TELEGRAM_ADMIN_CHAT_IDS:-}
@@ -17,6 +19,9 @@ services:
       - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
     expose:
       - "8080"
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
       interval: 15s
@@ -37,6 +42,10 @@ services:
       - PORT=3000
       - TRUST_PROXY=${TRUST_PROXY:-false}
       - PROXY_SHARED_SECRET=${PROXY_SHARED_SECRET:-}
+      - NODE_OPTIONS=--max-old-space-size=384
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

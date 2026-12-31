@@ -20,6 +20,7 @@ use crate::router::{
 use crate::street::StreetCacheService;
 use axum::extract::{ConnectInfo, Extension, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, Request, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -31,8 +32,86 @@ use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 type RouteResponseCache = Cache<String, RouteResponse>;
+
+#[derive(Clone)]
+struct ComputeSemaphore(Arc<Semaphore>);
+
+#[derive(Clone)]
+struct LoadShedConfig {
+    sem: Arc<Semaphore>,
+    timeout: Duration,
+}
+
+fn max_concurrent_requests() -> usize {
+    static MAX: OnceLock<usize> = OnceLock::new();
+    *MAX.get_or_init(|| {
+        std::env::var("MAX_CONCURRENT_REQUESTS")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(256)
+            .clamp(16, 4096)
+    })
+}
+
+fn max_concurrent_compute() -> usize {
+    static MAX: OnceLock<usize> = OnceLock::new();
+    *MAX.get_or_init(|| {
+        std::env::var("MAX_CONCURRENT_COMPUTE")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(24)
+            .clamp(2, 128)
+    })
+}
+
+async fn acquire_compute_permit(
+    sem: &Arc<Semaphore>,
+) -> Result<OwnedSemaphorePermit, (StatusCode, Json<serde_json::Value>)> {
+    match tokio::time::timeout(Duration::from_millis(500), Arc::clone(sem).acquire_owned()).await {
+        Ok(Ok(permit)) => Ok(permit),
+        _ => Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "error": "Server perhitungan rute sedang sangat sibuk. Silakan coba beberapa detik lagi."
+            })),
+        )),
+    }
+}
+
+async fn global_load_shed_and_timeout(
+    State(cfg): State<LoadShedConfig>,
+    req: axum::extract::Request,
+    next: Next,
+) -> Response {
+    let Ok(_permit) = Arc::clone(&cfg.sem).try_acquire_owned() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [
+                (header::RETRY_AFTER, HeaderValue::from_static("2")),
+                (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            ],
+            Json(json!({
+                "error": "Server sedang sangat sibuk. Silakan coba beberapa detik lagi."
+            })),
+        )
+            .into_response();
+    };
+
+    match tokio::time::timeout(cfg.timeout, next.run(req)).await {
+        Ok(resp) => resp,
+        Err(_) => (
+            StatusCode::GATEWAY_TIMEOUT,
+            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
+            Json(json!({
+                "error": "Permintaan melebihi batas waktu server. Silakan coba lagi."
+            })),
+        )
+            .into_response(),
+    }
+}
 
 fn build_route_cache_key(
     req: &RouteRequest,
@@ -696,6 +775,7 @@ async fn get_reverse(
 async fn post_route(
     State(state): State<Arc<AppState>>,
     Extension(route_cache): Extension<RouteResponseCache>,
+    Extension(compute_sem): Extension<ComputeSemaphore>,
     Json(req): Json<RouteRequest>,
 ) -> Result<Json<RouteResponse>, (StatusCode, Json<serde_json::Value>)> {
     validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
@@ -719,6 +799,8 @@ async fn post_route(
         cached.latency_ms = (t0.elapsed().as_secs_f64() * 1000.0 * 100.0).round() / 100.0;
         return Ok(Json(cached));
     }
+
+    let _compute_permit = acquire_compute_permit(&compute_sem.0).await?;
 
     let (origin_road_dist, dest_road_dist) = if !req.skip_remote_table {
         let candidate_stops: Vec<_> = if req.exclude_mikrotrans {
@@ -894,9 +976,11 @@ async fn resolve_place_with_ai_fallback(state: &Arc<AppState>, query: &str) -> O
 
 async fn post_recommendations(
     State(state): State<Arc<AppState>>,
+    Extension(compute_sem): Extension<ComputeSemaphore>,
     Json(req): Json<RecommendRequest>,
 ) -> Result<Json<crate::models::RecommendResponse>, (StatusCode, Json<serde_json::Value>)> {
     validate_coords(&state.index, req.origin.lat, req.origin.lon)?;
+    let _compute_permit = acquire_compute_permit(&compute_sem.0).await?;
     let st = Arc::clone(&state);
     let resp = tokio::task::spawn_blocking(move || compute_recommendations(&st.index, &req))
         .await
@@ -930,6 +1014,7 @@ fn default_ai_day() -> String {
 
 async fn post_ai_plan(
     State(state): State<Arc<AppState>>,
+    Extension(compute_sem): Extension<ComputeSemaphore>,
     Json(req): Json<AiPlanRequest>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let t0 = Instant::now();
@@ -1003,28 +1088,31 @@ async fn post_ai_plan(
             let period_c = period.clone();
             let depart_c = depart_time.clone();
             let day_c = day_type.clone();
-            let out = tokio::task::spawn_blocking(move || {
-                compute_point_to_point_alternatives(
-                    &st.index,
-                    &orig_c,
-                    &dst_c,
-                    &period_c,
-                    &depart_c,
-                    &day_c,
-                    false,
-                    false,
-                    None,
-                    None,
-                    3,
-                )
-            })
-            .await
-            .map_err(|_| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(json!({ "error": "Gagal menghitung rute perjalanan." })),
-                )
-            })?;
+            let out = {
+                let _compute_permit = acquire_compute_permit(&compute_sem.0).await?;
+                tokio::task::spawn_blocking(move || {
+                    compute_point_to_point_alternatives(
+                        &st.index,
+                        &orig_c,
+                        &dst_c,
+                        &period_c,
+                        &depart_c,
+                        &day_c,
+                        false,
+                        false,
+                        None,
+                        None,
+                        3,
+                    )
+                })
+                .await
+                .map_err(|_| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "error": "Gagal menghitung rute perjalanan." })),
+                    )
+                })?
+            };
 
             let explain_items: Vec<ExplainRouteItem> = out
                 .routes
@@ -1165,7 +1253,8 @@ async fn post_ai_plan(
                 limit: 24,
             };
             let st = Arc::clone(&state);
-            let mut rec_resp =
+            let mut rec_resp = {
+                let _compute_permit = acquire_compute_permit(&compute_sem.0).await?;
                 tokio::task::spawn_blocking(move || compute_recommendations(&st.index, &rec_req))
                     .await
                     .map_err(|_| {
@@ -1173,7 +1262,8 @@ async fn post_ai_plan(
                             StatusCode::INTERNAL_SERVER_ERROR,
                             Json(json!({ "error": "Gagal mencari rekomendasi tempat." })),
                         )
-                    })?;
+                    })?
+            };
 
             if let Some(budget) = parsed.budget_idr {
                 let within: Vec<_> = rec_resp
@@ -1350,6 +1440,22 @@ pub fn build_app(state: Arc<AppState>) -> Router {
 }
 
 pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Router {
+    build_app_with_limits(
+        state,
+        enable_ai,
+        max_concurrent_requests(),
+        max_concurrent_compute(),
+        Duration::from_secs(12),
+    )
+}
+
+fn build_app_with_limits(
+    state: Arc<AppState>,
+    enable_ai: bool,
+    max_req_concurrency: usize,
+    max_compute_concurrency: usize,
+    request_timeout: Duration,
+) -> Router {
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
             .per_millisecond(125)
@@ -1376,9 +1482,6 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
             .finish()
             .expect("valid street governor config"),
     );
-    let street_routes = Router::new()
-        .route("/api/street/batch", post(post_street_batch))
-        .layer(GovernorLayer::new(street_governor_conf));
 
     let route_governor_conf = Arc::new(
         GovernorConfigBuilder::default()
@@ -1388,10 +1491,6 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
             .finish()
             .expect("valid route governor config"),
     );
-    let route_routes = Router::new()
-        .route("/api/route", post(post_route))
-        .route("/api/recommendations", post(post_recommendations))
-        .layer(GovernorLayer::new(route_governor_conf));
 
     let geocode_governor_conf = Arc::new(
         GovernorConfigBuilder::default()
@@ -1401,6 +1500,44 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
             .finish()
             .expect("valid geocode governor config"),
     );
+
+    let limiters = vec![
+        Arc::downgrade(governor_conf.limiter()),
+        Arc::downgrade(ai_governor_conf.limiter()),
+        Arc::downgrade(street_governor_conf.limiter()),
+        Arc::downgrade(route_governor_conf.limiter()),
+        Arc::downgrade(geocode_governor_conf.limiter()),
+    ];
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(60));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                interval.tick().await;
+                let mut alive = 0usize;
+                for weak in &limiters {
+                    if let Some(limiter) = weak.upgrade() {
+                        limiter.retain_recent();
+                        limiter.shrink_to_fit();
+                        alive += 1;
+                    }
+                }
+                if alive == 0 {
+                    break;
+                }
+            }
+        });
+    }
+
+    let street_routes = Router::new()
+        .route("/api/street/batch", post(post_street_batch))
+        .layer(GovernorLayer::new(street_governor_conf));
+
+    let route_routes = Router::new()
+        .route("/api/route", post(post_route))
+        .route("/api/recommendations", post(post_recommendations))
+        .layer(GovernorLayer::new(route_governor_conf));
+
     let geocode_routes = Router::new()
         .route("/api/geocode", get(get_geocode))
         .route("/api/reverse", get(get_reverse))
@@ -1418,9 +1555,10 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .max_capacity(4_000)
         .time_to_live(Duration::from_secs(15 * 60))
         .build();
+    let compute_sem = Arc::new(Semaphore::new(max_compute_concurrency));
+    let global_sem = Arc::new(Semaphore::new(max_req_concurrency));
 
-    Router::new()
-        .route("/healthz", get(healthz))
+    let api_router = Router::new()
         .route("/api/meta", get(get_meta))
         .route("/api/network", get(get_network))
         .route("/api/stops-index", get(get_stops_index))
@@ -1432,9 +1570,21 @@ pub fn build_app_with_ai_enabled(state: Arc<AppState>, enable_ai: bool) -> Route
         .merge(street_routes)
         .merge(ai_and_report_routes)
         .layer(Extension(route_cache))
+        .layer(Extension(ComputeSemaphore(compute_sem)))
+        .layer(middleware::from_fn_with_state(
+            LoadShedConfig {
+                sem: global_sem,
+                timeout: request_timeout,
+            },
+            global_load_shed_and_timeout,
+        ))
         .layer(RequestBodyLimitLayer::new(64 * 1024))
         .layer(CompressionLayer::new())
-        .layer(GovernorLayer::new(governor_conf))
+        .layer(GovernorLayer::new(governor_conf));
+
+    Router::new()
+        .route("/healthz", get(healthz))
+        .merge(api_router)
         .with_state(state)
 }
 
@@ -1530,6 +1680,82 @@ mod tests {
         assert_ne!(k_1000, k_stop);
         assert!(k_stop.starts_with("s:mrt_a|"));
         assert_ne!(k_1000, k_no_mk);
+    }
+
+    #[tokio::test]
+    async fn load_shed_returns_503_with_retry_after_and_keeps_healthz_open() {
+        use axum::body::Body;
+        use tower::ServiceExt;
+
+        let sem = Arc::new(Semaphore::new(0));
+        let api = Router::new()
+            .route("/api/slow", get(|| async { StatusCode::OK }))
+            .layer(middleware::from_fn_with_state(
+                LoadShedConfig {
+                    sem,
+                    timeout: Duration::from_secs(5),
+                },
+                global_load_shed_and_timeout,
+            ));
+        let app = Router::new()
+            .route("/healthz", get(|| async { StatusCode::OK }))
+            .merge(api);
+
+        let api_resp = app
+            .clone()
+            .oneshot(Request::builder().uri("/api/slow").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(api_resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(
+            api_resp
+                .headers()
+                .get(header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok()),
+            Some("2")
+        );
+
+        let health_resp = app
+            .oneshot(Request::builder().uri("/healthz").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(health_resp.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn load_shed_timeout_returns_504() {
+        use axum::body::Body;
+        use tower::ServiceExt;
+
+        let sem = Arc::new(Semaphore::new(4));
+        let app = Router::new()
+            .route(
+                "/api/hang",
+                get(|| async {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    StatusCode::OK
+                }),
+            )
+            .layer(middleware::from_fn_with_state(
+                LoadShedConfig {
+                    sem,
+                    timeout: Duration::from_millis(30),
+                },
+                global_load_shed_and_timeout,
+            ));
+
+        let resp = app
+            .oneshot(Request::builder().uri("/api/hang").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::GATEWAY_TIMEOUT);
+    }
+
+    #[tokio::test]
+    async fn acquire_compute_permit_returns_503_when_exhausted() {
+        let sem = Arc::new(Semaphore::new(0));
+        let err = acquire_compute_permit(&sem).await.unwrap_err();
+        assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
     }
 }
 

@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
 
 const PHOTON_BBOX: &str = "106.18,-6.68,107.24,-5.98";
 const NOMINATIM_VIEWBOX: &str = "106.18,-5.98,107.24,-6.68";
@@ -663,6 +664,7 @@ pub struct GeocodeService {
     places_pool: Option<Arc<SqliteReadPool>>,
     places_count: usize,
     nominatim_last_ms: Arc<AtomicU64>,
+    remote_semaphore: Arc<Semaphore>,
 }
 
 impl Default for GeocodeService {
@@ -706,6 +708,8 @@ impl GeocodeService {
         let client = reqwest::Client::builder()
             .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
             .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
+            .connect_timeout(Duration::from_secs(2))
+            .pool_max_idle_per_host(8)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
@@ -726,6 +730,7 @@ impl GeocodeService {
             places_pool: None,
             places_count: 0,
             nominatim_last_ms: Arc::new(AtomicU64::new(0)),
+            remote_semaphore: Arc::new(Semaphore::new(8)),
         }
     }
 
@@ -1249,6 +1254,9 @@ impl GeocodeService {
     }
 
     async fn query_photon(&self, q: &str) -> Result<Vec<PlaceSuggestion>, ()> {
+        let Ok(_permit) = self.remote_semaphore.try_acquire() else {
+            return Err(());
+        };
         let resp = self
             .client
             .get("https://photon.komoot.io/api/")
@@ -1281,6 +1289,9 @@ impl GeocodeService {
             return hit;
         }
         let fallback = format!("Pin ({:.4}, {:.4})", lat, lon);
+        if !self.try_acquire_nominatim_slot() {
+            return fallback;
+        }
 
         if let Ok(resp) = self
             .client

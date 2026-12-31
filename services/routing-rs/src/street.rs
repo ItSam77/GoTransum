@@ -5,7 +5,9 @@ use crate::shapes::to_geojson_coords;
 use moka::future::Cache;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 #[derive(Clone)]
 pub struct CachedStreetSegment {
@@ -21,6 +23,7 @@ pub struct StreetCacheService {
     client: reqwest::Client,
     route_cache: Cache<String, CachedStreetSegment>,
     table_cache: Cache<String, HashMap<String, u32>>,
+    outbound_semaphore: Arc<Semaphore>,
 }
 
 impl StreetCacheService {
@@ -28,6 +31,8 @@ impl StreetCacheService {
         let client = reqwest::Client::builder()
             .user_agent("JakartaTransitGuide/2.0 (transit-wayfinding)")
             .local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED))
+            .connect_timeout(Duration::from_secs(2))
+            .pool_max_idle_per_host(8)
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
@@ -44,7 +49,18 @@ impl StreetCacheService {
             client,
             route_cache,
             table_cache,
+            outbound_semaphore: Arc::new(Semaphore::new(16)),
         }
+    }
+
+    async fn acquire_outbound_permit(&self) -> Option<OwnedSemaphorePermit> {
+        tokio::time::timeout(
+            Duration::from_millis(300),
+            Arc::clone(&self.outbound_semaphore).acquire_owned(),
+        )
+        .await
+        .ok()?
+        .ok()
     }
 
     pub async fn resolve_job(
@@ -253,6 +269,7 @@ impl StreetCacheService {
         valid_stops: &[&(String, f64, f64)],
         norm_dir: &str,
     ) -> Option<HashMap<String, u32>> {
+        let _permit = self.acquire_outbound_permit().await?;
         let resp = self
             .client
             .get(url)
@@ -417,6 +434,7 @@ impl StreetCacheService {
         to: &LatLon,
         straight_m: f64,
     ) -> Option<CachedStreetSegment> {
+        let _permit = self.acquire_outbound_permit().await?;
         let payload = serde_json::json!({
             "locations": [
                 { "lat": from.lat, "lon": from.lon },
@@ -483,6 +501,7 @@ impl StreetCacheService {
         from_is_stop: bool,
         to_is_stop: bool,
     ) -> Option<CachedStreetSegment> {
+        let _permit = self.acquire_outbound_permit().await?;
         let stop_radius_m = compute_stop_snap_radius_m(straight_m);
         let loc_from = build_valhalla_pedestrian_location(from, from_is_stop, stop_radius_m);
         let loc_to = build_valhalla_pedestrian_location(to, to_is_stop, stop_radius_m);
@@ -588,6 +607,7 @@ impl StreetCacheService {
         from: &LatLon,
         to: &LatLon,
     ) -> Option<(CachedStreetSegment, bool)> {
+        let _permit = self.acquire_outbound_permit().await?;
         let resp = self
             .client
             .get(url)

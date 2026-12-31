@@ -1,8 +1,69 @@
 import { NextRequest } from "next/server";
 
 const PROXY_HOP_HEADER = "x-gotransum-proxy-hop";
-const SAFE_RESPONSE_HEADERS = ["content-type", "cache-control", "etag", "vary"] as const;
-const UPSTREAM_TIMEOUT_MS = 25_000;
+const SAFE_RESPONSE_HEADERS = [
+  "content-type",
+  "cache-control",
+  "etag",
+  "vary",
+  "retry-after",
+] as const;
+const UPSTREAM_TIMEOUT_MS = 12_000;
+export const MAX_UPSTREAM_BODY_BYTES = 64 * 1024;
+
+export type BoundedBodyResult =
+  | { ok: true; data: ArrayBuffer }
+  | { ok: false; status: 400 | 413; error: string };
+
+export async function readBodyWithLimit(
+  req: NextRequest,
+  maxBytes: number,
+  tooLargeMessage: string
+): Promise<BoundedBodyResult> {
+  const contentLengthHeader = req.headers.get("content-length");
+  if (contentLengthHeader) {
+    const len = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(len) && len > maxBytes) {
+      return { ok: false, status: 413, error: tooLargeMessage };
+    }
+  }
+
+  try {
+    if (req.body) {
+      const reader = req.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return { ok: false, status: 413, error: tooLargeMessage };
+        }
+        chunks.push(value);
+      }
+
+      const out = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        out.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return { ok: true, data: out.buffer };
+    }
+
+    const ab = await req.arrayBuffer();
+    if (ab.byteLength > maxBytes) {
+      return { ok: false, status: 413, error: tooLargeMessage };
+    }
+    return { ok: true, data: ab };
+  } catch {
+    return { ok: false, status: 400, error: "Payload tidak dapat dibaca." };
+  }
+}
 
 export function resolveRoutingApiBase(): { baseUrl: string | null; isVercel: boolean } {
   const isVercel = Boolean(process.env.VERCEL);
@@ -121,7 +182,18 @@ export async function proxyToRoutingBackend(
 
   const method = req.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD";
-  const body = hasBody ? await req.arrayBuffer() : undefined;
+  let body: ArrayBuffer | undefined;
+  if (hasBody) {
+    const bodyRes = await readBodyWithLimit(
+      req,
+      MAX_UPSTREAM_BODY_BYTES,
+      "Ukuran payload melebihi batas 64 KB."
+    );
+    if (!bodyRes.ok) {
+      return jsonError(bodyRes.status, { error: bodyRes.error });
+    }
+    body = bodyRes.data;
+  }
 
   let upstream: Response;
   try {
