@@ -1760,7 +1760,7 @@ export default function TransitMap({
         <div
           role="region"
           aria-label="Sorotan rute koridor"
-          className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-auto md:top-3 left-3 right-3 md:right-auto md:max-w-[360px] z-20 ${
+          className={`fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-auto md:top-3 left-3 right-3 md:right-auto md:max-w-[360px] z-20 ${
             detailOpen
               ? "md:left-[calc(min(50vw,680px)+12px)]"
               : hudExpanded
@@ -1844,7 +1844,7 @@ export default function TransitMap({
           role="status"
           aria-live="polite"
           className={`fixed ${
-            hudExpanded && !mobileActive && !detailOpen ? "top-[7.25rem] md:top-3" : "top-3"
+            hudExpanded && !mobileActive && !detailOpen ? "top-[5.25rem] md:top-3" : "top-3"
           } left-3 right-3 md:right-auto z-20 px-3 py-1.5 rounded-xl text-xs font-bold shadow-md border ${
             detailOpen
               ? "md:left-[calc(min(50vw,680px)+12px)]"
@@ -1899,7 +1899,9 @@ export default function TransitMap({
       <div
         className={`${
           mobileActive && !pickMode && !detailOpen ? "flex" : "hidden md:flex"
-        } fixed top-3 right-3 z-20 flex-col items-end gap-1.5`}
+        } fixed ${
+          hudExpanded ? "top-[5.25rem]" : "top-16"
+        } md:top-3 right-2.5 md:right-3 z-20 flex-col items-end gap-1.5`}
       >
         <button
           type="button"

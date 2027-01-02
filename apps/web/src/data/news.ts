@@ -15,6 +15,24 @@ export interface TransitNewsItem {
 
 export const CURATED_TRANSIT_NEWS: TransitNewsItem[] = [
   {
+    id: "reklasifikasi-kode-rute-1x-7x-8p-2027",
+    category: "Info Layanan",
+    title:
+      "Kode Rute S21, S22, dan D21 Resmi Berubah Jadi 1X, 7X, dan 8P (Tarif Non-BRT Rp5.000)",
+    summary:
+      "Mulai 2 Januari 2027, rute Ciputat–CSW (S21 → 1X), Ciputat–Kampung Rambutan (S22 → 7X), dan UI–Lebak Bulus (D21 → 8P) direklasifikasi menjadi layanan Non-BRT dengan tarif maksimal Rp5.000/3 jam.",
+    date: "2 Jan 2027",
+    source: "Dishub DKI Jakarta · Kepkadishub e-0324/2026",
+    readTime: "2 mnt baca",
+    featured: true,
+    body: [
+      "Berdasarkan Keputusan Kepala Dinas Perhubungan Provinsi DKI Jakarta Nomor e-0324 Tahun 2026 (turunan Pergub DKI No. 31 Tahun 2026), Pemprov DKI dan PT TransJakarta resmi mengubah kode sekaligus status layanan tiga rute perbatasan mulai awal Januari 2027 sebagai tindak lanjut masukan komuter harian dari kawasan Ciputat dan Depok/UI.",
+      "Pemetaan perubahan kode rute: S21 menjadi 1X (Ciputat – CSW), S22 menjadi 7X (Ciputat – Kampung Rambutan), dan D21 menjadi 8P (Universitas Indonesia – Lebak Bulus).",
+      "Dengan status baru sebagai layanan Non-BRT TransJakarta, ketiga rute tersebut tidak lagi dikenakan tarif Transjabodetabek Rp10.000, melainkan mengikuti tarif intramoda maksimal Rp5.000 untuk durasi 3 jam — sudah termasuk bebas berpindah antar layanan BRT, Non-BRT, dan Mikrotrans dengan kartu uang elektronik yang sama serta melakukan tap-in dan tap-out secara konsisten.",
+      "Rute Transjabodetabek lainnya (seperti B11, B21, D11, S11, T11, dan T12) tetap bertarif maksimal Rp10.000/3 jam termasuk integrasi ke TransJakarta, MRT, dan LRT Jakarta. Sementara itu, layanan Transbandara SH1 (Rp5.000) dan SH2 (Rp15.000) tetap ditagih terpisah."
+    ],
+  },
+  {
     id: "tarif-baru-tj-2027-pergub-31-2026",
     category: "Info Layanan",
     title: "Tarif Baru TransJakarta, Mikrotrans, & Transjabodetabek Mulai 2 Januari 2027 (Pergub DKI No. 31/2026)",
@@ -23,12 +41,11 @@ export const CURATED_TRANSIT_NEWS: TransitNewsItem[] = [
     date: "28 Des 2026",
     source: "Pemprov DKI Jakarta · Pergub 31/2026",
     readTime: "3 mnt baca",
-    featured: true,
     body: [
       "Berdasarkan Pergub DKI Jakarta No. 31 Tahun 2026, penyesuaian tarif layanan TransJakarta resmi berlaku efektif mulai 2 Januari 2027 (setelah tarif khusus Tahun Baru Rp1 pada 1 Januari 2027).",
       "Rincian tarif baru: layanan intramoda TransJakarta BRT & Non-BRT dikenakan maksimal Rp5.000 selama 3 jam (bebas pindah antar BRT, Non-BRT, dan Mikrotrans), sedangkan Mikrotrans tunggal (tanpa pindah ke bus TJ) bertarif Rp2.000/3 jam.",
-      "Layanan Transjabodetabek (seperti S21, D11, D21, B11, T11, dll.) bertarif Rp10.000/3 jam dan sudah mencakup integrasi pindah ke TransJakarta, MRT Jakarta, serta LRT Jakarta. Khusus naik dan turun di Halte BRT pada rute Transjabodetabek, berlaku tarif BRT Rp5.000.",
-      "Tersedia pula Tarif Berlangganan opsional per bulan bagi pengguna rutin: Rp200.000 (Intramoda TransJakarta) dan Rp400.000 (Antarmoda TJ, MRT, & LRT Jakarta). Layanan Transbandara SH2 tetap Rp15.000, sementara KRL dan LRT Jabodebek tetap dihitung terpisah."
+      "Layanan Transjabodetabek (seperti D11, B11, B21, S11, T11, T12, dll.) bertarif Rp10.000/3 jam dan sudah mencakup integrasi pindah ke TransJakarta, MRT Jakarta, serta LRT Jakarta. Khusus naik dan turun di Halte BRT pada rute Transjabodetabek, berlaku tarif BRT Rp5.000. Adapun tiga rute perbatasan S21 (kini 1X), S22 (kini 7X), dan D21 (kini 8P) telah direklasifikasi menjadi layanan Non-BRT bertarif maksimal Rp5.000/3 jam.",
+      "Tersedia pula Tarif Berlangganan opsional per bulan bagi pengguna rutin: Rp200.000 (Intramoda TransJakarta) dan Rp400.000 (Antarmoda TJ, MRT, & LRT Jakarta). Layanan Transbandara SH1 Rp5.000 dan SH2 Rp15.000 ditagih terpisah, sementara KRL dan LRT Jabodebek juga tetap dihitung terpisah."
     ],
   },
   {

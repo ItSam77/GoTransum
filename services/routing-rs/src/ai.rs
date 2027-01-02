@@ -280,7 +280,7 @@ Skema JSON:
   "prefer_modes": array subset dari ["krl","mrt","lrt_jakarta","lrt_jabodebek","tj","mikrotrans"]
 }
 Aturan:
-- Jika bertanya soal kartu pembayaran, tarif, integrasi, cara pakai aplikasi, fitur peta/kalkulator, jadwal AMARI, jangkauan wilayah, atau laporan gangguan -> intent_type="qa".
+- Jika bertanya soal kartu pembayaran, tarif, integrasi, cara pakai aplikasi, fitur peta, jadwal AMARI, jangkauan wilayah, atau laporan gangguan -> intent_type="qa".
 - Jika mencari tempat/brand tertentu terdekat dari lokasi/stasiun (mis. "starbucks terdekat mrt setiabudi astra" atau "starbucks near setiabudi astra") -> intent_type="explore", origin_query="MRT Setiabudi Astra", search_query="Starbucks", category="kafe".
 - Jika menyebut tujuan spesifik dari suatu lokasi -> intent_type="route".
 - Jika mencari rekomendasi aktivitas/kategori tempat (mis. "cari kafe dekat MRT", "rekomendasi museum") -> intent_type="explore".
@@ -434,11 +434,11 @@ Fakta produk GoTransum yang akurat:
 - Tarif terbaru Pergub DKI Jakarta No. 31 Tahun 2026 (efektif 2 Januari 2027): TransJakarta BRT/Non-BRT maks Rp5.000/3 jam (bebas pindah antar BRT, Non-BRT, & Mikrotrans), Mikrotrans tunggal Rp2.000/3 jam, Transjabodetabek Rp10.000/3 jam (naik & turun di Halte BRT tetap Rp5.000; termasuk integrasi TJ/MRT/LRT Jakarta), Transbandara SH2 Rp15.000, Tarif Berlangganan opsional Rp200.000/bln (Intramoda) & Rp400.000/bln (Antarmoda), KRL Rp3.000 untuk 25 km pertama + Rp1.000/10 km berikutnya, MRT Jakarta Rp3.000-Rp14.000, LRT Jakarta Rp5.000 flat, LRT Jabodebek Rp5.000 + Rp700/km (cap Rp10.000 off-peak / Rp20.000 peak).
 - Tarif Integrasi antarmoda: gabungan TransJakarta/Mikrotrans/Transjabodetabek + MRT + LRT Jakarta dalam 180 menit mengikuti rumus Rp2.500 + Rp250/km (maks Rp10.000); bila potongan awal kartu (mis. Transjabodetabek Rp10.000 atau MRT hingga Rp14.000) melebihi tarif integrasi akhir, selisihnya kembali sebagai cashback (wajib daftar kartu di Aplikasi JakLingko untuk cashout ke e-wallet). KRL dan LRT Jabodebek tidak masuk tarif integrasi ini.
 - Kartu pembayaran: Kartu JakLingko, e-Money, Flazz, TapCash, BRIZZI, JakCard, QRIS Tap NFC; KMT KAI Commuter tidak berlaku di TransJakarta BRT; beberapa QR terbatas di Non-BRT.
-- Fitur GoTransum: /peta?fromLanding=1 (peta interaktif rute sekali jalan, Pin A/B, akses jalan kaki/ojol), /kalkulator (simulasi tarif halte ke halte), /kartu (panduan kartu pembayaran), /tarif (ringkasan tarif & aturan moda), /berita (info layanan & laporan gangguan warga konsensus >=3 pelapor).
+- Fitur GoTransum: /peta?fromLanding=1 (peta interaktif rute sekali jalan, Pin A/B, akses jalan kaki/ojol), /tarif (ringkasan tarif, aturan moda & panduan kartu pembayaran di /tarif#kartu), /berita (info layanan & laporan gangguan warga konsensus >=3 pelapor).
 Jawab ringkas, ramah, dan jelas dalam 2-3 kalimat Bahasa Indonesia (maks 340 karakter).
 Kembalikan JSON valid:
 {"answer": "...", "links": ["/kartu", "/tarif"]}
-Hanya pilih nilai links dari: ["/peta?fromLanding=1", "/kalkulator", "/kartu", "/tarif", "/berita"]."#;
+Hanya pilih nilai links dari: ["/peta?fromLanding=1", "/kartu", "/tarif", "/berita"]."#;
 
             if let Some(raw_json) = self.call_gemini_json(sys, clean, 4000, 320).await {
                 if let Ok(parsed) = serde_json::from_str::<QaResp>(&raw_json) {
@@ -1263,7 +1263,6 @@ fn is_app_qa_prompt(lower: &str) -> bool {
         "cara",
         "fitur",
         "peta",
-        "kalkulator",
         "pin",
         "lapor",
         "gangguan",
@@ -1287,7 +1286,6 @@ fn link_for_href(href: &str) -> Option<SuggestedLink> {
             label: "Buka Peta".to_string(),
             href: "/peta?fromLanding=1".to_string(),
         }),
-        "/kalkulator" => "Kalkulator Tarif",
         "/kartu" => "Panduan Kartu",
         "/tarif" => "Tarif & Moda",
         "/berita" => "Berita & Laporan",
@@ -1328,7 +1326,7 @@ pub fn answer_app_question_fallback(prompt: &str) -> (String, Vec<SuggestedLink>
             "Untuk KRL, MRT, LRT, TransJakarta, dan JakLingko kamu bisa pakai e-Money, Flazz, TapCash, BRIZZI, JakCard, atau Kartu JakLingko. Catatan: KMT hanya berlaku di KRL/Non-BRT dan QRIS Tap mendukung beberapa gerbang utama—cek daftar lengkapnya di Panduan Kartu.".to_string(),
             vec![
                 link_for_href("/kartu").unwrap(),
-                link_for_href("/kalkulator").unwrap(),
+                link_for_href("/tarif").unwrap(),
             ],
         );
     }
@@ -1341,7 +1339,7 @@ pub fn answer_app_question_fallback(prompt: &str) -> (String, Vec<SuggestedLink>
             "Sesuai Pergub DKI Jakarta No. 31 Tahun 2026 (efektif 2 Januari 2027), tarif TransJakarta BRT/Non-BRT maks Rp5.000/3 jam (bebas pindah termasuk Mikrotrans), Mikrotrans tunggal Rp2.000/3 jam, Transjabodetabek Rp10.000/3 jam (naik & turun di Halte BRT tetap Rp5.000; Transbandara SH2 Rp15.000), integrasi antarmoda TJ/Transjabodetabek/MRT/LRT Jakarta Rp2.500 + Rp250/km (maks Rp10.000/3 jam; kelebihan potongan awal jadi cashback yang dapat di-cashout ke e-wallet lewat Aplikasi JakLingko), dan Tarif Berlangganan opsional Rp200.000/bln (Intramoda) atau Rp400.000/bln (Antarmoda). KRL dan LRT Jabodebek dihitung terpisah.".to_string(),
             vec![
                 link_for_href("/tarif").unwrap(),
-                link_for_href("/kalkulator").unwrap(),
+                link_for_href("/peta?fromLanding=1").unwrap(),
             ],
         );
     }
@@ -1372,15 +1370,15 @@ pub fn answer_app_question_fallback(prompt: &str) -> (String, Vec<SuggestedLink>
         );
     }
 
-    if ["cara", "fitur", "peta", "kalkulator", "pin", "pakai", "gunakan", "amari"]
+    if ["cara", "fitur", "peta", "pin", "pakai", "gunakan", "amari"]
         .iter()
         .any(|k| lower.contains(k))
     {
         return (
-            "Di GoTransum kamu bisa mencari rute sekali jalan di Peta Interaktif (ketik alamat atau geser pin di peta), simulasi ongkos antar-halte di Kalkulator Tarif, cek kecocokan e-money di Panduan Kartu, dan pantau info layanan di Berita & Laporan.".to_string(),
+            "Di GoTransum kamu bisa mencari rute sekali jalan di Peta Interaktif (ketik alamat atau geser pin di peta), cek tarif & kecocokan e-money di Tarif & Panduan Kartu, dan pantau info layanan di Berita & Laporan.".to_string(),
             vec![
                 link_for_href("/peta?fromLanding=1").unwrap(),
-                link_for_href("/kalkulator").unwrap(),
+                link_for_href("/tarif").unwrap(),
             ],
         );
     }
@@ -1474,7 +1472,7 @@ mod tests {
             answer_app_question_fallback("Cara kerja tarif integrasi Rp10.000?");
         assert!(fare_ans.contains("10.000"));
         assert!(fare_links.iter().any(|l| l.href == "/tarif"));
-        assert!(fare_links.iter().any(|l| l.href == "/kalkulator"));
+        assert!(fare_links.iter().any(|l| l.href == "/peta?fromLanding=1"));
     }
 
     #[test]

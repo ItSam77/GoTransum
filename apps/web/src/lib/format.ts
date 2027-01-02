@@ -93,3 +93,77 @@ export function getJakartaNow(): {
   }
 }
 
+export interface JakartaDateOption {
+  iso: string;
+  label: string;
+  shortLabel: string;
+  dayType: "weekday" | "saturday" | "sunday";
+}
+
+const ID_SHORT_WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"] as const;
+const ID_SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+] as const;
+
+export function getJakartaTodayIso(): string {
+  const now = new Date();
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    const d = parts.find((p) => p.type === "day")?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+  }
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function buildJakartaDateOptions(days = 14): JakartaDateOption[] {
+  const todayIso = getJakartaTodayIso();
+  const [yStr, mStr, dStr] = todayIso.split("-");
+  const baseMs = Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr), 12, 0, 0);
+  const out: JakartaDateOption[] = [];
+
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(baseMs + i * 86_400_000);
+    const y = dt.getUTCFullYear();
+    const m = dt.getUTCMonth();
+    const d = dt.getUTCDate();
+    const dow = dt.getUTCDay();
+    const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const wd = ID_SHORT_WEEKDAYS[dow] ?? "Sen";
+    const mon = ID_SHORT_MONTHS[m] ?? "Jan";
+    const datePart = `${wd}, ${d} ${mon}`;
+    const dayType: JakartaDateOption["dayType"] =
+      dow === 0 ? "sunday" : dow === 6 ? "saturday" : "weekday";
+
+    out.push({
+      iso,
+      label: i === 0 ? `Hari ini (${datePart})` : i === 1 ? `Besok (${datePart})` : datePart,
+      shortLabel: i === 0 ? "Hari ini" : i === 1 ? "Besok" : datePart,
+      dayType,
+    });
+  }
+
+  return out;
+}
+

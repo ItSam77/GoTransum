@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowRight,
-  Calculator,
   CreditCard,
   Download,
   Home,
@@ -15,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { usePwa } from "./PwaProvider";
+import { useCardGuide } from "./CardGuideProvider";
 import { GoTransitMark } from "./WelcomeFlow";
 
 interface SiteShellProps {
@@ -25,10 +25,8 @@ interface SiteShellProps {
 
 const DESKTOP_NAV_ITEMS = [
   { href: "/", label: "Beranda" },
-  { href: "/kalkulator", label: "Kalkulator Tarif" },
-  { href: "/kartu", label: "Panduan Kartu" },
   { href: "/berita", label: "Berita & Info" },
-  { href: "/tarif", label: "Tarif & Moda" },
+  { href: "/tarif", label: "Tarif & Pembayaran" },
 ];
 
 export function SiteShell({
@@ -37,6 +35,7 @@ export function SiteShell({
   hideMobileBackLink = false,
 }: SiteShellProps) {
   const pathname = usePathname() || "/";
+  const { openCardGuide } = useCardGuide();
   const {
     isStandalone,
     canPromptInstall,
@@ -57,53 +56,91 @@ export function SiteShell({
 
   return (
     <div className="min-h-dvh bg-[#f6f9fc] text-[#111c33] flex flex-col overflow-x-clip">
-      <header className="hidden md:block sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-[#dce6f2]">
+      <header className="hidden md:block sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#dce6f2]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <GoTransitMark className="w-8 h-8" />
-            <span className="font-display text-lg font-bold text-[#111c33] tracking-tight">
-              GoTransum
-            </span>
-          </Link>
+          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
+            >
+              <GoTransitMark className="w-8 h-8" />
+              <span className="font-display text-lg font-bold text-[#111c33] tracking-tight">
+                GoTransum
+              </span>
+            </Link>
 
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-1.5 text-sm font-semibold"
-          >
-            {DESKTOP_NAV_ITEMS.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`px-3 py-1.5 rounded-lg transition-colors ${
-                    active
-                      ? "bg-[#e5f2fc] text-[#0369a1] font-bold"
-                      : "text-[#42546e] hover:text-[#111c33] hover:bg-[#eef5fb]"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+            <span className="h-5 w-px bg-[#dce6f2] shrink-0" aria-hidden="true" />
 
-          <div className="flex items-center gap-2.5 shrink-0">
+            <nav
+              aria-label="Navigasi utama"
+              className="flex items-center gap-0.5 lg:gap-1.5 h-16"
+            >
+              {DESKTOP_NAV_ITEMS.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative h-full inline-flex items-center px-2.5 lg:px-3 text-[13px] lg:text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0284c7] ${
+                      active
+                        ? "text-[#0369a1] font-bold"
+                        : "text-[#42546e] font-medium hover:text-[#111c33]"
+                    }`}
+                  >
+                    {item.label}
+                    {active && (
+                      <span
+                        className="absolute inset-x-2.5 lg:inset-x-3 bottom-0 h-[2px] rounded-full bg-[#0284c7]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={openCardGuide}
+              aria-label="Info Kartu"
+              title="Info Kartu"
+              className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded-lg text-[#334155] hover:text-[#0369a1] hover:bg-[#eef5fb] text-[13px] lg:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0284c7]"
+            >
+              <CreditCard
+                className="w-4 h-4 text-[#0284c7] shrink-0"
+                strokeWidth={1.9}
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline">Info Kartu</span>
+            </button>
             {showInstallUi && (
               <button
                 type="button"
                 onClick={handleInstallClick}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#eef5fb] hover:bg-[#e5f2fc] border border-[#dce6f2] text-[#0369a1] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                aria-label="Install App"
+                title="Install App"
+                className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded-lg text-[#334155] hover:text-[#0369a1] hover:bg-[#eef5fb] text-[13px] lg:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0284c7]"
               >
-                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Install App</span>
+                <Download
+                  className="w-4 h-4 text-[#0284c7] shrink-0"
+                  strokeWidth={1.9}
+                  aria-hidden="true"
+                />
+                <span className="hidden lg:inline">Install App</span>
               </button>
             )}
+            <span
+              className="h-5 w-px bg-[#dce6f2] mx-1 lg:mx-1.5 shrink-0"
+              aria-hidden="true"
+            />
             <Link
               href={mapHref}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-xs sm:text-sm font-bold transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 px-3.5 lg:px-4 py-2 rounded-xl bg-[#0369a1] hover:bg-[#075985] text-white text-[13px] lg:text-sm font-bold whitespace-nowrap transition-colors shadow-[0_1px_2px_rgba(3,105,161,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
             >
-              <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <MapIcon className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>Buka Peta</span>
             </Link>
           </div>
@@ -111,13 +148,28 @@ export function SiteShell({
       </header>
 
       {!hideMobileBackLink && pathname !== "/" && (
-        <div className="md:hidden bg-white border-b border-[#dce6f2] px-4 py-3 flex items-center gap-2">
-          <Link href="/" className="flex items-center gap-2 min-w-0">
+        <div className="md:hidden bg-white border-b border-[#dce6f2] h-14 px-4 flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="flex items-center gap-2 min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
+          >
             <GoTransitMark className="w-7 h-7 shrink-0" />
             <span className="font-display text-base font-bold text-[#111c33] tracking-tight truncate">
               GoTransum
             </span>
           </Link>
+          <button
+            type="button"
+            onClick={openCardGuide}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-[#eef5fb] border border-[#dce6f2] text-[#111c33] text-xs font-bold cursor-pointer shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-[#0284c7]"
+          >
+            <CreditCard
+              className="w-3.5 h-3.5 text-[#0284c7] shrink-0"
+              strokeWidth={1.9}
+              aria-hidden="true"
+            />
+            <span>Info Kartu</span>
+          </button>
         </div>
       )}
 
@@ -152,9 +204,19 @@ export function SiteShell({
 
       <footer className="border-t border-[#dce6f2] bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#42546e]">
-          <div className="flex items-center gap-2 font-semibold text-[#111c33]">
-            <GoTransitMark className="w-5 h-5" />
-            <span>GoTransum — Panduan Transportasi Umum Jabodetabek</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-semibold text-[#111c33]">
+            <div className="flex items-center gap-2">
+              <GoTransitMark className="w-5 h-5" />
+              <span>GoTransum — Panduan Transportasi Umum Jabodetabek</span>
+            </div>
+            <button
+              type="button"
+              onClick={openCardGuide}
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#0369a1] hover:underline cursor-pointer"
+            >
+              <CreditCard className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Panduan Kartu</span>
+            </button>
           </div>
           <div>
             Peta &amp; Data ©{" "}
@@ -225,29 +287,17 @@ export function SiteShell({
         aria-label="Navigasi bawah mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#dce6f2] shadow-[0_-8px_24px_-12px_rgba(17,28,51,0.14)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-5 items-center max-w-lg mx-auto px-1.5 h-[58px] gap-1">
+        <div className="grid grid-cols-3 items-center max-w-lg mx-auto px-1.5 h-[58px] gap-1">
           <Link
-            href="/kalkulator"
+            href="/berita"
             className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
-              pathname === "/kalkulator"
+              pathname === "/berita"
                 ? "bg-[#e5f2fc] text-[#0369a1]"
                 : "text-[#42546e] hover:text-[#111c33]"
             }`}
           >
-            <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate max-w-full">Kalkulator</span>
-          </Link>
-
-          <Link
-            href="/kartu"
-            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
-              pathname === "/kartu"
-                ? "bg-[#e5f2fc] text-[#0369a1]"
-                : "text-[#42546e] hover:text-[#111c33]"
-            }`}
-          >
-            <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate max-w-full">Kartu</span>
+            <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-full">Berita</span>
           </Link>
 
           <Link
@@ -260,18 +310,6 @@ export function SiteShell({
           >
             <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="truncate max-w-full">Beranda</span>
-          </Link>
-
-          <Link
-            href="/berita"
-            className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none transition-colors ${
-              pathname === "/berita"
-                ? "bg-[#e5f2fc] text-[#0369a1]"
-                : "text-[#42546e] hover:text-[#111c33]"
-            }`}
-          >
-            <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate max-w-full">Berita</span>
           </Link>
 
           <Link

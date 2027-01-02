@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Chakra_Petch, M_PLUS_1p } from "next/font/google";
 import { PwaProvider } from "@/components/PwaProvider";
+import { CardGuideProvider } from "@/components/CardGuideProvider";
 import "./globals.css";
 
 const mPlus1p = M_PLUS_1p({
@@ -50,7 +51,9 @@ export default function RootLayout({
   return (
     <html lang="id" className={`${mPlus1p.variable} ${chakraPetch.variable}`}>
       <body className="antialiased">
-        <PwaProvider>{children}</PwaProvider>
+        <PwaProvider>
+          <CardGuideProvider>{children}</CardGuideProvider>
+        </PwaProvider>
       </body>
     </html>
   );

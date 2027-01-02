@@ -12,7 +12,7 @@ const POPULAR_DESTINATIONS: GeoPoint[] = [
   { label: "Blok M, Jakarta Selatan", lat: -6.2442, lon: 106.8012, stop_id: null },
   { label: "Grand Indonesia", lat: -6.1951, lon: 106.82, stop_id: null },
   { label: "Stasiun Sudirman", lat: -6.2024, lon: 106.8235, stop_id: null },
-  { label: "Stasiun Universitas Pancasila", lat: -6.3393, lon: 106.8323, stop_id: null },
+  { label: "Kota Tua, Jakarta Barat", lat: -6.1352, lon: 106.8133, stop_id: null },
 ];
 
 export function GoTransitMark({ className = "w-7 h-7" }: { className?: string }) {
@@ -152,39 +152,29 @@ export function WelcomeModal({
     >
       <div className="my-auto animate-gotransit-fade-up w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200/90 p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <GoTransitMark className="w-7 h-7 shrink-0" />
             <span className="font-display text-base font-bold text-hud-navy">GoTransum</span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <div className="flex items-center gap-1" aria-label={`Langkah ${step === "dest" ? 1 : 2} dari 2`}>
-              <span className="w-3.5 sm:w-5 h-1.5 rounded-full bg-hud-cyan" />
-              <span
-                className={`w-3.5 sm:w-5 h-1.5 rounded-full transition-colors ${
-                  step === "origin" ? "bg-hud-cyan" : "bg-slate-200"
-                }`}
-              />
-              <span className="ml-1 text-xs font-semibold text-hud-muted tabular-nums">
-                {step === "dest" ? "1/2" : "2/2"}
-              </span>
-            </div>
-
+          <div className="flex items-center gap-1 shrink-0">
             <Link
               href="/"
               title="Kembali ke Beranda & Berita GoTransum"
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[#0284c7]"
             >
-              <Home className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Beranda</span>
+              <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Beranda</span>
             </Link>
+
+            <span className="h-3.5 w-px bg-slate-200 shrink-0" aria-hidden="true" />
 
             <button
               type="button"
               onClick={onSkipToMap}
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-hud-muted hover:text-hud-ink hover:bg-hud-inset whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0284c7]"
             >
-              <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              <MapIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Lihat peta</span>
             </button>
           </div>

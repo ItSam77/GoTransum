@@ -43,16 +43,9 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
-        name: "Kalkulator Tarif",
-        short_name: "Kalkulator",
-        description: "Hitung ongkos antar-halte Pergub 31/2026",
-        url: "/kalkulator",
-        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
-      },
-      {
-        name: "Ringkasan Tarif",
+        name: "Tarif & Pembayaran",
         short_name: "Tarif",
-        description: "Lihat acuan tarif & aturan moda",
+        description: "Lihat acuan tarif, aturan moda & panduan kartu",
         url: "/tarif",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },

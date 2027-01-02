@@ -1,6 +1,6 @@
 import React from "react";
-import Link from "next/link";
-import { ArrowRight, Calculator, CreditCard, ShieldCheck } from "lucide-react";
+import { CreditCard, ShieldCheck } from "lucide-react";
+import { CardGuideContent } from "./CardGuideSection";
 
 const FARE_TABLE = [
   {
@@ -66,7 +66,7 @@ export function FareSummarySection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-hud-navy">
-              Ringkasan Tarif Resmi &amp; Integrasi JakLingko
+              Tarif Resmi &amp; Panduan Kartu
             </h1>
             <p className="text-xs sm:text-sm text-hud-muted">
               Acuan ongkos per moda Jabodetabek (Pergub DKI Jakarta No. 31 Tahun 2026, efektif 2 Januari 2027).
@@ -144,24 +144,17 @@ export function FareSummarySection() {
             <strong>Aplikasi JakLingko</strong> agar cashback dapat di-cashout ke e-wallet.
           </p>
         </div>
+      </div>
 
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/kalkulator"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-hud-cyan hover:bg-hud-cyan-deep text-white text-xs font-bold transition-colors"
-          >
-            <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Simulasikan di Kalkulator Tarif</span>
-            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/kartu"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-hud-inset border border-hud-border text-xs font-bold text-hud-ink hover:border-hud-cyan hover:text-hud-cyan-deep transition-colors"
-          >
-            <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Cek Kartu yang Bisa Dipakai</span>
-          </Link>
-        </div>
+      <div
+        id="kartu"
+        className="scroll-mt-20 rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4"
+      >
+        <h2 className="font-display text-xl sm:text-2xl font-bold text-hud-navy flex items-center gap-2">
+          <CreditCard className="w-5 h-5 text-hud-cyan shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>Panduan Kartu &amp; Metode Pembayaran</span>
+        </h2>
+        <CardGuideContent />
       </div>
     </section>
   );

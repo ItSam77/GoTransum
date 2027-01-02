@@ -1,17 +1,5 @@
-import type { Metadata } from "next";
-import { FareCalculator } from "@/components/FareCalculator";
-import { SiteShell } from "@/components/SiteShell";
-
-export const metadata: Metadata = {
-  title: "Kalkulator Tarif — GoTransum",
-  description:
-    "Simulasi tarif perjalanan halte ke halte dan perbandingan Kartu Reguler, Tarif Integrasi, dan Kartu JakLingko.",
-};
+import { redirect } from "next/navigation";
 
 export default function KalkulatorPage() {
-  return (
-    <SiteShell>
-      <FareCalculator />
-    </SiteShell>
-  );
+  redirect("/tarif");
 }

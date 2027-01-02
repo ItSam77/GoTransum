@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  Calculator,
   Compass,
   CreditCard,
   Newspaper,
@@ -14,6 +13,7 @@ import {
 import type { GeoPoint } from "@/lib/types";
 import { LocationInput } from "./LocationInput";
 import { SiteShell } from "./SiteShell";
+import { useCardGuide } from "./CardGuideProvider";
 import { GoTransitMark } from "./WelcomeFlow";
 
 const STOPS_COUNT = 7462;
@@ -24,24 +24,10 @@ const QUICK_DESTINATIONS: GeoPoint[] = [
   { label: "Blok M, Jakarta Selatan", lat: -6.2442, lon: 106.8012, stop_id: null },
   { label: "Grand Indonesia", lat: -6.1951, lon: 106.82, stop_id: null },
   { label: "Stasiun Sudirman", lat: -6.2024, lon: 106.8235, stop_id: null },
-  { label: "Stasiun Universitas Pancasila", lat: -6.3393, lon: 106.8323, stop_id: null },
+  { label: "Kota Tua, Jakarta Barat", lat: -6.1352, lon: 106.8133, stop_id: null },
 ];
 
 const FEATURE_ROWS = [
-  {
-    href: "/kalkulator",
-    title: "Kalkulator Tarif Halte ke Halte",
-    description:
-      "Simulasikan ongkos antar-halte dan bandingkan Kartu Reguler, Integrasi, dan JakLingko.",
-    Icon: Calculator,
-  },
-  {
-    href: "/kartu",
-    title: "Panduan Kartu & Metode Pembayaran",
-    description:
-      "Cek kecocokan JakLingko, e-Money, Flazz, TapCash, BRIZZI, JakCard, KMT, dan QRIS Tap.",
-    Icon: CreditCard,
-  },
   {
     href: "/berita",
     title: "Berita & Info Layanan Transit",
@@ -51,9 +37,9 @@ const FEATURE_ROWS = [
   },
   {
     href: "/tarif",
-    title: "Ringkasan Tarif & Aturan Moda",
+    title: "Tarif & Panduan Kartu",
     description:
-      "Acuan ongkos KRL, MRT, LRT Jakarta & Jabodebek, TransJakarta, dan JakLingko Mikrotrans.",
+      "Acuan ongkos KRL, MRT, LRT, TransJakarta, JakLingko, serta kartu & metode pembayaran.",
     Icon: ShieldCheck,
   },
 ];
@@ -152,6 +138,7 @@ function buildMapHref(dest: GeoPoint | null): string {
 
 export function LandingPage() {
   const router = useRouter();
+  const { openCardGuide } = useCardGuide();
   const [selectedDest, setSelectedDest] = useState<GeoPoint | null>(null);
   const [factIndex, setFactIndex] = useState(0);
   const [isFactVisible, setIsFactVisible] = useState(true);
@@ -186,11 +173,21 @@ export function LandingPage() {
         <section className="relative border-b border-[#dce6f2] bg-gradient-to-b from-[#ebf4fc] via-[#f4f8fd] to-[#f6f9fc]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 sm:py-12 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
-              <div className="md:hidden flex items-center gap-2">
-                <GoTransitMark className="w-7 h-7" />
-                <span className="font-display text-base font-bold text-[#111c33] tracking-tight">
-                  GoTransum
-                </span>
+              <div className="md:hidden flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <GoTransitMark className="w-7 h-7" />
+                  <span className="font-display text-base font-bold text-[#111c33] tracking-tight">
+                    GoTransum
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCardGuide}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#eef5fb] border border-[#dce6f2] text-[#111c33] text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                >
+                  <CreditCard className="w-3.5 h-3.5 text-[#0284c7] shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Info Kartu</span>
+                </button>
               </div>
 
               <div className="space-y-3">

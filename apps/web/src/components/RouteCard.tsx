@@ -298,6 +298,21 @@ interface RouteCardProps {
   isSelected: boolean;
   activeAlerts?: ActiveCommunityAlert[];
   onSelect: () => void;
+  onOpenDetail?: () => void;
+}
+
+function getTagToneClass(tag: string): string {
+  const low = tag.toLowerCase();
+  if (low.includes("termurah") || low.includes("hemat")) {
+    return "bg-emerald-50 border-emerald-200 text-emerald-900";
+  }
+  if (low.includes("tercepat")) {
+    return "bg-sky-50 border-sky-200 text-[#0369a1]";
+  }
+  if (low.includes("ojol")) {
+    return "bg-green-50 border-dashed border-green-500 text-green-900";
+  }
+  return "bg-slate-100 border-slate-200 text-slate-700";
 }
 
 export function RouteCard({
@@ -306,6 +321,7 @@ export function RouteCard({
   isSelected,
   activeAlerts = [],
   onSelect,
+  onOpenDetail,
 }: RouteCardProps) {
   const { fare } = option;
   const fareText = formatRupiahRange(fare.total_low, fare.total_high);
@@ -315,25 +331,36 @@ export function RouteCard({
       : option.transit_route.transfers === 0
       ? "Tanpa pindah"
       : `${option.transit_route.transfers}x pindah`;
+  const primaryTag = option.tags?.[0] ?? null;
+  const firstRideLeg = option.transit_route.legs.find((l) => l.kind === "ride");
 
   return (
     <article
       aria-label={`Alternatif rute ${index + 1}`}
       onClick={onSelect}
-      className={`rounded-xl bg-white/95 p-3 transition-all cursor-pointer border ${
+      className={`rounded-xl bg-white p-3 transition-all cursor-pointer border ${
         isSelected
-          ? "border-hud-cyan ring-2 ring-hud-cyan/25 shadow-sm"
-          : "border-hud-border hover:border-slate-400"
+          ? "border-hud-cyan ring-1 ring-hud-cyan/25 shadow-[0_2px_10px_-3px_rgba(2,132,199,0.22)]"
+          : "border-slate-200/90 hover:border-slate-400"
       }`}
     >
       <div className="flex items-center justify-between gap-2 tabular-nums">
-        <div className="flex items-baseline gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <span className="font-display text-base font-bold text-hud-navy leading-tight whitespace-nowrap">
             {formatRange(option.total_low, option.total_high)}
           </span>
-          <span className="text-xs font-semibold text-hud-muted truncate">
+          <span className="text-xs font-semibold text-hud-muted whitespace-nowrap">
             · {transferLabel}
           </span>
+          {primaryTag && (
+            <span
+              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-xs font-bold leading-none whitespace-nowrap ${getTagToneClass(
+                primaryTag
+              )}`}
+            >
+              {primaryTag}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -346,7 +373,9 @@ export function RouteCard({
           >
             {fareText}
           </span>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+          {!isSelected && (
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+          )}
         </div>
       </div>
 
@@ -389,6 +418,27 @@ export function RouteCard({
           </div>
         );
       })()}
+
+      {isSelected && (
+        <div className="mt-2 pt-2 border-t border-sky-100 flex items-center justify-between gap-2">
+          <span className="text-xs text-hud-muted truncate">
+            {firstRideLeg?.from_name
+              ? `Naik dari ${firstRideLeg.from_name}`
+              : "Rute ditampilkan di peta"}
+          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              (onOpenDetail ?? onSelect)();
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
+          >
+            <span>Lihat detail</span>
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </article>
   );
 }

@@ -1,8 +1,8 @@
 /* eslint-disable no-restricted-globals */
-const SHELL_CACHE = "gotransum-shell-v2";
-const STATIC_CACHE = "gotransum-static-v2";
-const API_CACHE = "gotransum-api-v2";
-const TILE_CACHE = "gotransum-tiles-v2";
+const SHELL_CACHE = "gotransum-shell-v3";
+const STATIC_CACHE = "gotransum-static-v3";
+const API_CACHE = "gotransum-api-v3";
+const TILE_CACHE = "gotransum-tiles-v3";
 const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, API_CACHE, TILE_CACHE]);
 
 const IS_LOCAL_DEV =
@@ -16,8 +16,6 @@ const PRECACHE_URLS = [
   "/",
   "/peta",
   "/tarif",
-  "/kartu",
-  "/kalkulator",
   "/berita",
   "/offline",
   "/manifest.webmanifest",

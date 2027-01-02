@@ -10,6 +10,7 @@ import {
   BookmarkCheck,
   ChevronDown,
   Clock,
+  CreditCard,
   ExternalLink,
   Footprints,
   Info,
@@ -41,6 +42,7 @@ import type {
   StreetSegmentResult,
 } from "@/lib/types";
 import { RideLineBadges } from "./RouteCard";
+import { useCardGuide } from "./CardGuideProvider";
 
 interface LatLonPoint {
   lat: number;
@@ -304,6 +306,7 @@ export function RouteDetailSheet({
   onSelectOption: _onSelectOption,
   onClose,
 }: RouteDetailSheetProps) {
+  const { openCardGuide } = useCardGuide();
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
   const [expandedAltsLegs, setExpandedAltsLegs] = useState<Record<string, boolean>>({});
@@ -1478,6 +1481,17 @@ export function RouteDetailSheet({
               </p>
             </div>
           )}
+
+          <div className="pt-1 border-t border-slate-200/80">
+            <button
+              type="button"
+              onClick={openCardGuide}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-hud-cyan-deep hover:underline cursor-pointer"
+            >
+              <CreditCard className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Kartu apa saja yang bisa dipakai?</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>

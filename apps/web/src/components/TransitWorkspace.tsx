@@ -7,6 +7,8 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Bookmark,
+  ChevronDown,
+  Clock,
   History,
   Home,
   Info,
@@ -27,7 +29,7 @@ import {
   fetchRoutes,
   fetchStreetBatch,
 } from "@/lib/api";
-import { getJakartaNow } from "@/lib/format";
+import { getJakartaNow, getJakartaTodayIso } from "@/lib/format";
 import {
   buildRouteClientCacheKey,
   buildStreetBatchCacheKey,
@@ -60,6 +62,7 @@ import type {
 import { RouteComposer } from "./RouteComposer";
 import { RouteCard } from "./RouteCard";
 import { RouteDetailSheet } from "./RouteDetailSheet";
+import { SchedulePickerModal } from "./SchedulePickerModal";
 import { GoTransitMark, PreloaderOverlay, WelcomeModal } from "./WelcomeFlow";
 
 const TransitMap = dynamic(() => import("./TransitMap"), {
@@ -113,9 +116,35 @@ export function TransitWorkspace() {
     time: string;
     dayType: "weekday" | "saturday" | "sunday";
   } | null>(null);
-  const [excludeMikrotrans, setExcludeMikrotrans] = useState(false);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(() => getJakartaTodayIso());
+  const [selectedDateShortLabel, setSelectedDateShortLabel] = useState<string>("Hari ini");
 
-  const [mobileView, setMobileView] = useState<"list" | "map">("list");
+  const [mobileSheetSnap, setMobileSheetSnap] = useState<"peek" | "half" | "full">("half");
+  const [mobileSheetDragPx, setMobileSheetDragPx] = useState<number | null>(null);
+  const mobileSheetSnapRef = useRef(mobileSheetSnap);
+  mobileSheetSnapRef.current = mobileSheetSnap;
+
+  const routeSheetRef = useRef<HTMLDivElement>(null);
+  const routeSheetHeaderRef = useRef<HTMLDivElement>(null);
+  const routeSheetPillRef = useRef<HTMLButtonElement>(null);
+  const routeSheetScrollRef = useRef<HTMLDivElement>(null);
+  const suppressSheetPillClickRef = useRef(false);
+  const routeSheetDragRef = useRef({
+    active: false,
+    decided: false,
+    mode: "none" as "none" | "sheet" | "scroll",
+    startY: 0,
+    startHeight: 0,
+    startScrollTop: 0,
+    fromHeader: false,
+    lastY: 0,
+    lastTime: 0,
+    velocityY: 0,
+    latestHeight: 0,
+    didMove: false,
+  });
+
   const [mobileEditing, setMobileEditing] = useState(false);
   const [hudExpanded, setHudExpanded] = useState(true);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -183,6 +212,8 @@ export function TransitWorkspace() {
     setLiveClock(now);
     setDepartTime(now.time);
     setDayType(now.dayType);
+    setSelectedDateIso(getJakartaTodayIso());
+    setSelectedDateShortLabel("Hari ini");
   }, [isRealtimeClock]);
 
   useEffect(() => {
@@ -265,6 +296,8 @@ export function TransitWorkspace() {
       if (typeof document !== "undefined" && document.hidden) return;
       const now = getJakartaNow();
       setLiveClock(now);
+      setSelectedDateIso(getJakartaTodayIso());
+      setSelectedDateShortLabel("Hari ini");
       setDayType((prevDay) => (prevDay !== now.dayType ? now.dayType : prevDay));
       if (!detailOpenRef.current) {
         setDepartTime((prevTime) => {
@@ -306,7 +339,7 @@ export function TransitWorkspace() {
       dest: curDest,
       departTime,
       dayType,
-      excludeMikrotrans,
+      excludeMikrotrans: false,
       maxRoutes: 3,
     });
     const cachedResp = readRouteClientCache(routeCacheKey);
@@ -333,7 +366,7 @@ export function TransitWorkspace() {
         period: "auto",
         use_integration: true,
         prefer_ojol_short_walk: false,
-        exclude_mikrotrans: excludeMikrotrans,
+        exclude_mikrotrans: false,
         max_routes: 3,
       },
       controller.signal
@@ -352,7 +385,7 @@ export function TransitWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted) setRouteLoading(false);
       });
-  }, [clockSynced, originLat, originLon, originStopId, destLat, destLon, destStopId, departTime, dayType, excludeMikrotrans]);
+  }, [clockSynced, originLat, originLon, originStopId, destLat, destLon, destStopId, departTime, dayType]);
 
   useEffect(() => {
     insightAbortRef.current?.abort();
@@ -661,7 +694,6 @@ export function TransitWorkspace() {
     setOrigin(null);
     setDest(null);
     setSelectedRouteIdx(0);
-    setExcludeMikrotrans(false);
     setDetailOpen(false);
     setManualComposerOpen(false);
     setWelcomeStep("dest");
@@ -685,6 +717,143 @@ export function TransitWorkspace() {
     Boolean(activeRoute && routeResp && origin && dest);
   const showFloatingSearchPill = welcomeStep === "done" && !showPanel && !pickMode;
 
+  useEffect(() => {
+    const sheet = routeSheetRef.current;
+    if (!sheet) return;
+
+    const getSnapHeights = (vh: number) => ({
+      peek: 76,
+      half: Math.round(vh * 0.46),
+      full: Math.round(vh * 0.78),
+    });
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 768) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const target = e.target as HTMLElement | null;
+      const inHeader = Boolean(
+        routeSheetHeaderRef.current && target && routeSheetHeaderRef.current.contains(target)
+      );
+      const onPill = Boolean(
+        routeSheetPillRef.current && target && routeSheetPillRef.current.contains(target)
+      );
+      const onActionBtn = Boolean(!onPill && target && target.closest("button, a"));
+      const rect = sheet.getBoundingClientRect();
+      routeSheetDragRef.current = {
+        active: true,
+        decided: inHeader && !onActionBtn,
+        mode: inHeader && !onActionBtn ? "sheet" : "none",
+        startY: touch.clientY,
+        startHeight: rect.height,
+        startScrollTop: routeSheetScrollRef.current?.scrollTop ?? 0,
+        fromHeader: inHeader,
+        lastY: touch.clientY,
+        lastTime: performance.now(),
+        velocityY: 0,
+        latestHeight: rect.height,
+        didMove: false,
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const st = routeSheetDragRef.current;
+      if (!st.active || window.innerWidth >= 768) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const deltaY = touch.clientY - st.startY;
+      if (Math.abs(deltaY) > 4) st.didMove = true;
+
+      if (!st.decided) {
+        if (Math.abs(deltaY) < 5) return;
+        st.decided = true;
+        if (st.fromHeader) {
+          st.mode = "sheet";
+        } else {
+          const scrollTop = routeSheetScrollRef.current?.scrollTop ?? st.startScrollTop;
+          if (mobileSheetSnapRef.current !== "full" && deltaY < 0) {
+            st.mode = "sheet";
+          } else if (
+            mobileSheetSnapRef.current !== "peek" &&
+            st.startScrollTop <= 2 &&
+            scrollTop <= 2 &&
+            deltaY > 0
+          ) {
+            st.mode = "sheet";
+          } else {
+            st.mode = "scroll";
+          }
+        }
+      }
+
+      if (st.mode !== "sheet") return;
+      if (e.cancelable) e.preventDefault();
+
+      const vh = window.innerHeight || 800;
+      const rawH = st.startHeight - deltaY;
+      const clamped = Math.max(72, Math.min(Math.round(vh * 0.8), rawH));
+      const now = performance.now();
+      const dt = Math.max(1, now - st.lastTime);
+      st.velocityY = (touch.clientY - st.lastY) / dt;
+      st.lastY = touch.clientY;
+      st.lastTime = now;
+      st.latestHeight = clamped;
+      setMobileSheetDragPx(Math.round(clamped));
+    };
+
+    const onTouchEnd = () => {
+      const st = routeSheetDragRef.current;
+      if (!st.active) return;
+      const wasSheet = st.mode === "sheet" && st.didMove;
+      const latestHeight = st.latestHeight;
+      const velocityY = st.velocityY;
+      st.active = false;
+      st.mode = "none";
+
+      if (wasSheet && latestHeight > 0 && typeof window !== "undefined") {
+        suppressSheetPillClickRef.current = true;
+        setTimeout(() => {
+          suppressSheetPillClickRef.current = false;
+        }, 150);
+        const vh = window.innerHeight || 800;
+        const snaps = getSnapHeights(vh);
+        const cur = mobileSheetSnapRef.current;
+        let nextSnap: "peek" | "half" | "full" = cur;
+        if (velocityY < -0.45) {
+          nextSnap = cur === "peek" ? "half" : "full";
+        } else if (velocityY > 0.45) {
+          nextSnap = cur === "full" ? "half" : "peek";
+        } else {
+          const dPeek = Math.abs(latestHeight - snaps.peek);
+          const dHalf = Math.abs(latestHeight - snaps.half);
+          const dFull = Math.abs(latestHeight - snaps.full);
+          nextSnap = dPeek <= dHalf && dPeek <= dFull ? "peek" : dHalf <= dFull ? "half" : "full";
+        }
+        setMobileSheetSnap(nextSnap);
+      }
+      setMobileSheetDragPx(null);
+    };
+
+    const onResize = () => {
+      if (window.innerWidth >= 768) {
+        setMobileSheetDragPx(null);
+      }
+    };
+
+    sheet.addEventListener("touchstart", onTouchStart, { passive: true });
+    sheet.addEventListener("touchmove", onTouchMove, { passive: false });
+    sheet.addEventListener("touchend", onTouchEnd, { passive: true });
+    sheet.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("resize", onResize);
+    return () => {
+      sheet.removeEventListener("touchstart", onTouchStart);
+      sheet.removeEventListener("touchmove", onTouchMove);
+      sheet.removeEventListener("touchend", onTouchEnd);
+      sheet.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [showPanel, pickMode, showDetailSheet]);
+
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-hud-ground">
       <main aria-label="Peta interaktif jaringan transit GoTransum" className="fixed inset-0 w-screen h-dvh">
@@ -697,7 +866,7 @@ export function TransitWorkspace() {
           streetLoading={streetLoading}
           streetError={streetError}
           boundaryWarning={boundaryWarning}
-          mobileActive={mobileView === "map"}
+          mobileActive={mobileSheetSnap === "peek" || !showPanel}
           hudExpanded={showPanel && hudExpanded && !showDetailSheet}
           detailOpen={showDetailSheet}
           focusedSegment={showDetailSheet ? focusedSegment : null}
@@ -715,12 +884,12 @@ export function TransitWorkspace() {
               } else {
                 setWelcomeStep("done");
                 setHudExpanded(true);
-                setMobileView("list");
+                setMobileSheetSnap("half");
               }
             } else {
               setWelcomeStep("done");
               setHudExpanded(true);
-              setMobileView("list");
+              setMobileSheetSnap("half");
             }
           }}
           onCustomPinMoved={(which, lat, lon) => {
@@ -732,7 +901,7 @@ export function TransitWorkspace() {
             setManualComposerOpen(true);
             setHudExpanded(true);
             setDetailOpen(false);
-            setMobileView("list");
+            setMobileSheetSnap("half");
             if (which === "origin") setOrigin(pt);
             else setDest(pt);
           }}
@@ -744,7 +913,7 @@ export function TransitWorkspace() {
       {routeLoading &&
         !preloaderVisible &&
         !pickMode &&
-        (mobileView === "map" || !hudExpanded) && (
+        (mobileSheetSnap === "peek" || !hudExpanded) && (
           <div
             role="status"
             aria-live="polite"
@@ -752,9 +921,7 @@ export function TransitWorkspace() {
           >
             <GoTransitMark className="w-5 h-5 shrink-0" />
             <Loader2 className="w-3.5 h-3.5 animate-spin text-hud-cyan shrink-0" aria-hidden="true" />
-            <span>
-              {excludeMikrotrans ? "Memproses rute tanpa JakLingko..." : "Memproses rute..."}
-            </span>
+            <span>Memproses rute...</span>
           </div>
         )}
 
@@ -770,7 +937,7 @@ export function TransitWorkspace() {
             if (origin) {
               setWelcomeStep("done");
               setHudExpanded(true);
-              setMobileView("list");
+              setMobileSheetSnap("half");
             } else {
               setWelcomeStep("origin");
             }
@@ -782,7 +949,7 @@ export function TransitWorkspace() {
             setOrigin(pt);
             setWelcomeStep("done");
             setHudExpanded(true);
-            setMobileView("list");
+            setMobileSheetSnap("half");
           }}
           onPickOnMap={(which) => {
             setPickMode(which);
@@ -796,7 +963,7 @@ export function TransitWorkspace() {
       )}
 
       {showFloatingSearchPill && (
-        <div className="hidden md:flex fixed top-3 left-3 w-[448px] z-20 items-center gap-2">
+        <div className="flex fixed top-2.5 left-2.5 right-2.5 md:top-3 md:left-3 md:right-auto md:w-[448px] z-20 items-center gap-2">
           <Link
             href="/"
             title="Kembali ke Beranda & Berita GoTransum"
@@ -823,7 +990,7 @@ export function TransitWorkspace() {
             onClick={() => {
               setManualComposerOpen(true);
               setHudExpanded(true);
-              setMobileView("list");
+              setMobileSheetSnap("half");
             }}
             title="Buka panel input Asal & Tujuan"
             aria-label="Buka panel rute A ke B"
@@ -848,39 +1015,17 @@ export function TransitWorkspace() {
       {showPanel && !pickMode && !showDetailSheet && (
         <aside
           aria-label="Panel navigasi dan rekomendasi rute GoTransum"
-          className={`fixed inset-0 pointer-events-none z-[25] md:inset-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 md:z-20 md:flex-col md:gap-2.5 ${
-            mobileView === "list" || mobileEditing ? "flex" : "hidden"
-          } ${hudExpanded ? "md:flex" : "md:hidden"}`}
+          className={`fixed inset-0 pointer-events-none z-[25] flex md:inset-auto md:left-3 md:w-[412px] md:top-3 md:bottom-3 md:z-20 md:flex-col md:gap-2.5 ${
+            hudExpanded ? "md:flex" : "md:hidden"
+          }`}
         >
-          <div
-            className={`fixed top-2.5 left-2.5 right-2.5 z-30 pointer-events-auto md:static md:inset-auto md:z-auto ${
-              mobileView === "list" || mobileEditing ? "block" : "hidden md:block"
-            }`}
-          >
+          <div className="fixed top-2.5 left-2.5 right-2.5 z-30 pointer-events-auto block md:static md:inset-auto md:z-auto">
             <RouteComposer
               origin={origin}
               dest={dest}
               pickMode={pickMode}
               statusMessage={statusMessage}
               isBusy={routeLoading}
-              departTime={isRealtimeClock && liveClock ? liveClock.time : departTime}
-              onDepartTimeChange={(v) => {
-                setIsRealtimeClock(false);
-                setDepartTime(v);
-              }}
-              dayType={dayType}
-              onDayTypeChange={(v) => {
-                setIsRealtimeClock(false);
-                setDayType(v);
-              }}
-              isRealtimeClock={isRealtimeClock}
-              onResetToRealtime={() => {
-                const now = getJakartaNow();
-                setIsRealtimeClock(true);
-                setLiveClock(now);
-                setDepartTime(now.time);
-                setDayType(now.dayType);
-              }}
               latencyMs={lastLatencyMs}
               onSelectOrigin={(pt) => {
                 refreshClockIfLive();
@@ -918,7 +1063,6 @@ export function TransitWorkspace() {
                 setOrigin(null);
                 setDest(null);
                 setSelectedRouteIdx(0);
-                setExcludeMikrotrans(false);
                 setDetailOpen(false);
                 setManualComposerOpen(false);
               }}
@@ -934,11 +1078,121 @@ export function TransitWorkspace() {
           </div>
 
           <div
-            className={`fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] h-[40dvh] rounded-t-2xl border-t border-slate-200 bg-[#f4f8fc]/96 backdrop-blur-md shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.22)] px-3 py-2.5 pointer-events-auto z-[25] md:static md:inset-auto md:h-auto md:flex-1 md:min-h-0 md:rounded-none md:border-t-0 md:bg-transparent md:backdrop-blur-none md:shadow-none md:p-0 md:z-auto flex-col gap-1.5 ${
-              mobileView === "list" && !mobileEditing ? "flex" : "hidden md:flex"
+            ref={routeSheetRef}
+            style={
+              mobileSheetDragPx !== null ? { height: `${mobileSheetDragPx}px` } : undefined
+            }
+            className={`fixed inset-x-0 bottom-0 ${
+              mobileSheetDragPx !== null
+                ? ""
+                : `transition-[height] duration-200 ease-out motion-reduce:transition-none ${
+                    mobileSheetSnap === "peek"
+                      ? "h-[calc(76px+env(safe-area-inset-bottom))]"
+                      : mobileSheetSnap === "full"
+                      ? "h-[78dvh]"
+                      : "h-[46dvh]"
+                  }`
+            } rounded-t-2xl border-t border-slate-200 bg-[#f4f8fc]/98 backdrop-blur-md shadow-[0_-12px_32px_-12px_rgba(15,23,42,0.22)] pointer-events-auto z-[25] md:static md:inset-auto md:h-auto md:flex-1 md:min-h-0 md:rounded-none md:border-t-0 md:bg-transparent md:backdrop-blur-none md:shadow-none md:p-0 md:z-auto md:transition-none flex-col ${
+              !mobileEditing ? "flex" : "hidden md:flex"
             }`}
           >
-            <div className="flex-1 min-h-0 overflow-y-auto slim-scroll space-y-2 pr-0.5">
+            <div
+              ref={routeSheetHeaderRef}
+              className="md:hidden shrink-0 pt-2 pb-2 px-3.5 border-b border-slate-200/80 bg-white/95 rounded-t-2xl select-none touch-none"
+            >
+              <button
+                ref={routeSheetPillRef}
+                type="button"
+                aria-label={
+                  mobileSheetSnap === "peek"
+                    ? "Tampilkan daftar rute"
+                    : mobileSheetSnap === "half"
+                    ? "Perluas daftar rute"
+                    : "Perkecil daftar rute"
+                }
+                onClick={() => {
+                  if (suppressSheetPillClickRef.current) return;
+                  setMobileSheetSnap((cur) =>
+                    cur === "peek" ? "half" : cur === "half" ? "full" : "half"
+                  );
+                }}
+                className="mx-auto mb-2 block h-1.5 w-10 rounded-full bg-slate-300 hover:bg-slate-400 cursor-pointer"
+              />
+
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#eef6fd] border border-[#cde3f6] text-xs font-bold text-[#0f172a] hover:border-[#0284c7] cursor-pointer min-w-0 flex-1 max-w-[62%] transition-colors tabular-nums"
+                >
+                  <Clock className="w-3.5 h-3.5 text-[#0284c7] shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {isRealtimeClock
+                      ? "Berangkat sekarang"
+                      : `${selectedDateShortLabel}, ${departTime}`}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#475569] shrink-0" aria-hidden="true" />
+                </button>
+
+                <div
+                  role="group"
+                  aria-label="Tampilan peta atau daftar rute"
+                  className="inline-flex items-center p-0.5 rounded-full bg-[#eef3f8] border border-slate-200 shrink-0"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={mobileSheetSnap === "peek"}
+                    onClick={() => setMobileSheetSnap("peek")}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                      mobileSheetSnap === "peek"
+                        ? "bg-[#0369a1] text-white shadow-xs"
+                        : "text-[#42546e] hover:text-[#111c33]"
+                    }`}
+                  >
+                    <MapIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Peta</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={mobileSheetSnap !== "peek"}
+                    onClick={() =>
+                      setMobileSheetSnap((cur) => (cur === "peek" ? "half" : cur))
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                      mobileSheetSnap !== "peek"
+                        ? "bg-[#0369a1] text-white shadow-xs"
+                        : "text-[#42546e] hover:text-[#111c33]"
+                    }`}
+                  >
+                    <List className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Rute</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="hidden md:flex maps-surface rounded-xl px-3 py-2 mb-2 items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setScheduleModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#eef6fd] border border-[#cde3f6] text-xs font-bold text-[#0f172a] hover:border-[#0284c7] cursor-pointer min-w-0 transition-colors tabular-nums"
+              >
+                <Clock className="w-3.5 h-3.5 text-[#0284c7] shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {isRealtimeClock
+                    ? "Berangkat sekarang"
+                    : `Berangkat ${selectedDateShortLabel}, ${departTime}`}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#475569] shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div
+              ref={routeSheetScrollRef}
+              className={`flex-1 min-h-0 overflow-y-auto slim-scroll space-y-2 px-3 pt-2.5 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-0 md:pr-0.5 ${
+                mobileSheetSnap === "peek" && mobileSheetDragPx === null ? "hidden md:block" : "block"
+              }`}
+            >
             {!origin || !dest ? (
               <div className="space-y-2.5">
                 <div className="maps-surface rounded-2xl p-4 text-[0.8125rem] text-hud-muted space-y-2">
@@ -1034,9 +1288,7 @@ export function TransitWorkspace() {
                       Sedang mencari rute terbaik...
                     </div>
                     <p className="text-xs text-hud-muted">
-                      {excludeMikrotrans
-                        ? "Menyusun alternatif rute tanpa JakLingko..."
-                        : "Membandingkan jadwal, transit & Tarif Integrasi..."}
+                      Membandingkan jadwal, transit &amp; Tarif Integrasi...
                     </p>
                   </div>
                 </div>
@@ -1101,52 +1353,6 @@ export function TransitWorkspace() {
               </div>
             ) : (
               <div className="flex flex-col gap-2.5 pb-1">
-                <div
-                  role="group"
-                  aria-label="Filter layanan JakLingko"
-                  className="order-1 rounded-xl md:rounded-2xl bg-white md:maps-surface border border-slate-200 md:border-none px-3 md:px-3.5 py-2 md:py-2.5 flex flex-wrap items-center justify-between gap-2"
-                >
-                  <span className="text-xs font-bold text-hud-muted shrink-0">
-                    JakLingko:
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      aria-pressed={!excludeMikrotrans}
-                      onClick={() => {
-                        if (!excludeMikrotrans) return;
-                        setSelectedRouteIdx(0);
-                        setDetailOpen(false);
-                        setExcludeMikrotrans(false);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-                        !excludeMikrotrans
-                          ? "bg-hud-cyan text-white border-hud-cyan"
-                          : "bg-hud-inset text-hud-ink border-hud-border hover:border-slate-400"
-                      }`}
-                    >
-                      Dengan JakLingko
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={excludeMikrotrans}
-                      onClick={() => {
-                        if (excludeMikrotrans) return;
-                        setSelectedRouteIdx(0);
-                        setDetailOpen(false);
-                        setExcludeMikrotrans(true);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-colors whitespace-nowrap ${
-                        excludeMikrotrans
-                          ? "bg-hud-navy text-white border-hud-navy"
-                          : "bg-hud-inset text-hud-ink border-hud-border hover:border-slate-400"
-                      }`}
-                    >
-                      Tanpa JakLingko
-                    </button>
-                  </div>
-                </div>
-
                 {routeLoading && (
                   <div
                     role="status"
@@ -1155,11 +1361,7 @@ export function TransitWorkspace() {
                   >
                     <GoTransitMark className="w-5 h-5 shrink-0" />
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-hud-cyan shrink-0" aria-hidden="true" />
-                    <span>
-                      {excludeMikrotrans
-                        ? "Menghitung rute tanpa JakLingko..."
-                        : "Memperbarui rute..."}
-                    </span>
+                    <span>Memperbarui rute...</span>
                   </div>
                 )}
 
@@ -1184,6 +1386,10 @@ export function TransitWorkspace() {
                             setSelectedRouteIdx(idx);
                             return;
                           }
+                          setDetailOpen(true);
+                        }}
+                        onOpenDetail={() => {
+                          setSelectedRouteIdx(idx);
                           setDetailOpen(true);
                         }}
                       />
@@ -1240,58 +1446,29 @@ export function TransitWorkspace() {
         />
       )}
 
-      {!preloaderVisible && !pickMode && !showDetailSheet && welcomeStep === "done" && (
-        <nav
-          aria-label="Navigasi bawah peta mobile"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.16)] pb-[env(safe-area-inset-bottom)]"
-        >
-          <div className="grid grid-cols-3 items-center max-w-lg mx-auto px-2 h-[56px] gap-1">
-            <Link
-              href="/"
-              className="flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none text-hud-muted hover:text-hud-navy transition-colors"
-            >
-              <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full">Beranda</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => {
-                setManualComposerOpen(true);
-                setHudExpanded(true);
-                setMobileView("list");
-                setMobileEditing(false);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
-                showPanel && mobileView === "list"
-                  ? "bg-hud-cyan-tint text-hud-cyan-deep"
-                  : "text-hud-muted hover:text-hud-navy"
-              }`}
-            >
-              <List className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full tabular-nums">
-                Rute{routeResp?.routes.length ? ` (${routeResp.routes.length})` : ""}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileView("map");
-                setMobileEditing(false);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-xs font-bold leading-none cursor-pointer transition-colors ${
-                !showPanel || mobileView === "map"
-                  ? "bg-hud-cyan text-white shadow-xs"
-                  : "text-hud-muted hover:text-hud-navy"
-              }`}
-            >
-              <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="truncate max-w-full">Peta</span>
-            </button>
-          </div>
-        </nav>
-      )}
+      <SchedulePickerModal
+        open={scheduleModalOpen}
+        isRealtimeClock={isRealtimeClock}
+        selectedDateIso={selectedDateIso}
+        departTime={isRealtimeClock && liveClock ? liveClock.time : departTime}
+        onSelectNow={() => {
+          const now = getJakartaNow();
+          setIsRealtimeClock(true);
+          setLiveClock(now);
+          setDepartTime(now.time);
+          setDayType(now.dayType);
+          setSelectedDateIso(getJakartaTodayIso());
+          setSelectedDateShortLabel("Hari ini");
+        }}
+        onApply={({ dateIso, shortDateLabel, time, dayType: nextDayType }) => {
+          setIsRealtimeClock(false);
+          setSelectedDateIso(dateIso);
+          setSelectedDateShortLabel(shortDateLabel);
+          setDepartTime(time);
+          setDayType(nextDayType);
+        }}
+        onClose={() => setScheduleModalOpen(false)}
+      />
     </div>
   );
 }
