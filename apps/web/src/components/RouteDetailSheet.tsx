@@ -310,10 +310,12 @@ export function RouteDetailSheet({
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
   const [expandedAltsLegs, setExpandedAltsLegs] = useState<Record<string, boolean>>({});
+  const [expandedStopsLegs, setExpandedStopsLegs] = useState<Record<string, boolean>>({});
   const [nearbyWaterAlert, setNearbyWaterAlert] =
     useState<BanjirkuNearbyRouteResponse | null>(null);
   useEffect(() => {
     setExpandedAltsLegs({});
+    setExpandedStopsLegs({});
   }, [selectedIdx]);
   const mobileExpandedRef = useRef(mobileExpanded);
   mobileExpandedRef.current = mobileExpanded;
@@ -970,7 +972,9 @@ export function RouteDetailSheet({
                 Lihat seluruh rute
               </button>
             ) : (
-              <span className="text-xs text-hud-muted">Klik jalur untuk zoom di peta</span>
+              <span className="text-xs text-hud-muted">
+                Ketuk jalur untuk lihat halte/stasiun dilewati &amp; sorot peta
+              </span>
             )}
           </div>
 
@@ -1188,6 +1192,34 @@ export function RouteDetailSheet({
                 const isRideFocused = focusedSegmentId === rideFocusSeg.id;
                 const altKey = `${selectedIdx}-${legIdx}`;
                 const isAltsOpen = Boolean(expandedAltsLegs[altKey]);
+                const passStops = leg.pass_stops ?? [];
+                const hasPassStops = passStops.length > 0;
+                const isStopsOpen = Boolean(expandedStopsLegs[altKey]);
+                const stopUnit =
+                  leg.mode === "krl" ||
+                  leg.mode === "mrt" ||
+                  leg.mode === "lrt_jakarta" ||
+                  leg.mode === "lrt_jabodebek"
+                    ? "stasiun"
+                    : leg.mode === "tj" ||
+                      leg.mode === "tj_non_brt" ||
+                      leg.mode === "mikrotrans"
+                    ? "halte"
+                    : "perhentian";
+                const handleRideCardActivate = () => {
+                  if (hasPassStops) {
+                    const nextOpen = !isStopsOpen;
+                    setExpandedStopsLegs((prev) => ({
+                      ...prev,
+                      [altKey]: nextOpen,
+                    }));
+                    if (onFocusSegment) {
+                      onFocusSegment(nextOpen ? rideFocusSeg : isRideFocused ? null : null);
+                    }
+                    return;
+                  }
+                  toggleFocus(rideFocusSeg);
+                };
                 return (
                   <React.Fragment key={`ride-${legIdx}`}>
                     <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
@@ -1216,22 +1248,29 @@ export function RouteDetailSheet({
                       <div className="flex justify-center">
                         <div
                           style={{ backgroundColor: legColor }}
-                          className="w-1.5 flex-1 rounded-full min-h-[32px]"
+                          className={`w-1.5 flex-1 min-h-[32px] ${
+                            isStopsOpen && hasPassStops ? "rounded-t-full" : "rounded-full"
+                          }`}
                         />
                       </div>
                       <div className="py-1 min-w-0">
                         <div
                           role="button"
                           tabIndex={0}
-                          aria-pressed={isRideFocused}
-                          onClick={() => toggleFocus(rideFocusSeg)}
+                          aria-expanded={hasPassStops ? isStopsOpen : undefined}
+                          aria-pressed={!hasPassStops ? isRideFocused : undefined}
+                          onClick={handleRideCardActivate}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
-                              toggleFocus(rideFocusSeg);
+                              handleRideCardActivate();
                             }
                           }}
-                          title="Klik untuk zoom jalur ini di peta"
+                          title={
+                            hasPassStops
+                              ? "Klik untuk lihat daftar halte/stasiun yang dilewati & sorot di peta"
+                              : "Klik untuk sorot jalur ini di peta"
+                          }
                           className={`rounded-xl border px-3 py-2 space-y-1.5 cursor-pointer transition-colors ${
                             isRideFocused
                               ? "border-hud-cyan ring-2 ring-hud-cyan/30 bg-sky-50/70"
@@ -1322,19 +1361,49 @@ export function RouteDetailSheet({
                           )}
 
                           <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-                            <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-hud-ink">
-                              {leg.stops_count}{" "}
-                              {leg.mode === "krl" ||
-                              leg.mode === "mrt" ||
-                              leg.mode === "lrt_jakarta" ||
-                              leg.mode === "lrt_jabodebek"
-                                ? "stasiun"
-                                : leg.mode === "tj" ||
-                                  leg.mode === "tj_non_brt" ||
-                                  leg.mode === "mikrotrans"
-                                ? "halte"
-                                : "perhentian"}
-                            </span>
+                            {hasPassStops ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const nextOpen = !isStopsOpen;
+                                  setExpandedStopsLegs((prev) => ({
+                                    ...prev,
+                                    [altKey]: nextOpen,
+                                  }));
+                                  if (nextOpen) {
+                                    onFocusSegment?.(rideFocusSeg);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.stopPropagation();
+                                  }
+                                }}
+                                aria-expanded={isStopsOpen}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hud-cyan ${
+                                  isStopsOpen
+                                    ? "bg-sky-50 border-hud-cyan text-[#0369a1]"
+                                    : "bg-white border-sky-200 text-[#0369a1] hover:border-hud-cyan hover:bg-sky-50"
+                                }`}
+                              >
+                                <span>
+                                  {leg.stops_count} {stopUnit} ·{" "}
+                                  {isStopsOpen ? "Sembunyikan" : "Lihat dilewati"}
+                                </span>
+                                <ChevronDown
+                                  className={`w-3 h-3 transition-transform ${
+                                    isStopsOpen ? "rotate-180" : ""
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-hud-ink">
+                                {leg.stops_count} {stopUnit}
+                                {leg.stops_count <= 1 ? " · Langsung" : ""}
+                              </span>
+                            )}
                             {leg.wait_high > 0 && (
                               <span
                                 className={`px-2 py-0.5 rounded border font-semibold ${
@@ -1355,6 +1424,44 @@ export function RouteDetailSheet({
                         </div>
                       </div>
                     </div>
+
+                    {isStopsOpen && hasPassStops && (
+                      <div
+                        role="list"
+                        aria-label={`Daftar ${stopUnit} yang dilewati dari ${leg.from_name} ke ${leg.to_name}`}
+                      >
+                        {passStops.map((stopName, sIdx) => (
+                          <div
+                            key={`${altKey}-stop-${sIdx}`}
+                            role="listitem"
+                            className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-stretch"
+                          >
+                            <div className="text-right text-xs text-hud-muted/80 tabular-nums self-center pr-0.5">
+                              {sIdx + 1}
+                            </div>
+                            <div className="relative flex items-center justify-center">
+                              <div
+                                style={{ backgroundColor: legColor }}
+                                className={`absolute inset-y-0 w-1.5 ${
+                                  sIdx === passStops.length - 1 ? "rounded-b-full" : ""
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span
+                                style={{ borderColor: legColor }}
+                                className="relative z-10 w-2.5 h-2.5 rounded-full bg-white border-2 shrink-0"
+                                aria-hidden="true"
+                              />
+                            </div>
+                            <div className="py-1 min-w-0 flex items-center">
+                              <span className="text-xs font-medium text-hud-ink truncate">
+                                {stopName}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-[40px_18px_1fr] sm:grid-cols-[52px_22px_1fr] gap-x-1.5 sm:gap-x-2.5 items-center">
                       <div />

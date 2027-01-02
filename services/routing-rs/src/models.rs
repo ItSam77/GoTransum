@@ -233,6 +233,8 @@ pub struct RouteLeg {
     pub to_stop_type: Option<String>,
     #[serde(default)]
     pub stops_count: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pass_stops: Vec<String>,
     #[serde(default)]
     pub ride_min: f64,
     #[serde(default)]

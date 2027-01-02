@@ -1370,6 +1370,11 @@ export function TransitWorkspace() {
                     routeLoading ? "opacity-50 pointer-events-none" : ""
                   }`}
                 >
+                  {routeResp.routes.some((r) => !r.direct_walk_only && !r.direct_ojol_only) && (
+                    <p className="text-xs text-hud-muted px-0.5">
+                      Ketuk rute untuk lihat breakdown halte/stasiun yang dilewati.
+                    </p>
+                  )}
                   {routeResp.routes.map((opt, idx) => {
                     const matchedAlerts = communityAlerts.filter((al) =>
                       opt.transit_route.lines_used.includes(al.line_id)

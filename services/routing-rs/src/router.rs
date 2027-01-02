@@ -682,6 +682,7 @@ fn reconstruct_route_for_stop(
                 to_name: to_stop.name.clone(),
                 to_stop_type: to_stop.stop_type.clone(),
                 stops_count: 0,
+                pass_stops: vec![],
                 ride_min: 0.0,
                 walk_min: e.min,
                 wait_low: 0.0,
@@ -707,6 +708,7 @@ fn reconstruct_route_for_stop(
 
         if can_append {
             let last = legs.last_mut().unwrap();
+            last.pass_stops.push(last.to_name.clone());
             last.to_stop_id = e.v.clone();
             last.to_name = to_stop.name.clone();
             last.to_stop_type = to_stop.stop_type.clone();
@@ -747,6 +749,7 @@ fn reconstruct_route_for_stop(
                 to_name: to_stop.name.clone(),
                 to_stop_type: to_stop.stop_type.clone(),
                 stops_count: 1,
+                pass_stops: vec![],
                 ride_min: e.min,
                 walk_min: 0.0,
                 wait_low: b_low,

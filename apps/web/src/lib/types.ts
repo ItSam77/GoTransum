@@ -51,6 +51,7 @@ export interface RouteLeg {
   to_name: string;
   to_stop_type?: string | null;
   stops_count: number;
+  pass_stops?: string[];
   ride_min: number;
   walk_min: number;
   wait_low: number;

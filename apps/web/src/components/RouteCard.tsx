@@ -434,7 +434,7 @@ export function RouteCard({
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0369a1] hover:bg-[#075985] text-white text-xs font-bold shrink-0 cursor-pointer transition-colors"
           >
-            <span>Lihat detail</span>
+            <span>{firstRideLeg ? "Detail & halte" : "Lihat detail"}</span>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </button>
         </div>

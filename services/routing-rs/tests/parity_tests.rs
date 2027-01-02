@@ -433,6 +433,7 @@ fn test_sunter_12p_single_leg_and_jaklingko_fare_rules() {
         to_name: to_name.into(),
         to_stop_type: Some(to_t.into()),
         stops_count: 5,
+        pass_stops: vec![],
         ride_min: 18.0,
         walk_min: 0.0,
         wait_low: 2.0,
@@ -1007,6 +1008,7 @@ async fn test_jaklingko_mikrotrans_routing_and_fares() {
         to_name: to_name.into(),
         to_stop_type: Some(to_t.into()),
         stops_count: 6,
+        pass_stops: vec![],
         ride_min: 14.0,
         walk_min: 0.0,
         wait_low: 3.0,
@@ -3088,6 +3090,7 @@ fn test_jaklingko_mikrotrans_amari_midnight() {
         to_name: tn.into(),
         to_stop_type: Some(st.into()),
         stops_count: 5,
+        pass_stops: vec![],
         ride_min: 18.0,
         walk_min: 0.0,
         wait_low: 7.0,
@@ -3210,6 +3213,7 @@ fn test_leg_direction_label_shows_true_travel_direction() {
         to_name: stop_name(&chain[to_i]).to_string(),
         to_stop_type: Some("brt".into()),
         stops_count: (to_i - from_i) as u32,
+        pass_stops: vec![],
         ride_min: 10.0,
         walk_min: 0.0,
         wait_low: 5.0,
@@ -3265,4 +3269,74 @@ fn test_leg_direction_label_shows_true_travel_direction() {
         routing_rs::router::compute_leg_direction_label(&mrt_leg, &index).as_deref(),
         Some("Bundaran HI → Lebak Bulus")
     );
+}
+
+#[test]
+fn test_ride_leg_populates_ordered_pass_stops() {
+    let index = load_index();
+    let origin = GeoPointInput {
+        label: Some("Blok M".into()),
+        lat: -6.2442,
+        lon: 106.8012,
+        stop_id: None,
+    };
+    let dest = GeoPointInput {
+        label: Some("Monas".into()),
+        lat: -6.1754,
+        lon: 106.8272,
+        stop_id: None,
+    };
+    let out = compute_point_to_point_alternatives_with_options(
+        &index,
+        &origin,
+        &dest,
+        "offpeak",
+        "14:00",
+        "weekday",
+        true,
+        false,
+        None,
+        None,
+        3,
+        false,
+    );
+    assert!(!out.routes.is_empty(), "Expected routes for Blok M -> Monas");
+    let mut saw_multi_stop = false;
+    for opt in &out.routes {
+        for leg in &opt.transit_route.legs {
+            if leg.kind == "ride" {
+                assert_eq!(
+                    leg.pass_stops.len() + 1,
+                    leg.stops_count as usize,
+                    "pass_stops len + 1 must equal stops_count on {:?}",
+                    leg.line_id
+                );
+                assert_eq!(
+                    leg.pass_stops.len() + 2,
+                    leg.coords.len(),
+                    "pass_stops len + 2 must equal coords len on {:?}",
+                    leg.line_id
+                );
+                if leg.stops_count >= 2 {
+                    assert!(
+                        !leg.pass_stops.is_empty(),
+                        "Expected non-empty pass_stops for multi-stop leg {:?}",
+                        leg.line_id
+                    );
+                    for name in &leg.pass_stops {
+                        assert!(!name.trim().is_empty(), "Empty stop name in pass_stops");
+                    }
+                }
+                if leg.stops_count >= 3 {
+                    saw_multi_stop = true;
+                }
+            } else {
+                assert!(
+                    leg.pass_stops.is_empty(),
+                    "Transfer leg must have empty pass_stops"
+                );
+            }
+        }
+    }
+    assert!(saw_multi_stop, "Expected at least one ride leg with stops_count >= 3");
 }
